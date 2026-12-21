@@ -1,12 +1,18 @@
-# Steel Scrap • Etapa 5 — Polimento
+# Steel Scrap • Etapa 5 — Oficina e HUD
 
-Abra **Steel Scrap.rbxl** no Roblox Studio e inicie com **F5**. Esta versão parte da Etapa 5 Recursos e mantém o escopo anterior à etapa 6. O kit inicial mantém Gancho, Martelo, Impulso, Arranque, Mira, Couraça e Dínamo comuns, 45 CR e a pá original.
+Abra **Steel Scrap.rbxl** no Roblox Studio e inicie com **F5**. Esta revisão da Etapa 5 Polimento usa a oficina real e mantém o escopo anterior à etapa 6. O kit inicial mantém Gancho, Martelo, Impulso, Arranque, Mira, Couraça e Dínamo comuns, 45 CR e a pá original.
 
 ## Do menu à oficina
 
-A tela de entrada mostra seu robô em uma oficina 3D. Use **Jogar** ou Enter para entrar no Ferro Velho. Em **Configurações**, ajuste os sons do menu e a movimentação da câmera. No controle, navegue com o direcional, confirme com A e volte com B. As preferências valem para o menu atual. O HUD e os comandos de movimento voltam ao entrar. O menu não se repete após a morte nem na transferência ou no retorno de um duelo.
+A tela de entrada mostra seu robô na plataforma da oficina do mapa. Use **Jogar** ou Enter para entrar no Ferro Velho. Em **Configurações**, ajuste os sons do menu e a movimentação da câmera. No controle, navegue com o direcional, confirme com A e volte com B. As preferências valem para o menu atual. O HUD e os comandos de movimento voltam ao entrar. O menu não se repete após a morte nem na transferência ou no retorno de um duelo.
 
-A adaptação do **UIverse Main Menu** mantém os painéis, os sons de interação e as animações de escala e câmera do preset. O módulo MainMenu controla a entrada, Hangar constrói o cenário compartilhado com a Montagem e Insignia desenha o punho do logotipo e do botão de batalha. A câmera do menu é local ao visor 3D. O modelo original avulso não é necessário para jogar.
+A adaptação do **UIverse Main Menu** mantém os painéis, os sons de interação e as animações de escala e câmera do preset. O módulo Hangar posiciona a câmera na própria oficina do mapa. Ele oculta os personagens somente para quem está usando o menu ou a Montagem. Ao sair, a câmera e a visibilidade voltam ao estado anterior. A Montagem gira o robô sobre o berço da oficina, mantendo as máquinas fixas.
+
+## HUD
+
+- No alto à esquerda, a barra mostra quanto da capacidade da mochila está ocupado. O saldo em CR fica ao lado. Os dois ícones vêm de Resources, o mesmo módulo usado pela Mochila.
+- Na lateral, selecione a mochila para abrir o inventário ou a engrenagem para configurar as animações da HUD e o giro automático. Os ajustes duram até o fim da sessão. A classificação está em **Configurações → Ver classificação**, em R ou no direcional para cima.
+- Na parte inferior, **Carreira** abre os capítulos da campanha. **Jogar** abre a escolha de modo e **PvP** abre o competitivo. A busca só começa quando você confirma a entrada na fila.
 
 Na **Mochila** (B), confira a capacidade, os créditos e as chances da pá equipada. Cada botão de venda exibe o valor da pilha inteira. Abaixo da pá, veja a próxima melhoria e seu preço. Em telas pequenas, role o conteúdo para acessar todas as opções.
 
@@ -17,7 +23,7 @@ Na **Mochila** (B), confira a capacidade, os créditos e as chances da pá equip
 3. Feche a Montagem, caminhe até a impressora e abra **Fabricação**. Cada cartão mostra a peça isolada. Toque na imagem para ampliá-la e comparar seu saldo com o custo. Selecione **Catálogo** para voltar. O botão **Fabricar** confirma o gasto e coloca a peça no inventário daquele lado.
 4. Para o primeiro projeto, junte 8 chapas, 2 engrenagens e 70 CR para uma perna Leve. Para obter créditos, venda sucata excedente ou vença na campanha. Use **Ver qualidades** para melhorar um encaixe ou acessar a Refinaria. A qualidade continua disponível ao trocar o modelo.
 5. Saia da Fabricação e volte a pé ao console de Montagem. Na aba **Braços**, selecione a perna correspondente, marque o modelo Leve e aplique. Confira a velocidade e a defesa. Para usar o mesmo modelo nos dois lados, fabrique um por lado.
-6. Com os painéis fechados, selecione **Batalha** (3 no teclado ou Y no controle) e escolha Campanha ou PvP. Clique com o botão esquerdo ou direito para o golpe do respectivo braço. Segure por 0,45 s para disparar a habilidade. No controle, use LT ou RT. No celular, segure o botão do braço. Guarda em F, esquiva em Espaço e especial em X.
+6. Com os painéis fechados, selecione **Jogar** (3 no teclado ou Y no controle) e escolha Campanha ou PvP. Clique com o botão esquerdo ou direito para o golpe do respectivo braço. Segure por 0,45 s para disparar a habilidade. No controle, use LT ou RT. No celular, segure o botão do braço. Guarda em F, esquiva em Espaço e especial em X.
 
 No controle, LB e RB giram o robô, LT e RT ajustam o zoom na Montagem. Use A para selecionar e B para sair. No teclado, X fecha a estação. No celular em paisagem, arraste o robô e deslize a lista da lateral para ver as opções abaixo.
 
@@ -62,19 +68,19 @@ No Studio, o salvamento continua desligado por padrão. Use uma experiência de 
 
 ## Validação
 
-Consulte Resultados.txt para a execução local das 16 suítes com Lune 0.11.2. Elas incluem o fluxo de dois jogadores simulados, 64 combinações de montagem e chassi, oito poses, 100 lutas da campanha e 288 duelos simulados. As verificações cobrem os 19 conjuntos isolados, as duas interfaces, o zoom, a validação da montagem completa e os nomes. Os testes usam simulações de filtro, controle e recibos. A expulsão de SameID é esperada no teste de perfil aberto em duplicidade.
+Consulte Resultados.txt para a execução local das 17 suítes com Lune 0.11.2. Elas incluem o fluxo de dois jogadores simulados, 64 combinações de montagem e chassi, oito poses, 100 lutas da campanha e 288 duelos simulados. As verificações cobrem os 19 conjuntos isolados, as duas interfaces, o zoom, a validação da montagem completa e os nomes. Os testes usam simulações de filtro, controle e recibos. A expulsão de SameID é esperada no teste de perfil aberto em duplicidade.
 
 No teste de armas, cada confronto teve 48 partidas distribuídas entre três estratégias e lados alternados. A Marreta venceu a Broca em 27, o Pistão venceu a Marreta em 26 e o Pistão venceu a Broca em 28. Contra o kit de fábrica, as armas novas venceram 32, 41 e 43 vezes, respectivamente para Marreta, Broca e Pistão. A diferença de força merece acompanhamento em PvP real. O teste mede pares iguais de cada arma, sem representar todas as combinações mistas ou jogadores humanos.
 
 A estimativa de créditos por minuto supõe vendas integrais e seis segundos entre atividades. O piloto simulado venceu todas as lutas de campanha. Essas condições favorecem o combate. As receitas exigem sucata comum e engrenagens do Ferro Velho, que as vitórias não fornecem. Os prêmios existentes foram mantidos.
 
-A suíte Interface simula a entrada, a navegação por controle, o bloqueio do HUD, o enquadramento em cinco telas, o renascimento e as ações da Mochila. A suíte Testar verifica as interações próximas e distantes, os antigos pedidos de teleporte e a entrada de jogadores em trânsito. O gerador confere os dois pórticos e os scripts incorporados ao arquivo.
+A suíte Enquadramento verifica 30 vistas da oficina em seis resoluções, incluindo a visibilidade de cinco pontos do robô e a restauração da câmera. A suíte Interface simula a entrada, a navegação por controle, o bloqueio do HUD, o enquadramento em cinco telas, o renascimento e as ações da Mochila. A suíte Testar verifica as interações próximas e distantes, os antigos pedidos de teleporte e a entrada de jogadores em trânsito. O gerador confere os dois pórticos e os scripts incorporados ao arquivo.
 
 ### Roteiro de validação no Studio
 
 - Use F5 e aguarde o robô. Confira o logotipo, a câmera, as faíscas, os sons do preset e o contraste no celular em paisagem. Teste teclado, toque e controle. Tente andar ou abrir a Mochila antes de jogar. Teste os dois ajustes, entre e reinicie o personagem. O menu deve ficar fechado.
 - Atravesse os dois portais e confira as placas, o alcance da interação e as colisões. As teclas 1, 2 e 4 e o direcional lateral não devem transportar o jogador. A partida PvP mantém sua transferência de servidor.
-- Confira a leitura das cinco pilhas na Mochila, o saldo após venda, a barra de capacidade e o preço da próxima pá. Teste o fim da rolagem. Meça o desempenho no celular durante a entrada e o giro do robô.
+- Confira a barra de carga, os três botões inferiores, os ícones laterais e o acesso à classificação. Verifique a leitura das cinco pilhas na Mochila, o saldo após venda, a barra de capacidade e o preço da próxima pá. Teste o fim da rolagem. Meça o desempenho no celular durante a entrada e o giro do robô.
 
 - Verifique a chegada sem abertura automática. Abra cada painel sozinho e confira a cobertura da tela até a borda superior. Teste o acesso aos botões do Roblox, amplie uma peça e confira o nome do robô acima do piloto. Confirme que a Montagem sempre mostra o robô completo e que a impressora mostra a peça escolhida.
 - Em experiência de teste com persistência ativa, confira a primeira escolha do nome, a reentrada, a recusa do filtro e a concessão de um único crédito por recibo. Não houve compra real nem acesso ao serviço de filtragem ao vivo na validação local.

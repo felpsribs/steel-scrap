@@ -1,6 +1,6 @@
 -- Steel Scrap • adaptação do UIverse Main Menu.
 -- MenuButtons, SettingsPanel, CreditsPanel e CameraMovement compartilham um ciclo
--- de vida. A câmera pertence ao ViewportFrame e nunca toma a câmera da partida.
+-- de vida. O enquadramento usa a oficina real e termina antes de liberar o personagem.
 local Players=game:GetService("Players")
 local Run=game:GetService("RunService")
 local Input=game:GetService("UserInputService")
@@ -44,17 +44,13 @@ local function open(gui,enter)
 		local ok,value=pcall(function() return require(module):GetControls() end)
 		if ok and value and live then controls=value freeze() end
 	end)
-	local vp=W.make("ViewportFrame",scene,{Name="Oficina",Size=S(1,1),BorderSizePixel=0,
-		BackgroundColor3=ink,Ambient=H("9CA7B2"),LightColor=H("FFE4BD"),LightDirection=V(-.6,-.75,.83)})
-	local world=W.make("WorldModel",vp)
-	local camera=W.make("Camera",vp,{FieldOfView=35})
-	vp.CurrentCamera=camera
-	hangar(world)
+	local shot=hangar.open()
+	shot.menu(.18)
 	local shade=F(scene,0,0,0,0,ink)
 	shade.Size=S(1,1)
 	W.make("UIGradient",shade,{Transparency=NumberSequence.new({
-		NumberSequenceKeypoint.new(0,.015),NumberSequenceKeypoint.new(.30,.09),
-		NumberSequenceKeypoint.new(.60,.94),NumberSequenceKeypoint.new(1,.83)})})
+		NumberSequenceKeypoint.new(0,.015),NumberSequenceKeypoint.new(.28,.19),
+		NumberSequenceKeypoint.new(.54,.98),NumberSequenceKeypoint.new(1,.83)})})
 	local sparks={}
 	for i=1,(Input.TouchEnabled and 7 or 15) do
 		local dot=F(scene,0,0,2,3+i%4,i%3==1 and paper or hot,1)
@@ -109,6 +105,8 @@ local function open(gui,enter)
 		for _,conn in connections do conn:Disconnect() end
 		Gui.SelectedObject=nil
 		if controls then controls:Enable() end
+		if model then model:Destroy() model=nil end
+		shot.close()
 		scene:Destroy()
 		ui:Destroy()
 		enter()
@@ -205,7 +203,7 @@ local function open(gui,enter)
 	on(Input.LastInputTypeChanged,function(kind)
 		if kind.Name:match("^Gamepad") then selectFirst() else Gui.SelectedObject=nil end
 	end)
-	local elapsed,acc,yaw=0,0,.34
+	local elapsed,acc,yaw=0,0,.18
 	on(Run.RenderStepped,function(dt)
 		-- Garante imobilidade antes do PlayerModule carregar ou durante uma troca de personagem.
 		local char=player.Character
@@ -214,19 +212,15 @@ local function open(gui,enter)
 		elapsed+=dt
 		acc+=dt
 		if acc<1/(Input.TouchEnabled and 30 or 60) then return end
-		local sz=vp.AbsoluteSize
-		local aspect=math.clamp(sz.X/math.max(1,sz.Y),1,2.8)
+		local sz=workspace.CurrentCamera.ViewportSize
 		local drift=0
 		if sway and Input.MouseEnabled then
-			drift=math.clamp(Input:GetMouseLocation().X/math.max(1,sz.X)-.5,-.5,.5)*.10
+			drift=math.clamp(Input:GetMouseLocation().X/math.max(1,sz.X)-.5,-.5,.5)*.085
 		end
-		local goal=.34+(sway and .12*math.sin(elapsed*.32)+drift or 0)
+		local goal=.18+(sway and .095*math.sin(elapsed*.32)+drift or 0)
 		yaw+=(goal-yaw)*(1-math.exp(-4*acc))
 		acc=0
-		local arm=CFrame.Angles(0,-yaw,0)
-		local center=arm:VectorToWorldSpace(V(1,0,0))*aspect*2.12
-		local lens=arm:VectorToWorldSpace(V(0,0,-15.8))
-		camera.CFrame=CFrame.lookAt(center+lens+V(0,5.7,0),center+V(0,3.92,0))
+		shot.menu(yaw)
 		if model then Robot.pose(model,"Preview",0,elapsed) end
 		logo.Position=UDim2.fromOffset(0,sway and 2.6*math.sin(elapsed*1.6) or 0)
 		for i,dot in sparks do
@@ -239,7 +233,8 @@ local function open(gui,enter)
 	return function(profile,transfer)
 		if not live or ready then return end
 		if transfer then finish() return end
-		model=Robot.build(world,CFrame.new(),C.fighter(profile).spec)
+		model=Robot.build(workspace,hangar.pose(-.12),C.fighter(profile).spec)
+		model.Name="RoboMenu"
 		ready=true
 		playText.Text="JOGAR"
 	end

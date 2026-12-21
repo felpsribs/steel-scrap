@@ -108,13 +108,13 @@ local function finder(t) return function(_,k) return t[k] end end
 local frameT={} frameT.FindFirstChild=function(_,k) return k=="JumpButton" and jump or nil end
 local touchGui={Enabled=true,FindFirstChild=function(_,k) return k=="TouchControlFrame" and frameT or nil end}
 local playerGui={FindFirstChild=function(_,k) return k=="TouchGui" and touchGui or nil end}
-local pl={PlayerScripts={WaitForChild=function() return "PlayerModule" end},CharacterAdded=event(),WaitForChild=child,FindFirstChildOfClass=function() return playerGui end}
+local pl={PlayerScripts={WaitForChild=function() return "PlayerModule" end,FindFirstChild=function() return "PlayerModule" end},CharacterAdded=event(),WaitForChild=child,FindFirstChildOfClass=function() return playerGui end}
 local bound
 local controls={
  BindActionAtPriority=function(_,name,fn) assert(name=="SteelStrike") bound=fn end,
  UnbindAction=function(_,name) assert(name=="SteelStrike") bound=nil end,
 }
-local services={GuiService={GetGuiInset=function() return r.Vector2.new(0,58),r.Vector2.zero end},ContextActionService=controls,Players={LocalPlayer=pl},RunService=run,UserInputService=input,StarterGui=native,ProximityPromptService=prompts}
+local services={GuiService={GetGuiInset=function() return r.Vector2.new(0,58),r.Vector2.zero end},ContextActionService=controls,Players={LocalPlayer=pl,GetPlayers=function()return {pl}end,PlayerAdded=event()},RunService=run,UserInputService=input,StarterGui=native,ProximityPromptService=prompts}
 local zones={}
 local modules
 local storage={WaitForChild=child,Channel=remote,FindFirstChild=function(_,k) return modules[k] and k or nil end}
@@ -128,7 +128,14 @@ local function flush()
 	local n=0
 	while #pending>0 and n<200 do n+=1 table.remove(pending,1)() end
 end
-env.workspace={GetServerTimeNow=function()return .68 end}
+local cam={ViewportSize=r.Vector2.new(1440,900),CameraType=r.Enum.CameraType.Custom,FieldOfView=70,CFrame=r.CFrame.identity,Focus=r.CFrame.identity}
+env.workspace={CurrentCamera=cam,GetServerTimeNow=function()return .68 end,FindFirstChild=function()end}
+local function worldRobot(label)
+	for i=#created,1,-1 do
+		local obj=created[i]
+		if obj.Name==label and obj.Parent==env.workspace then return obj end
+	end
+end
 local setFight
 modules={Widgets=W,Config=C,Robot={piece=function(parent,spec,key) return make("Model",parent,{Name=key}),2 end,build=function(parent)return make("Model",parent,{PrimaryPart={}})end,pose=function()end,entrance=function(_,_,id) remote.preview=id end},
 	Ranking={draw=function(_,close) closeRank=close end,clear=function() closeRank=nil end},
@@ -143,18 +150,19 @@ modules.Hangar=loadFile(front.."Hangar")
 modules.MainMenu=loadFile(front.."MainMenu")
 modules.Assembly=loadFile(front.."Assembly")
 modules.Resources=loadFile(front.."Resources")
+modules.HUD=loadFile(front.."HUD")
 modules.Forge=loadFile(front.."Forge")
 local Garage=loadFile(front.."Garage")
 modules.Garage=Garage
 modules.Duels=loadFile(front.."Duels")
 modules.Excavate=loadFile(front.."Excavate")
 loadFile(front.."SteelScrap.client")
-assert(zones[1]=="Yard","Ambiente.apply não recebeu a zona inicial")
+assert(zones[1]=="Shop","O menu usa a luz da oficina")
 local function key(k,used) input.InputBegan.fire({KeyCode=r.Enum.KeyCode[k],UserInputType=r.Enum.UserInputType.Keyboard},used) end
 local function frame()
 	run.RenderStepped.fire(1/60)
-	local cam=latest(function(o) return o.ClassName=="Camera" end)
-	return cam and cam.CFrame.Position
+	local bot=worldRobot("RoboMontagem")
+	return bot and bot.PrimaryPart.CFrame.LookVector*10
 end
 local function settle(n) for _=1,n or 240 do run.RenderStepped.fire(1/60) end end
 local function overlap(a,b)
@@ -183,29 +191,21 @@ local function element(name)
 	return assert(latest(function(o) return o.Name==name end),name)
 end
 assert(frozen and main and not gui.Enabled and not prompts.Enabled and not remote.entries)
-local booth=element("OficinaCompacta")
-local count=0
-for _,o in created do
-	if o.Parent==booth then
-		count+=1
-		assert(o.Anchored and not o.CanCollide and not o.CanQuery and not o.CastShadow)
-	end
-end
-assert(count>50 and count<=155)
+assert(worldRobot("RoboMenu") and cam.CameraType==r.Enum.CameraType.Scriptable)
+assert(not latest(function(o) return o.ClassName=="ViewportFrame" end))
 for _,size in {{568,248},{640,270},{812,333},{1280,650},{1920,1020}} do
 	main.AbsoluteSize=r.Vector2.new(size[1],size[2])
-	element("Oficina").AbsoluteSize=main.AbsoluteSize
+	cam.ViewportSize=main.AbsoluteSize
 	resized.fire()
 	run.RenderStepped.fire(.12)
 	local board=element("Frame")
 	local factor=latest(function(o) return o.Parent==board and o.ClassName=="UIScale" end).Scale
 	assert(board.h*factor<=size[2] and board.w*factor<size[1]*.42)
-	local cam=latest(function(o) return o.ClassName=="Camera" end)
-	local target=cam.CFrame:PointToObjectSpace(r.Vector3.new(0,3.9,0))
+	local target=cam.CFrame:PointToObjectSpace(r.Vector3.new(600,5.22,-3))
 	local ratio=.5+target.X/(-2*target.Z*math.tan(math.rad(cam.FieldOfView*.5))*size[1]/size[2])
 	assert(ratio>.66 and ratio<.76,"Robô fora do enquadramento")
 end
-print("PASS | Câmera do menu em cinco telas e geometria da oficina",count,"peças")
+print("PASS | Menu na oficina real com o robô enquadrado em cinco proporções")
 key("B") key("Three") key("R")
 assert(not Garage.state() and not closeRank and not remote.request)
 run.RenderStepped.fire(1/30)
@@ -228,6 +228,7 @@ element("PlayButton").activate()
 element("PlayButton").activate()
 flush()
 assert(not frozen and main.destroyed and scene.destroyed and gui.Enabled and prompts.Enabled and remote.entries==1)
+assert(cam.CameraType==r.Enum.CameraType.Custom and cam.FieldOfView==70 and not worldRobot("RoboMenu") and zones[#zones]=="Yard")
 pl.CharacterAdded.fire()
 flush()
 assert(not frozen and main.destroyed and gui.Enabled and remote.entries==1)
@@ -241,13 +242,18 @@ do
 end
 local function checkHUD(size,label)
 	local w,h=size[1],size[2]
-	local duel,bar,rank=element("BuscarDuelo"),element("Saldo"),element("Ranking")
-	assert(not latest(function(o) return o.Name=="Doca" or o.Name=="AbrirFabricacao" end))
-	assert(element("Mochila").Parent==bar)
-	assert(math.abs(duel.x+duel.w/2-w/2)<1 and duel.y<=60,label.." duelo")
-	assert(bar.x+bar.w>=w-16 and bar.y<=10,label.." saldo")
-	assert(rank.y>=bar.y+bar.h and rank.x>=w/2,label.." ligas")
-	local items={duel,bar,rank}
+	local play,bar=element("Jogar"),element("Saldo")
+	local left,right=element("Carreira"),element("PvP")
+	local bag,gear=element("Mochila"),element("Ajustes")
+	assert(not latest(function(o) return o.Name=="Doca" or o.Name=="AbrirFabricacao" or o.Name=="BuscarDuelo" or o.Name=="Ranking" end))
+	assert(math.abs(play.x+play.w/2-w/2)<1 and play.y>=h*.55,label.." jogar")
+	assert(bar.x<=15 and bar.y<=15,label.." saldo")
+	assert(element("IconeRecurso6").Parent==bar and element("IconeRecurso0").Parent==bar)
+	assert(element("Trilho").Parent==bar)
+	assert(element("IconeRecurso6").x<element("IconeRecurso0").x and element("Trilho").x+element("Trilho").w<element("IconeRecurso0").x)
+	assert(left.x<play.x and play.x<right.x and left.y>play.y and right.y>play.y)
+	assert(bag.x<22 and gear.y>=bag.y)
+	local items={play,left,right,bar,bag,gear}
 	local dig=latest(function(o) return o.Name=="Cavar" end)
 	if dig then table.insert(items,dig) end
 	if input.TouchEnabled then
@@ -270,11 +276,14 @@ for _,size in {{320,568},{375,812},{390,780},{640,320},{812,375},{1024,768},{144
 	local mark=#labels+1
 	resized.fire()
 	local label=size[1].."×"..size[2]
-	local rank=latest(function(o) return o.Name=="Ranking" and o.activate~=nil end)
-	assert(rank and rank.h*scaleOf(rank.holder)>=34,label..": ranking pequeno")
 	checkHUD(size,label)
 	if size[1]==375 then checkText(mark,"HUD 375×812") end
-	rank.activate()
+	element("Ajustes").activate()
+	element("Movimento").activate()
+	element("Movimento").activate()
+	element("Auto").activate()
+	element("Auto").activate()
+	element("Ranking").activate()
 	assert(closeRank and not prompts.Enabled and core[chat]==false)
 	resized.fire()
 	closeRank()
@@ -418,11 +427,11 @@ gui.AbsoluteSize=r.Vector2.new(1024,768)
 resized.fire()
 data.credits=145
 remote.OnClientEvent.fire("Profile",data,"Yard")
-local credit=latest(function(o) return o.ClassName=="TextLabel" and o.Text=="45" end)
+local credit=latest(function(o) return o.ClassName=="TextLabel" and o.Text=="45 CR" end)
 assert(credit,"Contador de créditos não começou no valor anterior")
 settle(120)
 -- O botão de pulo pode provocar uma reconstrução do HUD durante a contagem.
-assert(latest(function(o) return o.ClassName=="TextLabel" and o.Text=="145" end),"Saldo atualizado não aparece na tela")
+assert(latest(function(o) return o.ClassName=="TextLabel" and o.Text=="145 CR" end),"Saldo atualizado não aparece na tela")
 print("PASS | Créditos rolam até o novo saldo")
 
 -- 5. Oficina: arraste com zona morta, pausa do giro, atualização de perfil e setas.
@@ -541,6 +550,7 @@ press("Sair")
 gui.AbsoluteSize=r.Vector2.new(1440,900)
 resized.fire()
 assert(not backdrop.Enabled)
+assert(cam.CameraType==r.Enum.CameraType.Custom and not frozen and not worldRobot("RoboMontagem"))
 remote.OnClientEvent.fire("Open","Shop",1)
 ceiling("FABRICAÇÃO")
 element("Fabricacao")
@@ -645,7 +655,7 @@ for _,size in {{375,812},{812,375},{640,320},{1440,900}} do
  remote.OnClientEvent.fire("Open","Shop",2)
  assert(services.GuiService.SelectedObject.Name=="Aba1")
  assert(element("Sair").y<=12 and element("Sair").x>element("Sair").Parent.w*.65)
- element("OficinaCompacta")
+ assert(worldRobot("RoboMontagem") and cam.CameraType==r.Enum.CameraType.Scriptable and frozen)
  key("ButtonR2")
  assert(Garage.state().zoom>1)
  for i=1,3 do press("Aba"..i) element("Sair") checkText(1,"Montagem "..i) end
@@ -704,7 +714,7 @@ for _,size in {{375,812},{812,375},{640,320},{1440,900}} do
 	gui.AbsoluteSize=r.Vector2.new(size[1],size[2])
 	resized.fire()
 	checkHUD(size,"Oficina")
-	local duel=latest(function(o) return o.Name=="BuscarDuelo" end)
+	local duel=element("Jogar")
 	duel.activate()
 	local function find(name) return assert(latest(function(o) return o.Name==name end),name) end
 	find("Campaign").activate()
@@ -716,12 +726,20 @@ for _,size in {{375,812},{812,375},{640,320},{1440,900}} do
 	key("X")
 end
 remote.request=nil
+element("Carreira").activate()
+element("Capitulo1")
+assert(not remote.request)
+key("X")
+element("PvP").activate()
+element("Enfileirar")
+assert(not remote.request)
+key("X")
 key("Three")
 latest(function(o) return o.Name=="PvP" end).activate()
 remote.OnClientEvent.fire("Board",{{name="Piloto",points=1220}})
 latest(function(o) return o.Name=="Enfileirar" end).activate()
 assert(table.concat(remote.request,"/")=="Fight/PvP")
 key("X")
-print("PASS | Botão de duelo, tecla 3, prévia local e pose equipada por confirmação do servidor")
+print("PASS | Carreira, Jogar, PvP, tecla 3 e pose equipada por confirmação do servidor")
 key("R") assert(closeRank) key("X")
 print("PASS | Giro: zona morta, pausa, ângulo mantido, perfil durante o arraste, setas ≥44 px e texto ≥12 px")

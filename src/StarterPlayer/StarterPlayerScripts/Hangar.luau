@@ -1,50 +1,89 @@
--- Oficina em miniatura. A câmera orbita a até 18,1 studs do centro.
--- A geometria fixa fica fora desse raio, exceto o piso e a mesa giratória.
-local W=require(script.Parent:WaitForChild("Widgets"))
-local F,V,A=CFrame.new,Vector3.new,CFrame.Angles
-local H=Color3.fromHex
-local iron,slate,steel=H("161F28"),H("293744"),H("465764")
-local rust,brass,cyan=H("A55226"),H("FFAA38"),H("83E6EE")
-local function build(scene)
-	local shop=W.make("Model",scene,{Name="OficinaCompacta"})
-	local pivot=F()
-	local function part(name,x,y,z,w,h,d,color,rotation,glow,cylinder)
-		local p=W.make("Part",shop,{Name=name,Size=V(w,h,d),Anchored=true,CanCollide=false,
-			CanTouch=false,CanQuery=false,CastShadow=false,Color=color,
-			Material=glow and Enum.Material.Neon or Enum.Material.Metal,
-			CFrame=pivot*F(x,y,z)*(rotation or F())})
-		if cylinder then p.Shape=Enum.PartType.Cylinder end
-		return p
+-- A câmera e o robô são locais. A cena é a própria SteelWorld.Shop, sem cópia do mapa.
+local Players=game:GetService("Players")
+local V,F=Vector3.new,CFrame.new
+local H={}
+local origin=V(600,1,-3) -- centro da superfície do Berço em Oficina.luau
+local active
+function H.pose(angle)
+	return F(origin)*CFrame.Angles(0,math.pi+angle,0)
+end
+
+function H.open()
+	if active then active.close() end
+	local cam=workspace.CurrentCamera
+	local old={cf=cam.CFrame,focus=cam.Focus,fov=cam.FieldOfView,kind=cam.CameraType}
+	local session={}
+	active=session
+	local hidden,links={},{}
+	local function listen(event,fn)
+		table.insert(links,event:Connect(fn))
 	end
-	part("Piso",0,-.69,0,53,.3,53,slate)
-	part("Teto",0,17,0,53,1,53,iron)
-	for i,diameter in {11,10.7,10.32,9.7,9.55} do
-		part("Mesa",0,-.60+i*.106,0,.12,diameter,diameter,
-			({iron,rust,iron,brass,steel})[i],A(0,0,math.pi/2),i==4,true)
-	end
-	for i=0,3 do
-		pivot=A(0,i*math.pi/2,0)
-		local light=i%2==0 and brass or cyan
-		part("Parede",0,8,24,49,18,1,iron)
-		part("Persiana",0,5.5,23.3,14,12,.44,slate)
-		for j=1,4 do part("Friso",0,2.15*j,23.05,14,.12,.16,iron) end
-		part("Ponte rolante",0,12,22.7,48,1.6,1.2,rust)
-		part("Trilho",0,11.1,22.5,48,.23,1.65,steel)
-		part("Luminária",0,10.8,22.2,9,.23,.54,H("FFDDAB"),nil,true)
-		for _,s in {-1,1} do
-			part("Pilar",s*8,5.4,22.3,1.4,12,2.1,steel)
-			part("Recorte",s*8,5.5,21.2,.88,9.9,.23,iron)
-			part("Baliza",s*8,7.1,21.02,.22,5.6,.21,light,nil,true)
-			part("Mão francesa",s*10,9.1,21.2,.75,5.45,1,slate,A(0,0,-s*.74))
-			part("Tubulação",s*15,7,22,15,.72,.72,steel,nil,false,true)
-			part("Retorno",s*14,3.7,22,.61,7,.61,rust)
-			part("Armário",s*12,1.6,20.6,5.6,4,2.4,slate)
-			part("Painel",s*12,2,19.3,4.8,2.4,.22,iron)
-			part("Visor",s*12,2.45,19.16,2.8,.24,.1,cyan,nil,true)
-			part("Guia",s*6,-.53,13,.13,.03,17,rust)
-			part("Marca",s*1.35,.01,4.18,.56,.035,.18,iron,A(0,s*.31,0))
+	local function hide(o)
+		if hidden[o] then return end
+		if o:IsA("BasePart") or o:IsA("Decal") then
+			hidden[o]={"LocalTransparencyModifier",o.LocalTransparencyModifier}
+			o.LocalTransparencyModifier=1
+		elseif o:IsA("Humanoid") then
+			hidden[o]={"DisplayDistanceType",o.DisplayDistanceType}
+			o.DisplayDistanceType=Enum.HumanoidDisplayDistanceType.None
+		elseif o:IsA("BillboardGui") or o:IsA("ParticleEmitter") or o:IsA("Trail") then
+			hidden[o]={"Enabled",o.Enabled}
+			o.Enabled=false
 		end
 	end
-	return shop
+	local function character(char)
+		for _,o in char:GetDescendants() do hide(o) end
+		listen(char.DescendantAdded,hide)
+	end
+	local function watch(p)
+		if p.Character then character(p.Character) end
+		listen(p.CharacterAdded,character)
+	end
+	for _,p in Players:GetPlayers() do watch(p) end
+	listen(Players.PlayerAdded,watch)
+	-- O eixo de luz da mesa passa pelo meio das peças durante a varredura.
+	local map=workspace:FindFirstChild("SteelWorld")
+	local shop=map and map:FindFirstChild("Shop")
+	local scanner=shop and shop:FindFirstChild("Varredura",true)
+	if scanner then hide(scanner) end
+	cam.CameraType=Enum.CameraType.Scriptable
+	-- O eixo óptico se desloca para compensar o espaço ocupado pela interface.
+	-- O ponto (u,v) está em coordenadas normalizadas da tela inteira.
+	function session.frame(u,v,halfHeight,angle,centerHeight)
+		if active~=session then return end
+		local size=cam.ViewportSize
+		local aspect=size.X/math.max(1,size.Y)
+		local center=origin+V(0,centerHeight,0)
+		local eye=origin+V(18.9*math.sin(angle),7.65,18.9*math.cos(angle))
+		local axis=CFrame.lookAt(eye,center)
+		local offset=axis.RightVector*((.5-u)*aspect*2*halfHeight)+axis.UpVector*((v-.5)*2*halfHeight)
+		cam.CameraType=Enum.CameraType.Scriptable
+		cam.FieldOfView=math.clamp(math.deg(2*math.atan(halfHeight/(eye-center).Magnitude)),13,90)
+		cam.CFrame=axis+offset
+		cam.Focus=F(center)
+	end
+	function session.menu(angle)
+		session.frame(.682,.493,6.5,angle,4.22)
+	end
+	function session.assembly(mid,rect,zoom,fitting)
+		local sz=cam.ViewportSize
+		if rect.X<2 or rect.Y<2 or sz.Y<2 or sz.X<2 then return end
+		local half=math.max((fitting and 5.82 or 5.16)*sz.Y/rect.Y,5.65*sz.Y/rect.X)
+		session.frame(mid.X/sz.X,mid.Y/sz.Y,half/zoom,.08,fitting and 4.54 or 3.94)
+	end
+	function session.close()
+		if active~=session then return end
+		active=nil
+		for _,link in links do link:Disconnect() end
+		for o,prop in pairs(hidden) do
+			if o.Parent then o[prop[1]]=prop[2] end
+		end
+		table.clear(hidden)
+		if cam==workspace.CurrentCamera then
+			cam.CFrame,cam.Focus,cam.FieldOfView=old.cf,old.focus,old.fov
+			cam.CameraType=old.kind
+		end
+	end
+	return session
 end
-return build
+return H

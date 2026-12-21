@@ -18,7 +18,10 @@ local Gui=game:GetService("GuiService")
 local accent=Color3.fromHex("FFAB35")
 local slate=Color3.fromHex("212329")
 local tab,slot,draft,focus,zoom,poseStart,editor,box,typed
-local scope,scroller,panel,model,cam,view,scene,rotateBtn,built,layout
+local scope,scroller,panel,model,shot,view,rotateBtn,built,layout
+local auto=true
+local controls
+function Assembly.setAuto(value) auto=value end
 local scrollY=0
 local L=W.label
 -- yaw é o ângulo exibido; goal é o alvo. O RenderStepped aproxima um do outro.
@@ -50,22 +53,31 @@ local function scrolling(on)
 end
 local function release()
 	if scope and Input:GetLastInputType().Name:match("^Gamepad") then Gui.SelectedObject=nil end
+	if shot then shot.close() shot=nil end
+	if model then model:Destroy() model=nil end
 	if scope then scope:Destroy() end
-	scope,scroller,panel,model,cam,view,scene,rotateBtn,built,layout,drag,box=nil,nil,nil,nil,nil,nil,nil,nil,nil,nil,nil,nil
+	scope,scroller,panel,view,rotateBtn,built,layout,drag,box=nil,nil,nil,nil,nil,nil,nil,nil,nil
 end
 function Assembly.clear()
 	release()
+	if controls then controls:Enable() controls=nil end
 	editor,typed,draft=nil,nil,nil
 end
 local function restore(d)
 	draft={parts=table.clone(d.parts),models=table.clone(d.models or {})}
 	for _,k in {"paint","number","style","decal","pose"} do draft[k]=d[k] or 1 end
 	yaw,goal,zoom,poseStart=0,0,1,os.clock()
-	setSpin(true)
+	setSpin(auto)
 end
 function Assembly.open(d)
 	tab,slot,focus,scrollY=1,3,"Aba1",0
 	restore(d)
+	local playerScripts=Players.LocalPlayer:WaitForChild("PlayerScripts")
+	local module=playerScripts:FindFirstChild("PlayerModule")
+	if module then
+		local ok,value=pcall(function() return require(module):GetControls() end)
+		if ok and value then controls=value controls:Disable() end
+	end
 end
 function Assembly.state()
 	return {spin=spin,yaw=yaw,goal=goal,zoom=zoom,dragging=drag~=nil and drag.active==true,view=view}
@@ -79,17 +91,13 @@ local function turn(sign)
 end
 local function buildModel(spec)
 	if model then model:Destroy() end
-	model=Robot.build(scene,CFrame.new(),spec)
+	model=Robot.build(workspace,hangar.pose(.28-yaw),spec)
+	model.Name="RoboMontagem"
 end
 local function preview(frame,spec,x,y,w,h)
-	local base=F(frame,x,y,w,h,Color3.fromHex("754832"))
-	W.shade(base,Color3.fromHex("27252C"),Color3.fromHex("EFAE72"),90)
-	view=W.make("ViewportFrame",frame,{Size=U(w,h),Position=U(x,y),BackgroundTransparency=1,ZIndex=2,
-		Ambient=Color3.fromRGB(150,154,162),LightColor=Color3.fromRGB(255,226,196),LightDirection=Vector3.new(-.65,-.72,1)})
-	scene=W.make("WorldModel",view)
-	cam=W.make("Camera",view,{FieldOfView=34})
-	view.CurrentCamera=cam
-	hangar(scene)
+	view=F(frame,x,y,w,h)
+	view.Name="RecorteOficina"
+	shot=hangar.open()
 	buildModel(spec)
 	-- Botão transparente acima da câmera: recebe toque e clique sem deixar a rolagem
 	-- do painel roubar o gesto. As setas giram 45° com transição suave.
@@ -158,16 +166,15 @@ Input.InputBegan:Connect(function(input)
 	elseif k==Enum.KeyCode.ButtonR2 then magnify(.12) end
 end)
 Run.RenderStepped:Connect(function(dt)
-	if not model or not model.Parent or not cam then return end
+	if not model or not model.Parent or not shot then return end
 	if spin and not (drag and drag.active) then goal+=dt*SPIN end
 	yaw+=(goal-yaw)*(1-math.exp(-dt*14))
 	if math.abs(goal-yaw)<1e-4 then yaw=goal end
-	local a=.32+yaw
 	local fitting=tab==3
-	-- O zoom muda a lente. A câmera permanece dentro da oficina.
-	local dist=fitting and 18.1 or 16.7
-	cam.FieldOfView=math.deg(2*math.atan(math.tan(math.rad(17))/zoom))
-	cam.CFrame=CFrame.lookAt(Vector3.new(math.sin(a)*dist,6.65,-math.cos(a)*dist),Vector3.new(0,fitting and 4.65 or 3.86,0))
+	local rect=view.AbsoluteSize
+	shot.assembly(view.AbsolutePosition+rect*.5,rect,zoom,fitting)
+	-- A bancada e os braços ficam imóveis. Só o robô gira sobre o eixo do berço.
+	model.PrimaryPart.CFrame=hangar.pose(.28-yaw)
 	if fitting then
 		local time=os.clock()
 		Robot.entrance(model,C.Poses,draft.pose,math.min(1,(time-poseStart)/C.Entrance.pose),time)
@@ -370,7 +377,7 @@ function Assembly.draw(gui,d,send,refresh,close)
 	if layout~=stamp then
 		release()
 		layout=stamp
-		scope=F(gui,0,0,w+1,h+1,ink)
+		scope=F(gui,0,0,w+1,h+1)
 		scope.Name,scope.Active,scope.ZIndex="Montagem",true,3
 		W.make("UIScale",scope,{Scale=scale})
 		preview(scope,spec,0,0,vw,vh-68)

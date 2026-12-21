@@ -1,7 +1,6 @@
 -- Emblema vetorial do Steel Scrap. Rebites, punho e punho hidráulico em escala local.
 local W=require(script.Parent:WaitForChild("Widgets"))
-local F,L=W.frame,W.label
-local H=Color3.fromHex
+local F=W.frame
 local Badge={}
 function Badge.fist(parent,x,y,side,base,trim)
 	local f=F(parent,x,y,side,side)
@@ -46,28 +45,5 @@ function Badge.motion(button,onSound)
 	button.MouseButton1Up:Connect(function()
 		W.tween(pop,.26,{Scale=1},Enum.EasingStyle.Back)
 	end)
-end
-function Badge.battle(parent,x,y,w,h,key,search)
-	local b=W.button(parent,"",x,y,w,h,W.ink,search)
-	b.Name="BuscarDuelo"
-	b.AnchorPoint=Vector2.new(.5,.5)
-	b.Position=UDim2.fromOffset(x+w/2,y+h/2)
-	W.line(b,H("9B793F"))
-	local side=h-10
-	local face=F(b,5,5,w-10,side,H("FFFFFF"),3)
-	W.shade(face,H("FFDB72"),H("F48A22"),82)
-	local inset=F(face,0,0,side+4,side,W.ink,3)
-	Badge.fist(inset,5,3,side-6,W.hot,W.ink)
-	F(inset,side+1,6,3,side-12,W.ice)
-	local kw=key~="" and 30 or 0
-	L(face,"BATALHA",side+9,0,w-side-26-kw,side,h<58 and 21 or 30,W.ink,W.black,true)
-	if kw>0 then
-		local tag=F(face,w-39,(side-24)/2,24,24,W.ink,4)
-		L(tag,key,0,0,24,24,16,W.paper,W.code,true)
-	end
-	F(b,12,2,w-24,2,H("FFEBAB"))
-	W.rivets(b,3,4)
-	Badge.motion(b)
-	return b
 end
 return Badge

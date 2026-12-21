@@ -14,13 +14,13 @@ local C=require(steel:WaitForChild("Config"))
 local Robot=require(steel:WaitForChild("Robot"))
 local W=require(script.Parent:WaitForChild("Widgets"))
 local MainMenu=require(script.Parent:WaitForChild("MainMenu"))
-local Badge=require(script.Parent:WaitForChild("Insignia"))
+local HUD=require(script.Parent:WaitForChild("HUD"))
 local Garage=require(script.Parent:WaitForChild("Garage"))
 local Ranking=require(script.Parent:WaitForChild("Ranking"))
 local Duels=require(script.Parent:WaitForChild("Duels"))
 local Battle=require(script.Parent:WaitForChild("Battle"))
 local remote=steel:WaitForChild("Channel")
-local F,L,B,I=W.frame,W.label,W.button,W.icon
+local F,L,B=W.frame,W.label,W.button
 local ink,metal,hot,ice,paper,dim=W.ink,W.metal,W.hot,W.ice,W.paper,W.dim
 local U=UDim2.new
 local data,zone,menu,display,toast
@@ -50,8 +50,8 @@ local function textChat()
 	end)
 	return ok and service or nil
 end
--- Em telas estreitas a janela do chat fica menor no canto superior esquerdo,
--- enquanto o saldo vai para a direita. O chat legado não tem essa configuração.
+-- Em telas estreitas a janela do chat fica menor no canto superior direito,
+-- enquanto o saldo fica à esquerda. O chat legado não tem essa configuração.
 local chatSize
 local function chatLayout(size)
 	local key=math.floor(size.X/40)..":"..math.floor(size.Y/40)
@@ -63,7 +63,7 @@ local function chatLayout(size)
 		local cfg=tcs:FindFirstChildOfClass("ChatWindowConfiguration")
 		if not cfg then return end
 		local narrow=size.X<920
-		cfg.HorizontalAlignment=Enum.HorizontalAlignment.Left
+		cfg.HorizontalAlignment=Enum.HorizontalAlignment.Right
 		cfg.VerticalAlignment=Enum.VerticalAlignment.Top
 		cfg.WidthScale=narrow and (size.X<600 and .78 or .85) or 1
 		cfg.HeightScale=narrow and (size.Y<480 and .62 or .7) or 1
@@ -102,7 +102,10 @@ local function coverStation(page)
 	local active=menu=="Shop" or menu=="Tools"
 	if active then
 		ui.SafeAreaCompatibility=Enum.SafeAreaCompatibility.None
-		if page then heading.Text=menu=="Tools" and "" or page==1 and "FABRICAÇÃO" or "MONTAGEM" end
+		if page then
+			heading.Text=menu=="Tools" and "" or page==1 and "FABRICAÇÃO" or "MONTAGEM"
+			background.BackgroundTransparency=menu=="Shop" and page==2 and 1 or 0
+		end
 		local top=game:GetService("GuiService"):GetGuiInset().Y
 		band.Size=U(1,0,0,top)
 		heading.Size=U(0,math.clamp(ui.AbsoluteSize.X-320,112,270),0,math.max(0,math.min(38,top-10)))
@@ -196,21 +199,21 @@ local function request(mode)
 	if busy() then return end
 	open(mode)
 end
-local function search()
+local function search(page)
 	if not data or fighting or menu or busy() then return end
-	open("Duels")
+	open("Duels",page)
 end
 
 local function pedestal()
 	if display then display:Destroy() display=nil end
-	if zone=="Shop" then display=Robot.build(workspace,CFrame.new(600,1,-3)*CFrame.Angles(0,math.pi,0),C.fighter(data).spec) end
+	if zone=="Shop" and menu~="Shop" then display=Robot.build(workspace,CFrame.new(600,1,-3)*CFrame.Angles(0,math.pi,0),C.fighter(data).spec) end
 end
 -- Contadores que rolam até o valor novo. O rótulo pode ser recriado pelo HUD.
 local counters={credits={},scrap={}}
 local function counterText(key,v)
 	v=math.floor(v+.5)
-	if key=="credits" then return tostring(v) end
-	return v.."/"..C.Tools[C.tier(data)].cap
+	if key=="credits" then return v.." CR" end
+	return v.." / "..C.Tools[C.tier(data)].cap
 end
 local function counter(key,label,target)
 	local c=counters[key]
@@ -327,74 +330,13 @@ drawHUD=function()
 	chatLayout(size)
 	local sw,sh=size.X,size.Y
 	if sw<40 or sh<60 then return end
-	local compact=sh<480 or sw<840
-	local margin=compact and 7 or 14
-	local keyboard=Input.KeyboardEnabled
-	local jr=Input.TouchEnabled and jumpRect(size)
 	local cap=C.Tools[C.tier(data)].cap
-	local full=C.count(data)>=cap
-
-	-- A busca tem seu próprio eixo central, independentemente do saldo à direita.
-	local thin=sw<720
-	local bw=thin and 186 or compact and 226 or 274
-	local bh=compact and 48 or 58
-	local dh=compact and 50 or 68
-	local dw=math.min(compact and 248 or 338,sw-2*margin)
-	local room=sw-2*(bw+margin+10)
-	local stacked=room<196
-	if stacked then dw=math.min(dw,sw<540 and 184 or 204) else dw=math.min(dw,room) end
-	local top=compact and 5 or 7
-	local dy=stacked and top+bh+7 or top
-	local dx=math.floor((sw-dw)/2)
-	Badge.battle(hud,dx,dy,dw,dh,keyboard and "3" or Input.GamepadEnabled and "Y" or "",search)
-	toastY=dy+dh+33
-
-	-- Mochila e créditos permanecem juntos no canto superior direito.
-	local bar=F(hud,sw-bw-margin,top,bw,bh,ink,7)
-	bar.Name="Saldo"
-	W.line(bar,W.edge)
-	local col=math.floor(bw/2)
-	local left=B(bar,"",4,4,col-4,bh-8,W.steel,function() request("Tools") end)
-	left.Name="Mochila"
-	local inset=thin and 3 or compact and 32 or 41
-	local icon=compact and 24 or 32
-	if not thin then
-		I(left,8,4,math.floor((bh-8-icon)/2),icon,ice)
-		I(bar,14,col+4,math.floor((bh-icon)/2),icon,hot)
-	end
-	local tw=col-inset-8
-	L(left,keyboard and "MOCHILA [B]" or "MOCHILA",inset,0,tw,18,14,ice,W.bold,true)
-	counter("scrap",L(left,"",inset,16,tw,bh-27,21,paper,W.code,true),C.count(data))
-	F(left,3,bh-11,col-10,3,W.edge)
-	F(left,3,bh-11,math.floor((col-10)*math.min(1,C.count(data)/cap)),3,full and W.red or ice)
-	L(bar,"CRÉDITOS",col+inset,4,tw+4,18,14,hot,W.bold,true)
-	counter("credits",L(bar,"",col+inset,20,tw+4,bh-27,21,paper,W.code,true),data.credits)
-
-	-- Ligas fica na lateral e sobe se o pulo ocupar a posição de referência.
-	local rw,rh=compact and 89 or 116,compact and 80 or 116
-	local ry=math.floor(sh*.535-rh/2)
-	if jr then ry=math.min(ry,jr.y-rh-9) end
-	local rx=sw-margin-rw
-	local below=rx<dx+dw+8 and dy+dh or top+bh
-	ry=math.max(below+9,ry)
-	if jr and ry+rh+6>jr.y and jr.x<rx+rw then rx=jr.x-rw-9 end
-	local rank=B(hud,"",rx,ry,rw,rh,W.steel,function() request("Ranking") end)
-	rank.Name="Ranking"
-	W.line(rank,W.edge)
-	F(rank,12,1,rw-24,3,ice,1)
-	L(rank,keyboard and "TROFÉUS [R]" or "TROFÉUS",4,5,rw-8,18,compact and 14 or 16,ice,W.bold,true)
-	L(rank,C.league(data.trophies),4,compact and 21 or 28,rw-8,compact and 18 or 23,compact and 16 or 19,paper,W.bold,true)
-	L(rank,tostring(data.trophies),5,compact and 37 or 50,rw-10,compact and 24 or 37,compact and 23 or 32,hot,W.code,true)
-	L(rank,data.trophies==1 and "troféu" or "troféus",4,rh-21,rw-8,18,14,dim,W.bold,true)
-
+	local count=C.count(data)
+	local full=count>=cap
+	local hx,hy,hw,bottom=HUD.draw(hud,size,Input.TouchEnabled and jumpRect(size),count,cap,data.credits,counter,request,search)
+	toastY=bottom+29
 	if zone=="Yard" then
 		local msg=full and "Mochila cheia · Venda sucata" or "Chegue perto da sucata"
-		local from=jr and math.floor(sw*.4)+5 or margin
-		local to=jr and math.min(sw-8,jr.x-8) or sw-10
-		local above=to-from<175
-		local hw=math.min(260,above and math.max(140,sw-2*margin) or to-from)
-		local hx=above and math.floor((sw-hw)/2) or math.clamp(math.floor((sw-hw)/2),from,to-hw)
-		local hy=above and math.min(sh-54,jr and jr.y-54 or sh-54) or sh-44-margin
 		local hint=F(hud,hx,hy+5,hw,34,ink,5)
 		hint.Name="Dica"
 		L(hint,msg,5,0,hw-10,34,16,full and hot or paper,W.bold,true)
@@ -410,24 +352,29 @@ refresh=function()
 	drawHUD()
 	if menu=="Duels" then Duels.show(ui,data,send,close)
 	elseif menu=="Ranking" then Ranking.draw(ui,close)
+	elseif menu=="Settings" then HUD.settings(ui,refresh,close,function() request("Ranking") end)
 	elseif menu then Garage.draw(ui,menu,data,send,refresh,close) end
 end
 -- keepChat evita reexibir o chat por um instante quando a luta vai começar.
 close=function(keepChat)
+	local restorePedestal=menu=="Shop" and zone=="Shop"
 	menu=nil
 	coverStation()
 	if keepChat~=true then updateChat() end
+	HUD.clear()
 	Ranking.clear()
 	Duels.clear()
 	Garage.clear()
+	if restorePedestal then pedestal() end
 	Prompts.Enabled=not starting and not fighting
 	if data then drawHUD() end
 end
 open=function(mode,page,won)
 	if starting or fighting or not data or digging then return end
-	if mode~="Duels" and mode~="Tools" and mode~="Ranking" and mode~=zone then return end
-	if menu then Ranking.clear() Garage.clear() Duels.clear() end
+	if mode~="Settings" and mode~="Duels" and mode~="Tools" and mode~="Ranking" and mode~=zone then return end
+	if menu then HUD.clear() Ranking.clear() Garage.clear() Duels.clear() end
 	menu=mode
+	if mode=="Shop" and display then display:Destroy() display=nil end
 	coverStation(page or 2)
 	updateChat()
 	Prompts.Enabled=false
@@ -436,7 +383,7 @@ open=function(mode,page,won)
 		Duels.show(ui,data,send,close,page or "Home",won)
 		return
 	end
-	if mode~="Ranking" then Garage.open(mode,page,data) end
+	if mode~="Ranking" and mode~="Settings" then Garage.open(mode,page,data) end
 	refresh()
 end
 Battle.init(fightUI,remote,function(active,chapter)
@@ -531,6 +478,8 @@ end
 local function enter()
 	if not starting then return end
 	starting=false
+	loadMenu=nil
+	ambient(zone)
 	ui.Enabled=true
 	Prompts.Enabled=true
 	updateChat()
@@ -538,6 +487,7 @@ local function enter()
 	refresh()
 	send("Ready")
 end
+ambient("Shop")
 loadMenu=MainMenu(gui,enter)
 remote.OnClientEvent:Connect(function(cmd,a,b,c)
 	if cmd=="Battle" then
@@ -554,7 +504,7 @@ remote.OnClientEvent:Connect(function(cmd,a,b,c)
 		if starting then loadMenu(data,c) end
 		if changed then
 			close()
-			ambient(zone)
+			if not starting then ambient(zone) end
 			task.delay(.12,look)
 		end
 		pedestal()
@@ -586,7 +536,7 @@ Input.InputBegan:Connect(function(key,used)
 		return
 	end
 	if k==Enum.KeyCode.E or k==Enum.KeyCode.ButtonX then dig()
-	elseif k==Enum.KeyCode.B then if menu=="Tools" then close() else request("Tools") end
+	elseif k==Enum.KeyCode.B or (not menu and k==Enum.KeyCode.DPadDown) then if menu=="Tools" then close() else request("Tools") end
 	elseif k==Enum.KeyCode.R or k==Enum.KeyCode.DPadUp then if menu=="Ranking" then close() else request("Ranking") end
 	elseif (k==Enum.KeyCode.X or k==Enum.KeyCode.ButtonB) and menu then close()
 	elseif k==Enum.KeyCode.Three or k==Enum.KeyCode.ButtonY then search() end

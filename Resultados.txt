@@ -1,4 +1,4 @@
-37 scripts verificados após serialização. 16572 objetos.
+38 scripts verificados após serialização. 16573 objetos.
 
 ## Armas
 PASS | Habilidades dos dois lados, energia, pulsos sob atraso, recuo e esquiva no meio da perfuração
@@ -23,6 +23,9 @@ PASS | Dois lobbies, fila sem bot, mesma sala, reserva de uso único, intruso e 
 
 ## Duelo
 PASS | Battle, cancelamento, legendas, bloqueio de comandos, golpe e restauração da câmera
+
+## Enquadramento
+PASS | Oficina real, 30 enquadramentos, cinco pontos visíveis por vista, câmera e personagem restaurados
 
 ## Entrada
 PASS | Quatro chassis, apoio a cada amostra, três poses distintas e reserva
@@ -55,7 +58,7 @@ PASS | 50.000 resultados, veios e inventário sem crédito antecipado
 
 ## Interface
 [Steel Scrap] Cliente pronto • sessão local
-PASS | Câmera do menu em cinco telas e geometria da oficina 131 peças
+PASS | Menu na oficina real com o robô enquadrado em cinco proporções
 PASS | Menu UIverse, controles bloqueados, configurações, créditos, entrada única e renascimento
 PASS | Transferência para PvP dispensa a tela inicial e libera os controles
 PASS | HUD em 12 tamanhos com toque e teclado, portais sem atalhos, pulo, analógico, atalhos, DPadUp e chat
@@ -67,7 +70,7 @@ PASS | Ícones, saldos, custo por receita, falta de material, atualização e mi
 PASS | Estações separadas, receitas, câmera, controle, rascunho e confirmação do nome
 PASS | Fundo em tela cheia nas duas estações, título central, nome único acima do piloto e giro de 30 s
 PASS | Mochila, ícones, quantidades, valor das cinco pilhas, melhoria, nível máximo e estoque vazio
-PASS | Botão de duelo, tecla 3, prévia local e pose equipada por confirmação do servidor
+PASS | Carreira, Jogar, PvP, tecla 3 e pose equipada por confirmação do servidor
 PASS | Giro: zona morta, pausa, ângulo mantido, perfil durante o arraste, setas ≥44 px e texto ≥12 px
 
 ## Nomes
@@ -121,4 +124,4 @@ PASS | Passe simulado, concorrência no monte e reentrada
 PASS | Lote público, bloqueio inicial, distância, capacidade, coleta única, expiração e falha
 PASS | Escavações no servidor com as cinco pás
 PASS
-Aprovação local em 16 suítes.
+Aprovação local em 17 suítes.
