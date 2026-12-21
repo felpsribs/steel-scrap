@@ -1,4 +1,4 @@
-# Steel Scrap • Etapa 5 — Câmera e HUD
+# Steel Scrap • Etapa 5 — Inventário e escavação
 
 Abra **Steel Scrap.rbxl** no Roblox Studio e inicie com **F5**. Esta revisão da Etapa 5 Polimento usa a oficina real e mantém o escopo anterior à etapa 6. O kit inicial mantém Gancho, Martelo, Impulso, Arranque, Mira, Couraça e Dínamo comuns, 45 CR e a pá original.
 
@@ -10,11 +10,15 @@ A adaptação do **UIverse Main Menu** mantém os painéis, os sons de interaç�
 
 ## HUD
 
-- No alto à direita, a barra mostra quanto da capacidade da mochila está ocupado. O saldo em CR fica ao lado. Os dois ícones vêm de Resources, o mesmo módulo usado pela Mochila.
-- Logo abaixo do saldo, selecione a mochila para abrir o inventário ou a engrenagem para configurar as animações da HUD e o giro automático. Os ajustes duram até o fim da sessão. A classificação está em **Configurações → Ver classificação**, em R ou no direcional para cima.
+- No alto à direita, a barra mostra quanto da capacidade do inventário está ocupado. O saldo em CR fica ao lado. Os dois ícones vêm de Resources, o mesmo módulo usado pelo Inventário.
+- Logo abaixo do saldo, selecione o primeiro ícone para abrir o Inventário ou a engrenagem para configurar as animações da HUD e o giro automático. Os ajustes duram até o fim da sessão. A classificação está em **Configurações → Ver classificação**, em R ou no direcional para cima.
 - Na parte inferior, **Carreira** abre os capítulos da campanha. **Jogar** abre a escolha de modo e **PvP** abre o competitivo. A busca só começa quando você confirma a entrada na fila.
 
-Na **Mochila** (B), confira a capacidade, os créditos e as chances da pá equipada. Cada botão de venda exibe o valor da pilha inteira. Abaixo da pá, veja a próxima melhoria e seu preço. Em telas pequenas, role o conteúdo para acessar todas as opções.
+No **Inventário** (B ou direcional para baixo), a mesma faixa da Fabricação mostra chapas, engrenagens, cobalto, ítrio, cristais e créditos. A capacidade aparece junto à lista de materiais. Cada botão de venda exibe o valor da pilha inteira. Abaixo da pá, veja a próxima melhoria e seu preço. Em telas pequenas, role o conteúdo para acessar todas as opções.
+
+No **Ferro Velho**, aproxime-se de um monte livre. Use **E** no teclado, **X** no controle ou toque no aviso **Cavar** sobre a sucata. O servidor confere a distância e reserva o monte durante a escavação. A interação volta quando o monte fica disponível.
+
+**Sair** fica à direita do título na barra superior do Inventário, da Montagem e da Fabricação.
 
 ## Duas estações
 
@@ -74,15 +78,16 @@ No teste de armas, cada confronto teve 48 partidas distribuídas entre três est
 
 A estimativa de créditos por minuto supõe vendas integrais e seis segundos entre atividades. O piloto simulado venceu todas as lutas de campanha. Essas condições favorecem o combate. As receitas exigem sucata comum e engrenagens do Ferro Velho, que as vitórias não fornecem. Os prêmios existentes foram mantidos.
 
-A suíte Enquadramento verifica 30 vistas da oficina em seis resoluções, incluindo a visibilidade de cinco pontos do robô e a restauração da câmera. A suíte Interface simula a entrada, a navegação por controle, o bloqueio do HUD, o enquadramento em cinco telas, o renascimento e as ações da Mochila. A suíte Testar verifica as interações próximas e distantes, os antigos pedidos de teleporte e a entrada de jogadores em trânsito. O gerador confere os dois pórticos e os scripts incorporados ao arquivo.
+A suíte Enquadramento verifica 30 vistas da oficina em seis resoluções, incluindo a visibilidade de cinco pontos do robô e a restauração da câmera. A suíte Interface simula a entrada, a navegação por controle, o bloqueio do HUD, o enquadramento em cinco telas, o renascimento e os seis saldos e as ações do Inventário. A suíte Testar verifica as interações próximas e distantes, os antigos pedidos de teleporte e a entrada de jogadores em trânsito. O gerador confere os dois pórticos e os scripts incorporados ao arquivo.
 
 ### Roteiro de validação no Studio
 
 - Teste a câmera depois de jogar, atravessar cada portal, sair da Montagem, concluir um duelo e renascer. Caminhe em mais de uma direção e gire a visão. Durante a exploração, o alvo de Workspace.CurrentCamera deve ser o Humanoid do personagem atual. A Montagem e a luta usam Scriptable somente durante a cena.
 
-- Use F5 e aguarde o robô. Confira o logotipo, a câmera, as faíscas, os sons do preset e o contraste no celular em paisagem. Teste teclado, toque e controle. Tente andar ou abrir a Mochila antes de jogar. Teste os dois ajustes, entre e reinicie o personagem. O menu deve ficar fechado.
+- Use F5 e aguarde o robô. Confira o logotipo, a câmera, as faíscas, os sons do preset e o contraste no celular em paisagem. Teste teclado, toque e controle. Tente andar ou abrir o Inventário antes de jogar. Teste os dois ajustes, entre e reinicie o personagem. O menu deve ficar fechado.
 - Atravesse os dois portais e confira as placas, o alcance da interação e as colisões. As teclas 1, 2 e 4 e o direcional lateral não devem transportar o jogador. A partida PvP mantém sua transferência de servidor.
-- Confira a barra de carga, os três botões inferiores, os ícones laterais e o acesso à classificação. Verifique a leitura das cinco pilhas na Mochila, o saldo após venda, a barra de capacidade e o preço da próxima pá. Teste o fim da rolagem. Meça o desempenho no celular durante a entrada e o giro do robô.
+- Aproxime-se de uma pilha livre. Confira a indicação de E junto à sucata, a interação por toque ou controle e o desaparecimento do aviso durante a coleta. Teste a entrada de um segundo jogador no mesmo monte.
+- Confira a barra de carga, os três botões inferiores, os ícones laterais e o acesso à classificação. Verifique a leitura das cinco pilhas no Inventário, o saldo após venda, a barra de capacidade e o preço da próxima pá. Teste o fim da rolagem. Meça o desempenho no celular durante a entrada e o giro do robô.
 
 - Verifique a chegada sem abertura automática. Abra cada painel sozinho e confira a cobertura da tela até a borda superior. Teste o acesso aos botões do Roblox, amplie uma peça e confira o nome do robô acima do piloto. Confirme que a Montagem sempre mostra o robô completo e que a impressora mostra a peça escolhida.
 - Em experiência de teste com persistência ativa, confira a primeira escolha do nome, a reentrada, a recusa do filtro e a concessão de um único crédito por recibo. Não houve compra real nem acesso ao serviço de filtragem ao vivo na validação local.

@@ -1,4 +1,4 @@
--- Mochila e seleção da interface da estação. Cada bancada tem sua própria árvore de UI.
+-- Inventário e seleção da interface da estação. Cada bancada tem sua própria árvore de UI.
 local Market=game:GetService("MarketplaceService")
 local Players=game:GetService("Players")
 local Assembly=require(script.Parent:WaitForChild("Assembly"))
@@ -37,7 +37,7 @@ local Gui=game:GetService("GuiService")
 local Input=game:GetService("UserInputService")
 local R=require(script.Parent:WaitForChild("Resources"))
 local L=W.label
-local focus="Fechar"
+local focus="Sair"
 local function pad() return Input:GetLastInputType().Name:match("^Gamepad") end
 local function action(parent,id,txt,x,y,w,h,color,fn,enabled)
 	local b=B(parent,txt,x,y,w,h,color,function()
@@ -49,7 +49,12 @@ local function action(parent,id,txt,x,y,w,h,color,fn,enabled)
 end
 local function materials(parent,d,w,send)
 	L(parent,"MATERIAIS",0,0,w-160,32,21,paper,black)
-	L(parent,"Venda por pilha",w-151,0,151,32,16,dim,bold,true)
+	local used,cap=C.count(d),C.Tools[C.tier(d)].cap
+	local barW=math.min(135,w-254)
+	R.icon(parent,6,w-barW-113,3,26)
+	L(parent,used.." / "..cap,w-barW-82,0,78,32,16,paper,code).Name="Capacidade"
+	F(parent,w-barW,13,barW,6,metal,3)
+	F(parent,w-barW,13,barW*math.min(used/cap,1),6,used>=cap and hot or ice,3)
 	for i,r in ipairs(C.Rarities) do
 		local n=d.scrap[i]
 		local row=F(parent,0,40+(i-1)*74,w,65,steelBg,5)
@@ -107,44 +112,37 @@ local function equipment(parent,d,w,send)
 		L(parent,"Faltam "..(price-d.credits).." CR",0,417,w,24,16,dim,code,true)
 	end
 end
-function Garage.draw(gui,mode,d,send,refresh,close)
+function Garage.draw(gui,d,send,refresh,exit)
 	local size=gui.AbsoluteSize
 	if size.X<12 or size.Y<16 then return end
-	if station then return station.draw(gui,d,send,refresh,close) end
-	local stacked=size.X<1.22*size.Y or size.X<575
-	local scale=math.min(1.42,size.X/(stacked and 404 or 804),math.max(.8,size.Y/616))
+	if station then return station.draw(gui,d,send,refresh) end
+	local stacked=size.X<1.22*size.Y or size.X<580
+	local scale=math.min(1.12,size.X/(stacked and 420 or 816),math.max(.8,size.Y/730))
 	local w,h=math.floor(size.X/scale),math.floor(size.Y/scale)
-	local width=math.min(w-32,stacked and 550 or 1120)
-	local x=math.floor((w-width)/2)
-	local top=stacked and 113 or 79
+	local width=math.min(w-56,stacked and 504 or 958)
+	local top=68
+	local total=(stacked and 428 or 0)+(d.canBuyPass and C.Pass>0 and C.tier(d)==1 and 481 or 453)
+	local height=math.min(h-24,top+total+8)
 	local keep=scroller and scroller.CanvasPosition.Y or 0
 	if scope then scope:Destroy() end
-	scope=F(gui,0,0,w+1,h+1,ink)
-	scope.Name,scope.Active,scope.ZIndex="MochilaAberta",true,3
+	scope=F(gui,0,0,width+36,height,ink,9)
+	scope.Name,scope.Active,scope.ZIndex="PainelInventario",true,3
+	scope.AnchorPoint=Vector2.new(.5,.5)
+	scope.Position=UDim2.fromScale(.5,.5)
+	W.line(scope,edge)
 	local scaler=W.make("UIScale",scope,{Scale=scale})
-	if fresh then focus="Fechar" fresh=false W.reveal(nil,0,scaler,scale) end
-	local head=F(scope,x,0,width,top)
-	F(head,0,12,5,40,hot)
-	L(head,"MOCHILA",16,7,192,47,25,paper,black)
-	local exit=action(head,"Fechar","Sair",width-82,10,82,44,metal,close,true)
-	local used,cap=C.count(d),C.Tools[C.tier(d)].cap
-	local cx,cy=stacked and 0 or width-477,stacked and 58 or 9
-	local barW=stacked and 172 or 196
-	R.icon(head,6,cx,cy+3,32)
-	L(head,used.." / "..cap,cx+39,cy,barW-39,28,19,paper,code).Name="Capacidade"
-	F(head,cx+39,cy+31,barW-39,6,metal,3)
-	F(head,cx+39,cy+31,(barW-39)*math.min(used/cap,1),6,used>=cap and hot or ice,3)
-	R.icon(head,0,cx+barW+19,cy+3,32)
-	L(head,d.credits.." CR",cx+barW+59,cy,135,40,20,hot,code).Name="Creditos"
-	F(head,0,top-9,width,1,edge)
-	local view=h-top
-	local total=(stacked and 428 or 0)+(d.canBuyPass and C.Pass>0 and C.tier(d)==1 and 481 or 453)
-	scroller=W.make("ScrollingFrame",scope,{Name="ConteudoMochila",Position=U(x-5,top),Size=U(width+15,view),
+	if fresh then focus="Sair" fresh=false W.reveal(nil,0,scaler,scale) end
+	local barW=math.min(width,802)
+	local head=F(scope,18+math.floor((width-barW)/2),2,barW,62)
+	R.stock(head,d,barW,false,false)
+	F(scope,18,64,width,1,edge)
+	local view=height-top-8
+	scroller=W.make("ScrollingFrame",scope,{Name="ConteudoInventario",Position=U(13,top),Size=U(width+15,view),
 		CanvasSize=U(0,math.max(total,view)),ScrollingDirection=Enum.ScrollingDirection.Y,ScrollBarThickness=4,
 		ScrollBarImageColor3=ice,BorderSizePixel=0,BackgroundTransparency=1,ElasticBehavior=Enum.ElasticBehavior.Never})
 	local leftW=stacked and width or math.floor(width*.55)-14
 	local rightW=stacked and width or width-leftW-28
-	local y=math.max(5,math.floor((view-total)*.35))
+	local y=5
 	materials(F(scroller,5,y,leftW,402),d,leftW,send)
 	if not stacked then F(scroller,5+leftW+14,y,1,408,edge) end
 	equipment(F(scroller,stacked and 5 or leftW+33,stacked and y+428 or y,rightW,466),d,rightW,send)

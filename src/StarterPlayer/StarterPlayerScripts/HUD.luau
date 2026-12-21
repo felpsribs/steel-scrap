@@ -40,7 +40,7 @@ local function pictogram(parent,name,x,y,size)
 		return o
 	end
 	local function circle(cx,cy,d,c) box(cx,cy,d,d,c,d/2) end
-	if name=="Mochila" then
+	if name=="Inventário" then
 		local blue,deep=H("1FAAC7"),H("075473")
 		box(32,14,24,24,black,10)
 		box(32,14,17,17,cyan,6)
@@ -139,7 +139,7 @@ local function railButton(parent,name,x,y,w,h,fn)
 	pictogram(button,name,(w-side)/2+2,(h-side)/2-2,side)
 	return button
 end
--- O mesmo par de desenhos usado no cabeçalho da Mochila.
+-- O mesmo par de desenhos usado no cabeçalho do Inventário.
 local function balance(parent,width,compact,margin,n,cap,credits,counter,open)
 	local w=math.min(width-margin*2,compact and 293 or 394)
 	local h=compact and 45 or 60
@@ -176,7 +176,7 @@ function HUD.draw(parent,size,jump,n,cap,credits,counter,open,duel)
 	local across=jump and ry+rh*2+10>jump.y
 	local right=sw-margin
 	if across and ry+rh+4>jump.y then right=math.min(right,jump.x-8) end
-	local bag=railButton(parent,"Mochila",across and right-2*rw-6 or rx,ry,rw,rh,function() open("Tools") end)
+	local bag=railButton(parent,"Inventário",across and right-2*rw-6 or rx,ry,rw,rh,function() open("Tools") end)
 	local gear=railButton(parent,"Ajustes",across and right-rw or rx,across and ry or ry+rh+6,rw,rh,function() open("Settings") end)
 	local available=sw-2*margin
 	if jump then

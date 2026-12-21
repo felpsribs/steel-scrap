@@ -234,15 +234,15 @@ local function drop(node,tier,n)
 	end)
 end
 
-local digByNode={}
 local function addMine(node,index)
 	local original=node.Color
-	local vein
+	local vein,digPrompt
 	local function reset(rich)
 		vein=rich
 		node.Color=rich and Color3.fromRGB(41,158,177) or original
 		node:SetAttribute("Vein",rich)
 		node:SetAttribute("Available",true)
+		digPrompt.Enabled=true
 	end
 	local function spawnPile(rich)
 		local nearby={}
@@ -256,12 +256,12 @@ local function addMine(node,index)
 			task.delay(1,function() spawnPile(rich) end)
 		end
 	end
-	-- Só o servidor reserva a pilha. A interface informa qual depósito está ao alcance.
-	digByNode[node]=function(p)
+	-- A mesma interação acompanha a pilha quando ela reaparece em outra posição.
+	digPrompt=prompt(node,"Cavar","Sucata",settings.digReach,function(p)
 		if zones[p]~="Yard" or not node:GetAttribute("Available")
 			or node.Parent.Parent~=layout.folder or not near(p,node,settings.digReach) then return end
 		local d=records[p]
-		if C.count(d)>=C.Tools[C.tier(d)].cap then notice(p,"Mochila cheia. Venda a sucata na Mochila.") return end
+		if C.count(d)>=C.Tools[C.tier(d)].cap then notice(p,"Inventário cheio. Venda sucata para liberar espaço.") return end
 		local tool=p.Character:FindFirstChildOfClass("Tool")
 		if not tool or not tool:GetAttribute("SteelTool") or tool:GetAttribute("Tier")~=C.tier(d) then
 			Shovel.equip(p,d,"Yard")
@@ -270,6 +270,7 @@ local function addMine(node,index)
 		if not tool or not tool:GetAttribute("SteelTool") then return end
 		if not plausibleDig(p) then notice(p,"Deslocamento rápido demais. Caminhe até o monte.") return end
 		node:SetAttribute("Available",false)
+		digPrompt.Enabled=false
 		local measured,rtt=pcall(function() return p:GetNetworkPing() end)
 		local q=Q.new(rng,C.Tools[C.tier(d)],workspace:GetServerTimeNow(),measured and rtt or 0)
 		local duration=q.info.duration
@@ -333,7 +334,13 @@ local function addMine(node,index)
 			end)
 		end
 		task.delay(.07,check)
-	end
+	end)
+	digPrompt.Enabled=false
+	digPrompt.Style=Enum.ProximityPromptStyle.Default
+	digPrompt.KeyboardKeyCode=Enum.KeyCode.E
+	digPrompt.GamepadKeyCode=Enum.KeyCode.ButtonX
+	digPrompt.ClickablePrompt=true
+	digPrompt.HoldDuration=0
 	node:SetAttribute("Available",false)
 	layout.hide(node)
 	spawnPile(index==5 or index==14)
@@ -472,11 +479,6 @@ remote.OnServerEvent:Connect(function(p,cmd,a,b,c)
 	end
 	if cmd=="Fight" then Fight.handle(p,a,b) return end
 	if not ready(p) then return end
-	if cmd=="Cavar" then
-		local dig=digByNode[a]
-		if dig then dig(p) end
-		return
-	end
 	if cmd~="Sell" and cmd~="Upgrade" then
 		local forge=cmd=="ForgeModel" or cmd=="Craft"
 		local bench=forge and world.forge or world.bench

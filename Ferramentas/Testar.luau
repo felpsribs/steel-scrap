@@ -188,7 +188,7 @@ local function ore(p,i,jump)
  local node=refs.nodes[i]
  node.Position=node.CFrame.Position -- Lune não vincula CFrame a Position
  if jump then p.Character.HumanoidRootPart.Position=node.Position else walk(p,node.Position) end
- emit(rs.Channel,"OnServerEvent",p,"Cavar",node)
+ emit(node.ProximityPrompt,"Triggered",p)
  return node
 end
 local function solve(p)
@@ -215,17 +215,26 @@ E.digRoll=function(...)
 end
 for _,node in refs.nodes do
  assert(node.Parent:IsA("Model") and node.Parent.PrimaryPart==node)
- assert(node:GetAttribute("Available") and not node:FindFirstChildOfClass("ProximityPrompt"))
+ local pr=node.ProximityPrompt
+ assert(node:GetAttribute("Available") and pr.Enabled and pr.ActionText=="Cavar" and pr.ObjectText=="Sucata")
+ assert(pr.Style==r.Enum.ProximityPromptStyle.Default and pr.KeyboardKeyCode==r.Enum.KeyCode.E)
+ assert(pr.GamepadKeyCode==r.Enum.KeyCode.ButtonX and pr.ClickablePrompt and pr.HoldDuration==0)
+ assert(pr.MaxActivationDistance==C.Mining.digReach and not pr.RequiresLineOfSight)
  assert(not node:FindFirstChildOfClass("BillboardGui"))
 end
 local last=refs.nodes[1].CFrame.Position
 refs.nodes[1].Position=last
 walk(p,last+r.Vector3.new(9.01,0,0))
+emit(refs.nodes[1].ProximityPrompt,"Triggered",p)
 send(p,"Cavar",refs.nodes[1])
 send(p,"Cavar",refs.nodes[1].Parent)
 assert(refs.nodes[1]:GetAttribute("Available") and not outputs[p.Name].question)
 advance(.2)
+walk(p,last)
+send(p,"Cavar",refs.nodes[1])
+assert(not outputs[p.Name].question and refs.nodes[1].ProximityPrompt.Enabled)
 local n=ore(p,1)
+assert(not n.ProximityPrompt.Enabled)
 assert(not n:GetAttribute("Available") and not refs.nodes[1]:FindFirstChildOfClass("BillboardGui"))
 local shovel=p.Character:FindFirstChildOfClass('Tool')
 -- Atributos para a animação local da pá. Sem o aviso do cliente, o servidor anima.
@@ -243,8 +252,9 @@ p.Character.HumanoidRootPart.Position=idle+r.Vector3.new(17,0,0)
 advance(.8)
 p.Character.HumanoidRootPart.Position=refs.nodes[2].Position
 advance(.9)
-assert(nt:GetAttribute("Available") and C.count(d)==total and refs.nodes[2].CFrame.Position==idle)
+assert(nt.ProximityPrompt.Enabled and nt:GetAttribute("Available") and C.count(d)==total and refs.nodes[2].CFrame.Position==idle)
 advance(10)
+assert(n.ProximityPrompt.Enabled)
 assert((last-refs.nodes[1].CFrame.Position).Magnitude>=35.999 and n:GetAttribute("Available"))
 ore(p,5) solve(p)
 assert(C.count(d)>=total+5)
@@ -268,7 +278,7 @@ local before=tweened
 send(p,"ShovelAnim")
 advance(12)
 assert(far:GetAttribute("Available"))
-print("PASS | Sem etiquetas, retirada durante a recarga, mudança de posição e interrupção")
+print("PASS | Aviso nativo de sucata com E, X e toque, alcance, reserva, recarga e interrupção")
 ore(p,farId)
 assert(shovel:GetAttribute("ServerAnim")==false)
 solve(p)

@@ -80,14 +80,14 @@ end
 
 -- A barra inteira fica fora da área das abas e permanece na ficha ampliada.
 function R.stock(parent,d,width,small,detail,heading)
-	local gap=detail and 140 or 94
+	local gap=detail and 140 or 0
 	local space=width-gap
 	local reserve=space>=810 and math.min(260,space-650) or 0
 	local bw=math.min(space-reserve,802)
 	local bx=space-bw
 	local by=small and 3 or 8
 	local bh=small and 43 or 49
-	if bx>16 then
+	if heading and bx>16 then
 		F(parent,0,by+8,4,bh-16,W.ice)
 		L(parent,heading,14,by,bx-26,bh,25,W.paper,W.black)
 	end

@@ -53,6 +53,7 @@ end
 local function alive(o)
 	while o do
 		if o.destroyed then return false end
+		if o==backdrop then return backdrop.Enabled end
 		if o==gui or o==main or o==scene then return true end
 		o=o.Parent
 	end
@@ -176,7 +177,7 @@ local function checkText(since,where)
 	for i=since,#labels do
 		local o=labels[i]
 		if alive(o) then
-			local eff=math.min(o.size,o.h)*scaleOf(o.Parent)
+			local eff=math.min(o.size,o.Size and o.Size.Y.Offset or o.h)*scaleOf(o.Parent)
 			if eff<worst then worst,which=eff,o.Text end
 		end
 	end
@@ -270,7 +271,7 @@ local function checkHUD(size,label)
 	local w,h=size[1],size[2]
 	local play,bar=element("Jogar"),element("Saldo")
 	local left,right=element("Carreira"),element("PvP")
-	local bag,gear=element("Mochila"),element("Ajustes")
+	local bag,gear=element("Inventário"),element("Ajustes")
 	assert(not latest(function(o) return o.Name=="Doca" or o.Name=="AbrirFabricacao" or o.Name=="BuscarDuelo" or o.Name=="Ranking" end))
 	assert(math.abs(play.x+play.w/2-w/2)<1 and play.y>=h*.55,label.." jogar")
 	assert(w-bar.x-bar.w<=15 and bar.y<=15,label.." saldo no alto à direita")
@@ -282,7 +283,7 @@ local function checkHUD(size,label)
 	assert(gear.x+gear.w==bar.x+bar.w and bag.x>=bar.x,label.." ícones à direita")
 	local items={play,left,right,bar,bag,gear}
 	local dig=latest(function(o) return o.Name=="Cavar" end)
-	if dig then table.insert(items,dig) end
+	assert(not dig,"O botão de cavar deve ser nativo")
 	if input.TouchEnabled then
 		local jr=jump and {x=jump.AbsolutePosition.X,y=jump.AbsolutePosition.Y,w=jump.AbsoluteSize.X,h=jump.AbsoluteSize.Y}
 			or (math.min(w,h)<500 and {x=w-95,y=h-90,w=70,h=70} or {x=w-170,y=h-210,w=120,h=120})
@@ -342,7 +343,7 @@ for _,touch in {false,true} do
 end
 for _,k in {"One","Two","Four","DPadLeft","DPadRight"} do key(k) end
 assert(prompts.Enabled and not Garage.state())
-element("Mochila").activate()
+element("Inventário").activate()
 assert(not prompts.Enabled)
 key("X")
 assert(prompts.Enabled)
@@ -353,54 +354,25 @@ setFight(true) key("R") assert(not closeRank and not gui.Enabled and not core[ch
 setFight(false) assert(gui.Enabled and core[chat])
 print("PASS | HUD em 12 tamanhos com toque e teclado, portais sem atalhos, pulo, analógico, atalhos, DPadUp e chat")
 
--- Aviso disponível apenas a até 9 studs de uma pilha livre, em qualquer direção.
-local function checkDig()
-	local root={Position=r.Vector3.zero}
-	local hum={Health=100}
-	pl.Character={FindFirstChild=finder({HumanoidRootPart=root}),FindFirstChildOfClass=function() return hum end}
-	local available=true
-	local node={Position=r.Vector3.new(0,0,9),GetAttribute=function(_,k) return k=="Available" and available end}
-	local model={PrimaryPart=node,IsA=function(_,k) return k=="Model" end}
-	local drop={IsA=function() return false end}
-	local folder={GetChildren=function() return {model,drop} end}
-	local yard={FindFirstChild=finder({Depositos=folder})}
-	env.workspace.FindFirstChild=finder({SteelWorld={FindFirstChild=finder({Yard=yard})}})
-	input.KeyboardEnabled=true
-	local function action()
+-- E e X pertencem ao ProximityPrompt. O cliente não deve enviar uma segunda ação.
+do
+	local pr={}
+	local hint=element("Dica")
+	assert(hint.Visible)
+	prompts.PromptShown.fire(pr)
+	assert(not hint.Visible)
+	for _,kind in {r.Enum.UserInputType.Keyboard,r.Enum.UserInputType.Touch,r.Enum.UserInputType.Gamepad1} do
+		lastInput=kind
+		key("E") key("ButtonX")
 		run.RenderStepped.fire(.09)
-		return latest(function(o) return o.Name=="Cavar" end)
+		assert(not latest(function(o) return o.Name=="Cavar" end) and #digs==0)
 	end
-	local button=action()
-	assert(button.Visible and button.TextLabel.Text=="Aperte E para cavar")
-	key("E",true) assert(#digs==0)
-	key("E") assert(#digs==1 and digs[1]==node)
-	root.Position=r.Vector3.new(0,0,-.01)
-	assert(not action().Visible)
-	key("E") assert(#digs==1)
-	root.Position=r.Vector3.new(0,0,12)
-	available=false
-	assert(not action().Visible)
-	available=true
-	prompts.PromptShown.fire(drop)
-	assert(not action().Visible)
-	prompts.PromptHidden.fire(drop)
-	assert(action().Visible)
-	lastInput=r.Enum.UserInputType.Touch
-	assert(action().TextLabel.Text=="Toque para cavar")
-	action().activate()
-	assert(#digs==2 and digs[2]==node)
-	lastInput=r.Enum.UserInputType.Gamepad1
-	assert(action().TextLabel.Text=="Aperte X para cavar")
-	key("ButtonX") assert(#digs==3)
-	key("R") key("E") assert(#digs==3) key("X")
-	hum.Health=0
-	assert(not action().Visible)
-	pl.Character=nil
-	input.KeyboardEnabled=false
+	prompts.PromptHidden.fire(pr)
+	assert(hint.Visible)
 	lastInput=r.Enum.UserInputType.Keyboard
+	key("B") assert(not prompts.Enabled) key("X") assert(prompts.Enabled)
 end
-checkDig()
-print("PASS | Aviso de cavar, alcance, teclado, toque, controle, pilha ocupada, menus e morte")
+print("PASS | Aviso nativo sem botão extra, sem envio duplicado de E ou X e oculto nos menus")
 
 -- 2. Entrar na luta com um painel aberto não reexibe o chat.
 key("R") assert(closeRank and core[chat]==false)
@@ -476,6 +448,10 @@ local function ceiling(text)
 	local heading
 	for _,o in created do if o.Name=="TituloEstacao" then heading=o end end
 	assert(heading and heading.Text==text and heading.Parent.Size.Y.Offset==58)
+	local exit=element("Sair")
+	assert(exit.Parent==heading.Parent and exit.Position==r.UDim2.new(1,-16,.5,0))
+	assert(exit.AnchorPoint==r.Vector2.new(1,.5) and exit.h>=44)
+	for _,b in buttons do if alive(b) and b.txt=="Sair" then assert(b==exit) end end
 	assert(heading.Position==r.UDim2.fromScale(.5,.5) and heading.AnchorPoint==r.Vector2.new(.5,.5))
 	assert(heading.Parent.Parent.Parent==backdrop and heading.Parent.Parent.Size==r.UDim2.fromScale(1,1))
 end
@@ -688,7 +664,7 @@ for _,size in {{375,812},{812,375},{640,320},{1440,900}} do
  lastInput=r.Enum.UserInputType.Gamepad1
  remote.OnClientEvent.fire("Open","Shop",2)
  assert(services.GuiService.SelectedObject.Name=="Aba1")
- assert(element("Sair").y<=12 and element("Sair").x>element("Sair").Parent.w*.65)
+ ceiling("MONTAGEM")
  assert(worldRobot("RoboMontagem") and cam.CameraType==r.Enum.CameraType.Scriptable and frozen)
  key("ButtonR2")
  assert(Garage.state().zoom>1)
@@ -714,15 +690,22 @@ print("PASS | Fundo em tela cheia nas duas estações, título central, nome ún
 gui.AbsoluteSize=r.Vector2.new(375,812)
 resized.fire()
 key("B")
-checkText(1,"Mochila 375×812")
-assert(element("Fechar").y<=12)
-assert(element("Creditos").Text==data.credits.." CR")
+checkText(1,"Inventário 375×812")
+ceiling("INVENTÁRIO")
+checkStock()
 assert(element("Capacidade").Text==C.count(data).." / "..C.Tools[C.tier(data)].cap)
 local saved=data.scrap
 data.scrap={1,2,3,4,5}
-for _,size in {{375,812},{640,320},{812,375},{1440,900}} do
+for _,size in {{375,812},{640,320},{812,375},{1440,704},{1440,900},{1920,1080}} do
 	gui.AbsoluteSize=r.Vector2.new(size[1],size[2])
 	resized.fire()
+	ceiling("INVENTÁRIO")
+	checkStock()
+	local panel=element("PainelInventario")
+	local limit=size[1]>=1440 and .78 or 1
+	assert(panel.w*scaleOf(panel)<size[1]*limit and panel.h*scaleOf(panel)<size[2]*limit)
+	assert(panel.Position==r.UDim2.fromScale(.5,.5) and panel.AnchorPoint==r.Vector2.new(.5,.5))
+	assert(element("Capacidade").Text=="15 / "..C.Tools[1].cap)
 	for i=1,5 do
 		assert(element("IconeRecurso"..i).Parent==element("Material"..i))
 		assert(element("Quantidade"..i).Text=="×"..i)
@@ -737,13 +720,15 @@ data.scrap={0,0,0,0,0}
 data.shovel=5
 resized.fire()
 absent("Melhorar")
+checkStock()
 remote.request=nil
 press("Vender1")
 assert(not remote.request)
 data.shovel=1
 data.scrap=saved
-print("PASS | Mochila, ícones, quantidades, valor das cinco pilhas, melhoria, nível máximo e estoque vazio")
-key("B")
+print("PASS | Inventário compacto em seis telas, título, saída, seis saldos, capacidade, venda e pás")
+press("Sair")
+assert(not backdrop.Enabled and prompts.Enabled)
 for _,size in {{375,812},{812,375},{640,320},{1440,900}} do
 	gui.AbsoluteSize=r.Vector2.new(size[1],size[2])
 	resized.fire()

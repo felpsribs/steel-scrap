@@ -359,7 +359,7 @@ local function nameDialog(d,w,h,send,refresh)
 	end)
 	if pad() and box then Gui.SelectedObject=box end
 end
-function Assembly.draw(gui,d,send,refresh,close)
+function Assembly.draw(gui,d,send,refresh)
 	local size=gui.AbsoluteSize
 	local stacked=size.X<size.Y*1.12
 	local scale=stacked and math.min(size.X/410,size.Y/690,1.38) or math.min(size.X/784,size.Y/400,math.max(.82,math.min(1.45,size.Y/744)))
@@ -389,7 +389,7 @@ function Assembly.draw(gui,d,send,refresh,close)
 	if panel then panel:Destroy() end
 	panel=F(scope,0,0,w,h)
 	panel.ZIndex=7
-	local toolsX=vw-(stacked and 226 or 134)
+	local toolsX=vw-134
 	local header=F(panel,12,12,math.min(326,toolsX-24),69,ink,5)
 	header.BackgroundTransparency=.14
 	F(header,0,0,4,69,accent)
@@ -406,7 +406,7 @@ function Assembly.draw(gui,d,send,refresh,close)
 	local pane=F(panel,stacked and 0 or vw,stacked and vh or 0,side+1,height+1,slate)
 	W.shade(pane,paper,Color3.fromHex("98999E"),90)
 	local cw=side-32
-	local tw=(cw-8-(stacked and 0 or 92))/3
+	local tw=(cw-8)/3
 	for i,txt in {"Cores","Braços","Visuais"} do
 		local active=tab==i
 		local btn=button(pane,"Aba"..i,txt,16+(i-1)*(tw+4),13,tw,49,active and metal or ink,function()
@@ -439,7 +439,6 @@ function Assembly.draw(gui,d,send,refresh,close)
 		restore(d)
 		refresh()
 	end)
-	if not editor then button(panel,"Sair","Sair",w-98,12,82,44,metal,close) end
 	if editor then
 		pane.Visible=false
 		nameDialog(d,w,h,send,refresh)

@@ -88,7 +88,7 @@ local function recipe(d,entry,id)
 	end
 	return spec,title,tag,desc,price,materials,has,ready
 end
-function Forge.draw(gui,d,send,refresh,close)
+function Forge.draw(gui,d,send,refresh)
 	Forge.clear()
 	local size=gui.AbsoluteSize
 	local scale=math.min(1.45,size.Y/420,size.X/475,math.max(.8,size.Y/740))
@@ -138,7 +138,6 @@ function Forge.draw(gui,d,send,refresh,close)
 		end,enabled and ink or dim)
 		return
 	end
-	button(strip,"Sair","Sair",width-82,small and 3 or 10,82,44,W.metal,close)
 	local sw=math.floor((width+5)/7)
 	for i,entry in C.Slots do
 		local active=i==slot

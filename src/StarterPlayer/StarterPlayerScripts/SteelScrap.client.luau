@@ -99,18 +99,29 @@ local heading=L(band,"",0,0,0,0,26,hot,W.black,true)
 heading.Name="TituloEstacao"
 heading.AnchorPoint=Vector2.new(.5,.5)
 heading.Position=UDim2.fromScale(.5,.5)
+local refresh,open,close
+local exit=B(band,"Sair",0,0,82,44,metal,function() close() end)
+exit.Name="Sair"
+exit.AnchorPoint=Vector2.new(1,.5)
+local insetBody=F(ui,0,0,0,0)
+local stationBody=ui
 local function coverStation(page)
 	local active=menu=="Shop" or menu=="Tools"
 	if active then
 		ui.SafeAreaCompatibility=Enum.SafeAreaCompatibility.None
 		if page then
-			heading.Text=menu=="Tools" and "" or page==1 and "FABRICAÇÃO" or "MONTAGEM"
-			background.BackgroundTransparency=menu=="Shop" and page==2 and 1 or 0
+			heading.Text=menu=="Tools" and "INVENTÁRIO" or page==1 and "FABRICAÇÃO" or "MONTAGEM"
+			background.BackgroundTransparency=menu=="Tools" and .32 or (page==2 and 1 or 0)
 		end
-		local top=game:GetService("GuiService"):GetGuiInset().Y
+		local origin,margin=game:GetService("GuiService"):GetGuiInset()
+		local top=math.max(54,origin.Y)
+		local extra=top-origin.Y
+		stationBody=extra>0 and insetBody or ui
+		insetBody.Position=U(0,0,0,extra)
+		insetBody.Size=U(1,0,1,-extra)
 		band.Size=U(1,0,0,top)
-		heading.Size=U(0,math.clamp(ui.AbsoluteSize.X-320,112,270),0,math.max(0,math.min(38,top-10)))
-		band.Visible=top>=20
+		exit.Position=U(1,-16-margin.X,.5,0)
+		heading.Size=U(0,math.clamp(ui.AbsoluteSize.X-320,100,270),0,38)
 	elseif backdrop.Enabled then
 		ui.SafeAreaCompatibility=compatibility
 	end
@@ -188,7 +199,6 @@ do
 		end
 	end
 end
-local refresh,open,close
 local function busy()
 	if digging then
 		notice("Aguarde: escavação em andamento")
@@ -246,50 +256,18 @@ local function jumpKey()
 	end)
 	return ok and rect or "padrão"
 end
--- O comando fica na área segura do HUD, mesmo quando a pilha sai do campo da câmera.
-local digButton,yardHint
-local promptActive
-Prompts.PromptShown:Connect(function(pr) promptActive=pr end)
-Prompts.PromptHidden:Connect(function(pr) if promptActive==pr then promptActive=nil end end)
-local function closestPile()
-	if zone~="Yard" or not data or menu or fighting or digging or promptActive or not Prompts.Enabled then return end
-	local char=p.Character
-	local root=char and char:FindFirstChild("HumanoidRootPart")
-	local hum=char and char:FindFirstChildOfClass("Humanoid")
-	if not root or not hum or hum.Health<=0 then return end
-	local world=workspace:FindFirstChild("SteelWorld")
-	local yard=world and world:FindFirstChild("Yard")
-	local deposits=yard and yard:FindFirstChild("Depositos")
-	if not deposits then return end
-	local closest,distance=nil,C.Mining.digReach
-	for _,model in deposits:GetChildren() do
-		local node=model:IsA("Model") and model.PrimaryPart
-		if node and node:GetAttribute("Available") then
-			local delta=(root.Position-node.Position).Magnitude
-			if delta<=distance then closest,distance=node,delta end
-		end
-	end
-	return closest
+-- Os depósitos usam o aviso nativo do Roblox. A dica só orienta a primeira coleta.
+local yardHint,promptActive
+local function updateHint()
+	if yardHint then yardHint.Visible=not promptActive end
 end
-local function dig()
-	if Input:GetFocusedTextBox() then return end
-	local node=closestPile()
-	if node then send("Cavar",node) end
-end
-local function updateDigButton()
-	if not digButton then return end
-	local show=closestPile()~=nil
-	digButton.Visible=show
-	yardHint.Visible=not show and (not data.dug or C.count(data)>=C.Tools[C.tier(data)].cap)
-	if show then
-		local last=Input:GetLastInputType()
-		local text="Aperte E para cavar"
-		if last.Name:match("^Gamepad") then text="Aperte X para cavar"
-		elseif last==Enum.UserInputType.Touch or (Input.TouchEnabled and not Input.KeyboardEnabled) then text="Toque para cavar" end
-		digButton.TextLabel.Text=text
-	end
-end
-local digTimer=0
+Prompts.PromptShown:Connect(function(pr)
+	promptActive=pr
+	updateHint()
+end)
+Prompts.PromptHidden:Connect(function(pr)
+	if promptActive==pr then promptActive=nil updateHint() end
+end)
 local lastJump,jumpTimer="",0
 local drawHUD
 Run.RenderStepped:Connect(function(dt)
@@ -305,11 +283,6 @@ Run.RenderStepped:Connect(function(dt)
 			c.label.Text=counterText(key,c.shown)
 		end
 	end
-	digTimer+=dt
-	if digTimer>=.08 then
-		digTimer=0
-		updateDigButton()
-	end
 	-- O botão de pulo aparece depois do personagem. Reposiciona o HUD se ele mudar.
 	jumpTimer+=dt
 	if jumpTimer>1.5 and Input.TouchEnabled then
@@ -322,7 +295,7 @@ Run.RenderStepped:Connect(function(dt)
 	end
 end)
 drawHUD=function()
-	digButton,yardHint=nil,nil
+	yardHint=nil
 	hud:ClearAllChildren()
 	counters.credits.label,counters.scrap.label=nil,nil
 	hud.Visible=not starting and not menu and not fighting and not digging
@@ -336,15 +309,13 @@ drawHUD=function()
 	local full=count>=cap
 	local hx,hy,hw,bottom=HUD.draw(hud,size,Input.TouchEnabled and jumpRect(size),count,cap,data.credits,counter,request,search)
 	toastY=bottom+29
-	if zone=="Yard" then
-		local msg=full and "Mochila cheia · Venda sucata" or "Chegue perto da sucata"
+	if zone=="Yard" and (full or not data.dug) then
+		local msg=full and "Inventário cheio · Venda sucata" or "Chegue perto da sucata"
 		local hint=F(hud,hx,hy+5,hw,34,ink,5)
 		hint.Name="Dica"
 		L(hint,msg,5,0,hw-10,34,16,full and hot or paper,W.bold,true)
 		yardHint=hint
-		digButton=B(hud,"Aperte E para cavar",hx,hy,hw,44,ice,dig)
-		digButton.Name="Cavar"
-		updateDigButton()
+		updateHint()
 	end
 end
 refresh=function()
@@ -354,7 +325,7 @@ refresh=function()
 	if menu=="Duels" then Duels.show(ui,data,send,close)
 	elseif menu=="Ranking" then Ranking.draw(ui,close)
 	elseif menu=="Settings" then HUD.settings(ui,refresh,close,function() request("Ranking") end)
-	elseif menu then Garage.draw(ui,menu,data,send,refresh,close) end
+	elseif menu then Garage.draw(stationBody,data,send,refresh,exit) end
 end
 -- keepChat evita reexibir o chat por um instante quando a luta vai começar.
 close=function(keepChat)
@@ -537,8 +508,7 @@ Input.InputBegan:Connect(function(key,used)
 		if k==Enum.KeyCode.X or k==Enum.KeyCode.ButtonB then close() end
 		return
 	end
-	if k==Enum.KeyCode.E or k==Enum.KeyCode.ButtonX then dig()
-	elseif k==Enum.KeyCode.B or (not menu and k==Enum.KeyCode.DPadDown) then if menu=="Tools" then close() else request("Tools") end
+	if k==Enum.KeyCode.B or (not menu and k==Enum.KeyCode.DPadDown) then if menu=="Tools" then close() else request("Tools") end
 	elseif k==Enum.KeyCode.R or k==Enum.KeyCode.DPadUp then if menu=="Ranking" then close() else request("Ranking") end
 	elseif (k==Enum.KeyCode.X or k==Enum.KeyCode.ButtonB) and menu then close()
 	elseif k==Enum.KeyCode.Three or k==Enum.KeyCode.ButtonY then search() end
