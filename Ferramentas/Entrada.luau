@@ -1,0 +1,100 @@
+-- Executa a câmera, os motores dos modelos e o relógio sem renderização ou rede.
+local r,fs,luau=require("@lune/roblox"),require("@lune/fs"),require("@lune/luau")
+local g=r.deserializePlace(fs.readFile("Steel Scrap.rbxl"))
+local function load(obj)
+	return luau.load(obj.Source,{environment=table.clone(r),debugName=obj.Name})()
+end
+local shared=g.ReplicatedStorage.Steel
+local C,Robot,Entrada=load(shared.Config),load(shared.Robot),load(g.StarterPlayer.StarterPlayerScripts.Entrada)
+local V=r.Vector3.new
+local timing=C.Entrance
+local duration=2*(timing.walk+timing.pose)
+local center=V(1200,3,0)
+assert(not g.Workspace.StreamingEnabled)
+for _,box in {"03 • Box azul","04 • Box vermelho"} do
+	local tapete=g.Workspace.SteelWorld.Arena[box].Tapete
+	assert(math.abs(tapete.CFrame.Position.X-1200)>20)
+end
+local function motors(model)
+	local list={}
+	for _,o in model:GetDescendants() do
+		if o:IsA("Motor6D") then list[o.Part1.Name]=o end
+	end
+	return list
+end
+local function point(m,side,arm)
+	local base=m.Quadril.C0
+	local seq=arm and {"Shoulder","Elbow","Wrist"} or {"Hip","Knee","Ankle"}
+	if arm then base*=m.Tronco.C0 end
+	for _,id in seq do base*=m[side..id].C0 end
+	return base.Position
+end
+for style=1,4 do
+	local spec={style=style,parts={},color=C.Paints[1],number=7,decal=1}
+	for _,slot in C.Slots do spec.parts[slot.key]=style end
+	local bot=Robot.build(nil,r.CFrame.identity,spec)
+	local m=motors(bot)
+	local previous={}
+	for j=0,120 do
+		local t=j/120
+		Robot.pose(bot,"Walk",t,t*timing.walk)
+		local distance=Robot.walkDistance(t)
+		local supported=false
+		for _,side in {"Left","Right"} do
+			local p=point(m,side,false)-V(0,0,distance)
+			assert(p.Y>=.469 and p.Y<1.1,"Pé fora da passada")
+			if p.Y<.471 and previous[side] and (previous[side]-p).Magnitude<.001 then supported=true end
+			previous[side]=p
+		end
+		assert(j==0 or supported,"Falta apoio no chão")
+	end
+	local hands={}
+	for id=1,#C.Poses do
+		Robot.entrance(bot,C.Poses,id,1,3)
+		local pos=point(m,"Right",true)
+		for _,other in hands do assert((pos-other).Magnitude>1,"Gestos indistintos") end
+		table.insert(hands,pos)
+	end
+	for _,id in {0,99,"erro"} do
+		Robot.entrance(bot,C.Poses,id,1,3)
+		assert((point(m,"Right",true)-hands[1]).Magnitude<.001)
+	end
+	bot:Destroy()
+end
+print("PASS | Quatro chassis, apoio a cada amostra, três poses distintas e reserva")
+for _,side in {1,2} do
+	local camera={ViewportSize=r.Vector2.new(1280,720)}
+	local s={side=side,lado=side==1 and {-1,1} or {1,-1},info={{name="A",pose=3},{name="B"}},
+		plate={Destroy=function()end},nameplate={},corner={},caption={},edge={},gesture={},hud={},
+		models={{PrimaryPart={}},{PrimaryPart={}}}}
+	local called={}
+	local trace={
+		walkDistance=Robot.walkDistance,
+		pose=function(model,action,t) called={model,action,t} end,
+		entrance=function(model,poses,id,t) called={model,poses[C.poseId(id)].action,t} end,
+	}
+	for frame=0,810 do
+		local t=duration*frame/810
+		local remaining=duration-t
+		local idx=frame<405 and side or 3-side
+		local walking=frame%405<240 and frame~=810
+		Entrada.apply(s,camera,remaining,t,trace,C)
+		assert(called[1]==s.models[idx] and s.nameplate.Text==s.info[idx].name)
+		assert(called[2]==(walking and "Walk" or idx==1 and "Overdrive" or "SteelGuard"),frame)
+		assert(called[3]>=0 and called[3]<=1)
+		local eye=camera.CFrame.Position
+		assert(math.abs(eye.X-1200)>12.35)
+		local base=s.models[idx].PrimaryPart.CFrame
+		assert(base.LookVector.X*s.lado[idx]<-.99)
+		local dist=(base.Position.X-1200)*s.lado[idx]
+		assert(dist>=21 and dist<=29)
+		assert((center-base.Position):Dot(base.LookVector)>0)
+	end
+	Entrada.finish(s,center)
+	assert(not s.plate and s.hud.Visible)
+	for i=1,2 do
+		assert((s.models[i].PrimaryPart.CFrame.Position-center-V(3.25*s.lado[i],0,0)).Magnitude<.001)
+	end
+end
+print("PASS | 1.622 amostras de câmera, jogador antes do rival nos dois lados, corte para o ringue")
+

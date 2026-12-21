@@ -1,0 +1,124 @@
+37 scripts verificados após serialização. 16572 objetos.
+
+## Armas
+PASS | Habilidades dos dois lados, energia, pulsos sob atraso, recuo e esquiva no meio da perfuração
+Marreta × Broca | 27 a 21, 0 empates
+Marreta × Pistao | 22 a 26, 0 empates
+Marreta × Base | 32 a 16, 0 empates
+Broca × Pistao | 20 a 28, 0 empates
+Broca × Base | 41 a 7, 0 empates
+Pistao × Base | 43 a 5, 0 empates
+PASS | 288 duelos simulados entre pares de braços. Sem jogadores humanos.
+
+## Combate
+Caldeira | 25/25 vitórias | 92.6 CR/min em dinheiro, 135.8 com venda | mineração 115.9 CR/min
+Quina | 25/25 vitórias | 132.4 CR/min em dinheiro, 190.9 com venda | mineração 117.8 CR/min
+Lastro | 25/25 vitórias | 182.7 CR/min em dinheiro, 255.8 com venda | mineração 120.6 CR/min
+Eclipse | 25/25 vitórias | 270.0 CR/min em dinheiro, 364.4 com venda | mineração 142.7 CR/min
+PASS | 100 lutas. Simulação com 6 s entre atividades, vendas integrais e escavações perfeitas.
+
+## Competitivo
+PASS | Migração v1, ordem livre antiga, bônus, limites do par, Elo, desistência, repetição e ranking
+PASS | Dois lobbies, fila sem bot, mesma sala, reserva de uso único, intruso e expiração
+
+## Duelo
+PASS | Battle, cancelamento, legendas, bloqueio de comandos, golpe e restauração da câmera
+
+## Entrada
+PASS | Quatro chassis, apoio a cada amostra, três poses distintas e reserva
+PASS | 1.622 amostras de câmera, jogador antes do rival nos dois lados, corte para o ringue
+
+## Estadio
+PASS | Estádio 5590 peças 81 sólidos 27 luzes 1 com sombra 9 telas
+PASS | Público 249 humanos 107 robôs 38 com animação local
+PASS | Área externa a partir de X 1024 sem invasão de outros setores ou rochas no estádio
+PASS | Sólidos separados com tolerância de 0,025 stud
+PASS | Apoio dos dois robôs na cota 3, deslocamento lateral de 3,25
+PASS | Sem portal da arena ou terminal, circulação nos quatro lados 1980 pontos de grade
+
+## Fabricacao
+PASS | Quantidades previstas por material iguais ao débito nos quatro projetos de qualidade
+PASS | Vistas isoladas, sem outros encaixes, nos 19 conjuntos do catálogo
+PASS | Kit original, migração v1, 12 receitas por lado, rejeição de repetição e 64 montagens 3D em oito poses
+
+## FerroVelho
+PASS | 5 campeões, 4 fogueiras, 20 depósitos acessíveis na grade, colisões e efeitos
+PASS | Linhas de visão até a borda interceptadas pelo relevo 9720
+PASS | Posições válidas 5000 fora dos quatro círculos de areia 3986 todas as pilhas cruzaram o mapa
+PASS | 3.000 relógios 7200 voltas, erros, prazo, ordem e repetição
+Pá Enferrujada 8070 1850 70 9 1
+Pá de Aço 8070 1850 70 9 1
+Pá Reforçada 7740 2150 95 13 2
+Pá Hidráulica 7450 2410 120 17 3
+Pá Plasma 7180 2650 145 21 4
+PASS | 50.000 resultados, veios e inventário sem crédito antecipado
+
+## Interface
+[Steel Scrap] Cliente pronto • sessão local
+PASS | Câmera do menu em cinco telas e geometria da oficina 131 peças
+PASS | Menu UIverse, controles bloqueados, configurações, créditos, entrada única e renascimento
+PASS | Transferência para PvP dispensa a tela inicial e libera os controles
+PASS | HUD em 12 tamanhos com toque e teclado, portais sem atalhos, pulo, analógico, atalhos, DPadUp e chat
+PASS | Aviso de cavar, alcance, teclado, toque, controle, pilha ocupada, menus e morte
+PASS | Chat permanece oculto entre o painel e o início da luta e volta ao final
+PASS | Relógio, mouse, espaço, toque, repetição, 4 telas e encerramento
+PASS | Créditos rolam até o novo saldo
+PASS | Ícones, saldos, custo por receita, falta de material, atualização e mistura de sucatas
+PASS | Estações separadas, receitas, câmera, controle, rascunho e confirmação do nome
+PASS | Fundo em tela cheia nas duas estações, título central, nome único acima do piloto e giro de 30 s
+PASS | Mochila, ícones, quantidades, valor das cinco pilhas, melhoria, nível máximo e estoque vazio
+PASS | Botão de duelo, tecla 3, prévia local e pose equipada por confirmação do servidor
+PASS | Giro: zona morta, pausa, ângulo mantido, perfil durante o arraste, setas ≥44 px e texto ≥12 px
+
+## Nomes
+PASS | Escolha gratuita, recusa, indisponibilidade, reentrada, persistência v1 e repetição do recibo
+PASS | Montagem atômica, posse por lado e qualidade, proteção do nome e do saldo
+
+## Oficina
+PASS | Casco sem interseção com o resto do mapa. Folga até a serra 14
+Área 2336 peças 97 sólidos 28 luzes 1 com sombra
+PASS | Sem penetrações de sólidos acima de 0,025 stud
+PASS | Apoio do robô 1.0000076293945313
+PASS | Chegada livre das estações e placas de navegação preservadas
+PASS | Chegada, alcance, 7 setores, retorno ao pátio e volta completa ao redor da célula 2640
+
+## Perfis
+PASS | Perfil v1 reaberto com modelo, qualidade, recursos e campanha
+PASS | Perfis simulados, isolamento, concorrência, falhas e encerramento
+
+## Placar
+PASS | Nove telas, dois clientes simulados, nomes, PV, cronômetro, vencedor e limpeza
+
+## Progresso
+Caldeira: vitória 88 CR em valor (+150 na 1ª) × coleta com Pá de Aço 20.9 CR
+Quina: vitória 137 CR em valor (+260 na 1ª) × coleta com Pá Reforçada 21.7 CR
+Lastro: vitória 196 CR em valor (+410 na 1ª) × coleta com Pá Hidráulica 22.4 CR
+Eclipse: vitória 270 CR em valor (+620 na 1ª) × coleta com Pá Plasma 23.1 CR
+X1: vitória 206 CR em valor
+PASS | Economia, 1.000 trajetórias livres com venda total
+Coletas médias desde a compra anterior até Pá de Aço = 2.9
+Coletas médias desde a compra anterior até Pá Reforçada = 18.3
+Coletas médias desde a compra anterior até Pá Hidráulica = 45.2
+Coletas médias desde a compra anterior até Pá Plasma = 105.3
+
+## Ranking
+PASS | Ranking local, desempate, ligas, atualização, saída, duas telas e fechamento
+PASS | Rolagem mantida, linhas no lugar, cabeçalho compacto, toque fora e texto ≥12.3 px
+
+## Testar
+[Steel Scrap] Servidor pronto • depósitos: 20
+escavação 5
+PASS | Sem etiquetas, retirada durante a recarga, mudança de posição e interrupção
+antiteleporte e animação local OK
+PASS | Entrada livre na oficina e abertura manual da montagem por proximidade
+PASS | Fila sem bot por 46 s, recusa de atalhos antigos, repetição, cancelamento, nova busca e poses
+Kick <Instance(SameID)> Perfil indisponível ou ainda aberto. Tente entrar novamente em alguns instantes.
+PASS | Entrada comum e retorno da partida sem repetir o menu
+PASS | Nome na bancada, confirmação, filtro de difusão simulado, recibos privados e nova filtragem na entrada
+PASS | Duas buscas independentes, pose persistida, contagem, luta e recompensa contra bot
+PASS | Morte e saída invalidam a busca
+PASS | Passe simulado, concorrência no monte e reentrada
+PASS | Lote público, bloqueio inicial, distância, capacidade, coleta única, expiração e falha
+PASS | Escavações no servidor com as cinco pás
+PASS
+Aprovação local em 16 suítes.

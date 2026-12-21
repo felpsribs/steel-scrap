@@ -1,0 +1,727 @@
+-- Teste sem renderização do controlador de interface e da câmera da oficina.
+-- O módulo Ranking tem seu próprio teste. Aqui exercitamos HUD, sem atalhos de viagem, chat, giro e textos.
+local fs,luau,r=require("@lune/fs"),require("@lune/luau"),require("@lune/roblox")
+local env=table.clone(r)
+local function event()
+	local actions={}
+	return {Connect=function(_,f) table.insert(actions,f) return {Disconnect=function() local i=table.find(actions,f) if i then table.remove(actions,i) end end} end,
+		fire=function(...) for _,f in actions do f(...) end end}
+end
+local function loadFile(path)
+	return luau.load(fs.readFile("src/"..path..".luau"),{environment=env,debugName=path})()
+end
+local C=loadFile("ReplicatedStorage/Steel/Config")
+local data={shovel=1,credits=45,trophies=0,scrap={0,0,0,0,0},name=1,paint=1,number=7,decal=1,style=1,parts={},bag={}}
+for _,s in C.Slots do data.parts[s.key]=1 data.bag[s.key]={1,0,0,0,0} end
+data.elo=C.PvP.initial
+data.pvpWins,data.pvpLosses,data.campaignWins,data.campaignLosses=0,0,0,0
+data.firsts={}
+local front="StarterPlayer/StarterPlayerScripts/"
+local gui,closeRank,backdrop,main,scene
+local resized=event()
+local created,labels,buttons={}, {}, {}
+local function make(class,parent,props)
+	local obj=props or {}
+	obj.Parent=parent
+	obj.IsDescendantOf=function(self,root) local p=self.Parent while p do if p==root then return true end p=p.Parent end return false end
+	obj.ClassName=class
+	obj.AbsoluteSize=obj.AbsoluteSize or r.Vector2.new(390,780)
+	obj.AbsolutePosition=r.Vector2.zero
+	obj.CanvasPosition=r.Vector2.zero
+	for _,name in {"MouseEnter","MouseLeave","MouseButton1Down","MouseButton1Up","SelectionGained","SelectionLost","Activated"} do obj[name]=event() end
+	obj.InputBegan=event()
+	obj.InputChanged=event()
+	obj.Destroy=function(self) self.Parent=nil self.destroyed=true end
+	obj.ClearAllChildren=function(self)
+		for _,o in created do if o.Parent==self then o.Parent=nil o.destroyed=true end end
+	end
+	obj.GetPropertyChangedSignal=function() return resized end
+	if obj.Name=="MainMenu" then main=obj end
+	if obj.Name=="MenuScene" then scene=obj end
+	if class=="Sound" then obj.Play=function()end end
+	if obj.Name=="SteelScrap" then gui=obj end
+	if obj.Name=="FundoOficina" then backdrop=obj end
+	if class=="UIScale" then parent.factor=obj.Scale end
+	table.insert(created,obj)
+	return obj
+end
+local function scaleOf(o)
+	local s=1
+	while o do s*=o.factor or 1 o=o.Parent end
+	return s
+end
+local function alive(o)
+	while o do
+		if o.destroyed then return false end
+		if o==gui or o==main or o==scene then return true end
+		o=o.Parent
+	end
+	return false
+end
+local function latest(pred)
+	for i=#created,1,-1 do
+		local o=created[i]
+		if alive(o) and pred(o) then return o end
+	end
+end
+local W={make=make,line=function()end,shade=function()end,animate=function()end,tween=function()end,
+	hazard=function()end,rivets=function()end,plate=function()end}
+function W.frame(p,x,y,w,h) return make("Frame",p,{w=w,h=h,x=x,y=y}) end
+function W.icon(p,_,x,y,s) return make("Frame",p,{w=s,h=s}) end
+function W.label(p,txt,x,y,w,h,size,color)
+	local o=make("TextLabel",p,{Text=txt,w=w,h=h,size=size,x=x,y=y,color=color})
+	table.insert(labels,o)
+	return o
+end
+function W.button(p,txt,x,y,w,h,color,fn)
+	local o=make("TextButton",p,{TextLabel={Text=txt},txt=txt,activate=fn,x=x,y=y,w=w,h=h,holder=p})
+	table.insert(buttons,o)
+	return o
+end
+function W.hit(p,fn) return make("TextButton",p,{activate=fn,hit=true}) end
+function W.reveal(_,_,s,v) if s then s.Scale=v end end
+local input={LastInputTypeChanged=event(),TouchEnabled=true,InputBegan=event(),InputChanged=event(),InputEnded=event(),
+	WindowFocusReleased=event(),GetFocusedTextBox=function()end}
+local run={RenderStepped=event()}
+local prompts={Enabled=true,PromptShown=event(),PromptHidden=event()}
+local lastInput=r.Enum.UserInputType.Keyboard
+input.GetLastInputType=function() return lastInput end
+local core,log={}, {}
+local chat=r.Enum.CoreGuiType.Chat
+local native={GetCoreGuiEnabled=function(_,k)return core[k]~=false end,
+	SetCoreGuiEnabled=function(_,k,v) core[k]=v if k==chat then table.insert(log,v) end end,SetCore=function()end}
+local remote={OnClientEvent=event()}
+local strikes,digs={},{}
+function remote:FireServer(kind,...)
+	assert(kind~="Station" and kind~="Travel","Atalho de viagem ativo")
+	if kind=="Craft" or kind=="ApplyBuild" or kind=="Rename" or kind=="ForgeModel" or kind=="MountModel" or kind=="Travel" or kind=="Fight" or kind=="Customize" then self.request={kind,...} end
+	if kind=="Cavar" then table.insert(digs,...) end
+	if kind=="QTE" then table.insert(strikes,{...}) end
+	if kind=="Ready" then self.entries=(self.entries or 0)+1 end
+	if kind=="Sell" or kind=="Upgrade" then self.request={kind,...} end
+	if kind=="Sync" then self.OnClientEvent.fire("Profile",data,"Yard") end
+end
+local function child(t,k) return t[k] or k end
+-- Botão de pulo simulado em PlayerGui.TouchGui.TouchControlFrame.JumpButton.
+local jump
+local function finder(t) return function(_,k) return t[k] end end
+local frameT={} frameT.FindFirstChild=function(_,k) return k=="JumpButton" and jump or nil end
+local touchGui={Enabled=true,FindFirstChild=function(_,k) return k=="TouchControlFrame" and frameT or nil end}
+local playerGui={FindFirstChild=function(_,k) return k=="TouchGui" and touchGui or nil end}
+local pl={PlayerScripts={WaitForChild=function() return "PlayerModule" end},CharacterAdded=event(),WaitForChild=child,FindFirstChildOfClass=function() return playerGui end}
+local bound
+local controls={
+ BindActionAtPriority=function(_,name,fn) assert(name=="SteelStrike") bound=fn end,
+ UnbindAction=function(_,name) assert(name=="SteelStrike") bound=nil end,
+}
+local services={GuiService={GetGuiInset=function() return r.Vector2.new(0,58),r.Vector2.zero end},ContextActionService=controls,Players={LocalPlayer=pl},RunService=run,UserInputService=input,StarterGui=native,ProximityPromptService=prompts}
+local zones={}
+local modules
+local storage={WaitForChild=child,Channel=remote,FindFirstChild=function(_,k) return modules[k] and k or nil end}
+env.game={GetService=child,ReplicatedStorage=storage}
+storage.Steel=storage
+for k,v in services do env.game[k]=v end
+env.script={Parent=storage}
+local pending={}
+env.task={spawn=function(fn)fn()end,delay=function(_,fn) table.insert(pending,fn) end,wait=function()end}
+local function flush()
+	local n=0
+	while #pending>0 and n<200 do n+=1 table.remove(pending,1)() end
+end
+env.workspace={GetServerTimeNow=function()return .68 end}
+local setFight
+modules={Widgets=W,Config=C,Robot={piece=function(parent,spec,key) return make("Model",parent,{Name=key}),2 end,build=function(parent)return make("Model",parent,{PrimaryPart={}})end,pose=function()end,entrance=function(_,_,id) remote.preview=id end},
+	Ranking={draw=function(_,close) closeRank=close end,clear=function() closeRank=nil end},
+	Battle={init=function(_,_,active)setFight=active end,receive=function(a) if a.kind=="Start" then setFight(true) end end},
+	Ambiente={apply=function(z) table.insert(zones,z) end},
+	Pa={init=function()end,start=function()end}}
+env.require=function(k)return assert(modules[k],k)end
+local frozen=false
+modules.PlayerModule={GetControls=function() return {Disable=function() frozen=true end,Enable=function() frozen=false end} end}
+modules.Insignia=loadFile(front.."Insignia")
+modules.Hangar=loadFile(front.."Hangar")
+modules.MainMenu=loadFile(front.."MainMenu")
+modules.Assembly=loadFile(front.."Assembly")
+modules.Resources=loadFile(front.."Resources")
+modules.Forge=loadFile(front.."Forge")
+local Garage=loadFile(front.."Garage")
+modules.Garage=Garage
+modules.Duels=loadFile(front.."Duels")
+modules.Excavate=loadFile(front.."Excavate")
+loadFile(front.."SteelScrap.client")
+assert(zones[1]=="Yard","Ambiente.apply não recebeu a zona inicial")
+local function key(k,used) input.InputBegan.fire({KeyCode=r.Enum.KeyCode[k],UserInputType=r.Enum.UserInputType.Keyboard},used) end
+local function frame()
+	run.RenderStepped.fire(1/60)
+	local cam=latest(function(o) return o.ClassName=="Camera" end)
+	return cam and cam.CFrame.Position
+end
+local function settle(n) for _=1,n or 240 do run.RenderStepped.fire(1/60) end end
+local function overlap(a,b)
+	return a.x<b.x+b.w and b.x<a.x+a.w and a.y<b.y+b.h and b.y<a.y+a.h
+end
+-- Tamanho efetivo aproximado: TextScaled não passa da altura da caixa.
+local function checkText(since,where)
+	local worst,which=99,nil
+	for i=since,#labels do
+		local o=labels[i]
+		if alive(o) then
+			local eff=math.min(o.size,o.h)*scaleOf(o.Parent)
+			if eff<worst then worst,which=eff,o.Text end
+		end
+	end
+	for _,o in buttons do
+		if alive(o) and o.txt~="" then
+			local eff=math.min(16,o.h-4)*scaleOf(o.Parent)
+			if eff<worst then worst,which=eff,o.txt end
+		end
+	end
+	assert(worst>=12,string.format("%s: texto de %.1f px em '%s'",where,worst,tostring(which)))
+	return worst
+end
+local function element(name)
+	return assert(latest(function(o) return o.Name==name end),name)
+end
+assert(frozen and main and not gui.Enabled and not prompts.Enabled and not remote.entries)
+local booth=element("OficinaCompacta")
+local count=0
+for _,o in created do
+	if o.Parent==booth then
+		count+=1
+		assert(o.Anchored and not o.CanCollide and not o.CanQuery and not o.CastShadow)
+	end
+end
+assert(count>50 and count<=155)
+for _,size in {{568,248},{640,270},{812,333},{1280,650},{1920,1020}} do
+	main.AbsoluteSize=r.Vector2.new(size[1],size[2])
+	element("Oficina").AbsoluteSize=main.AbsoluteSize
+	resized.fire()
+	run.RenderStepped.fire(.12)
+	local board=element("Frame")
+	local factor=latest(function(o) return o.Parent==board and o.ClassName=="UIScale" end).Scale
+	assert(board.h*factor<=size[2] and board.w*factor<size[1]*.42)
+	local cam=latest(function(o) return o.ClassName=="Camera" end)
+	local target=cam.CFrame:PointToObjectSpace(r.Vector3.new(0,3.9,0))
+	local ratio=.5+target.X/(-2*target.Z*math.tan(math.rad(cam.FieldOfView*.5))*size[1]/size[2])
+	assert(ratio>.66 and ratio<.76,"Robô fora do enquadramento")
+end
+print("PASS | Câmera do menu em cinco telas e geometria da oficina",count,"peças")
+key("B") key("Three") key("R")
+assert(not Garage.state() and not closeRank and not remote.request)
+run.RenderStepped.fire(1/30)
+assert(latest(function(o) return o.Text=="JOGAR" end))
+lastInput=r.Enum.UserInputType.Gamepad1
+input.LastInputTypeChanged.fire(lastInput)
+assert(services.GuiService.SelectedObject==element("PlayButton"))
+element("SettingsButton").activate()
+assert(element("SettingsPanel").Visible and not element("Frame").Visible)
+element("SoundsToggle").activate()
+element("SwayToggle").activate()
+assert(latest(function(o) return o.Text=="Câmera móvel  •  Não" end))
+assert(latest(function(o) return o.Text=="Sons do menu  •  Não" end))
+key("ButtonB")
+element("CreditsButton").activate()
+assert(element("CreditsPanel").Visible and not element("SettingsPanel").Visible)
+key("ButtonB")
+lastInput=r.Enum.UserInputType.Keyboard
+element("PlayButton").activate()
+element("PlayButton").activate()
+flush()
+assert(not frozen and main.destroyed and scene.destroyed and gui.Enabled and prompts.Enabled and remote.entries==1)
+pl.CharacterAdded.fire()
+flush()
+assert(not frozen and main.destroyed and gui.Enabled and remote.entries==1)
+print("PASS | Menu UIverse, controles bloqueados, configurações, créditos, entrada única e renascimento")
+do
+	local arrived=0
+	local session=modules.MainMenu(function(name) return make("ScreenGui",{}, {Name=name}) end,function() arrived+=1 end)
+	session(data,true)
+	assert(arrived==1 and main.destroyed and scene.destroyed and not frozen)
+	print("PASS | Transferência para PvP dispensa a tela inicial e libera os controles")
+end
+local function checkHUD(size,label)
+	local w,h=size[1],size[2]
+	local duel,bar,rank=element("BuscarDuelo"),element("Saldo"),element("Ranking")
+	assert(not latest(function(o) return o.Name=="Doca" or o.Name=="AbrirFabricacao" end))
+	assert(element("Mochila").Parent==bar)
+	assert(math.abs(duel.x+duel.w/2-w/2)<1 and duel.y<=60,label.." duelo")
+	assert(bar.x+bar.w>=w-16 and bar.y<=10,label.." saldo")
+	assert(rank.y>=bar.y+bar.h and rank.x>=w/2,label.." ligas")
+	local items={duel,bar,rank}
+	local dig=latest(function(o) return o.Name=="Cavar" end)
+	if dig then table.insert(items,dig) end
+	if input.TouchEnabled then
+		local jr=jump and {x=jump.AbsolutePosition.X,y=jump.AbsolutePosition.Y,w=jump.AbsoluteSize.X,h=jump.AbsoluteSize.Y}
+			or (math.min(w,h)<500 and {x=w-95,y=h-90,w=70,h=70} or {x=w-170,y=h-210,w=120,h=120})
+		jr.Name="Pulo"
+		table.insert(items,jr)
+	end
+	for i,a in items do
+		assert(a.x>=0 and a.y>=0 and a.x+a.w<=w and a.y+a.h<=h,label.." fora da tela "..a.Name)
+		for j=i+1,#items do
+			local b=items[j]
+			assert(not overlap(a,b),label.." sobreposição "..a.Name.." / "..b.Name)
+		end
+	end
+end
+-- 1. Oito tamanhos: ranking, sem atalhos de viagem fora do pulo e do analógico, chat e atalhos.
+for _,size in {{320,568},{375,812},{390,780},{640,320},{812,375},{1024,768},{1440,626},{1920,1080}} do
+	gui.AbsoluteSize=r.Vector2.new(size[1],size[2])
+	local mark=#labels+1
+	resized.fire()
+	local label=size[1].."×"..size[2]
+	local rank=latest(function(o) return o.Name=="Ranking" and o.activate~=nil end)
+	assert(rank and rank.h*scaleOf(rank.holder)>=34,label..": ranking pequeno")
+	checkHUD(size,label)
+	if size[1]==375 then checkText(mark,"HUD 375×812") end
+	rank.activate()
+	assert(closeRank and not prompts.Enabled and core[chat]==false)
+	resized.fire()
+	closeRank()
+	assert(not closeRank and prompts.Enabled and core[chat]==true)
+	key("R",true) assert(not closeRank)
+	key("R") assert(closeRank)
+	key("R") assert(not closeRank)
+	key("B") key("R") assert(closeRank)
+	key("X") assert(not closeRank)
+	key("DPadUp") assert(closeRank,label..": DPadUp não abriu o ranking")
+	key("ButtonB") assert(not closeRank)
+end
+-- Botão de pulo real, maior e mais alto que o padrão.
+for _,size in {{375,812},{812,375},{1024,768}} do
+	jump={Visible=true,AbsolutePosition=r.Vector2.new(size[1]-150,size[2]-190),AbsoluteSize=r.Vector2.new(120,120)}
+	gui.AbsoluteSize=r.Vector2.new(size[1],size[2])
+	resized.fire()
+	checkHUD(size,"Pulo simulado "..size[1].."×"..size[2])
+end
+jump=nil
+for _,touch in {false,true} do
+	input.TouchEnabled=touch
+	input.KeyboardEnabled=not touch
+	for _,size in {{320,568},{375,812},{480,260},{568,272},{640,270},{720,340},{812,375},{844,390},{1024,768},{1280,672},{1420,743},{1920,1032}} do
+		gui.AbsoluteSize=r.Vector2.new(size[1],size[2])
+		resized.fire()
+		checkHUD(size,size[1].."x"..size[2].." toque="..tostring(touch))
+	end
+end
+for _,k in {"One","Two","Four","DPadLeft","DPadRight"} do key(k) end
+assert(prompts.Enabled and not Garage.state())
+element("Mochila").activate()
+assert(not prompts.Enabled)
+key("X")
+assert(prompts.Enabled)
+core[chat]=false
+key("R") key("X") assert(core[chat]==false)
+core[chat]=true
+setFight(true) key("R") assert(not closeRank and not gui.Enabled and not core[chat])
+setFight(false) assert(gui.Enabled and core[chat])
+print("PASS | HUD em 12 tamanhos com toque e teclado, portais sem atalhos, pulo, analógico, atalhos, DPadUp e chat")
+
+-- Aviso disponível apenas a até 9 studs de uma pilha livre, em qualquer direção.
+local function checkDig()
+	local root={Position=r.Vector3.zero}
+	local hum={Health=100}
+	pl.Character={FindFirstChild=finder({HumanoidRootPart=root}),FindFirstChildOfClass=function() return hum end}
+	local available=true
+	local node={Position=r.Vector3.new(0,0,9),GetAttribute=function(_,k) return k=="Available" and available end}
+	local model={PrimaryPart=node,IsA=function(_,k) return k=="Model" end}
+	local drop={IsA=function() return false end}
+	local folder={GetChildren=function() return {model,drop} end}
+	local yard={FindFirstChild=finder({Depositos=folder})}
+	env.workspace.FindFirstChild=finder({SteelWorld={FindFirstChild=finder({Yard=yard})}})
+	input.KeyboardEnabled=true
+	local function action()
+		run.RenderStepped.fire(.09)
+		return latest(function(o) return o.Name=="Cavar" end)
+	end
+	local button=action()
+	assert(button.Visible and button.TextLabel.Text=="Aperte E para cavar")
+	key("E",true) assert(#digs==0)
+	key("E") assert(#digs==1 and digs[1]==node)
+	root.Position=r.Vector3.new(0,0,-.01)
+	assert(not action().Visible)
+	key("E") assert(#digs==1)
+	root.Position=r.Vector3.new(0,0,12)
+	available=false
+	assert(not action().Visible)
+	available=true
+	prompts.PromptShown.fire(drop)
+	assert(not action().Visible)
+	prompts.PromptHidden.fire(drop)
+	assert(action().Visible)
+	lastInput=r.Enum.UserInputType.Touch
+	assert(action().TextLabel.Text=="Toque para cavar")
+	action().activate()
+	assert(#digs==2 and digs[2]==node)
+	lastInput=r.Enum.UserInputType.Gamepad1
+	assert(action().TextLabel.Text=="Aperte X para cavar")
+	key("ButtonX") assert(#digs==3)
+	key("R") key("E") assert(#digs==3) key("X")
+	hum.Health=0
+	assert(not action().Visible)
+	pl.Character=nil
+	input.KeyboardEnabled=false
+	lastInput=r.Enum.UserInputType.Keyboard
+end
+checkDig()
+print("PASS | Aviso de cavar, alcance, teclado, toque, controle, pilha ocupada, menus e morte")
+
+-- 2. Entrar na luta com um painel aberto não reexibe o chat.
+key("R") assert(closeRank and core[chat]==false)
+table.clear(log)
+remote.OnClientEvent.fire("Battle",{kind="Start"})
+assert(not table.find(log,true),"O chat voltou por um instante ao iniciar a luta")
+assert(core[chat]==false and not gui.Enabled)
+setFight(false) assert(core[chat]==true and gui.Enabled)
+flush()
+assert(core[chat]==true)
+print("PASS | Chat permanece oculto entre o painel e o início da luta e volta ao final")
+
+-- Relógio, tecla de espaço, clique e toque. O acerto é confirmado pelo servidor.
+local time=0
+env.workspace.GetServerTimeNow=function() return time end
+local d={id=11,period=1,start=0,rounds=3,target=.44,targets={.44,.71,.45},offset=144,window=.3}
+remote.OnClientEvent.fire("Dig",3,d)
+local before=#created
+key("R")
+assert(not closeRank and latest(function(o) return o.Name=="Aviso" end))
+for i,phase in d.targets do
+ time=i-1+phase
+ run.RenderStepped.fire(.018)
+ local hit=latest(function(o) return o.Name=="Acertar" end)
+ assert(hit)
+ if i==1 then bound(nil,r.Enum.UserInputState.Begin)
+ elseif i==2 then hit.InputBegan.fire({UserInputType=r.Enum.UserInputType.Touch})
+ else input.InputBegan.fire({UserInputType=r.Enum.UserInputType.MouseButton1},false) end
+ bound(nil,r.Enum.UserInputState.Begin)
+ assert(#strikes==i and strikes[i][1]==11 and strikes[i][2]==i and strikes[i][3]=="Strike")
+ remote.OnClientEvent.fire("DigHit",11,i,d.targets[i+1])
+end
+remote.OnClientEvent.fire("DigEnd",11)
+flush()
+key("R") assert(closeRank) key("X")
+for _,size in {{568,250},{667,280},{844,337},{1366,720}} do
+ gui.AbsoluteSize=r.Vector2.new(table.unpack(size))
+ time=.18
+ remote.OnClientEvent.fire("Dig",3,d)
+ local panel=latest(function(o) return o.Name=="Relógio" end)
+ assert(panel.w*scaleOf(panel)<=size[1] and panel.h*scaleOf(panel)<=size[2])
+ remote.OnClientEvent.fire("DigMiss",11)
+ assert(latest(function(o) return o.Text=="ERROU" end))
+ remote.OnClientEvent.fire("DigEnd",11)
+ assert(not alive(panel) and prompts.Enabled and not bound)
+end
+print("PASS | Relógio, mouse, espaço, toque, repetição, 4 telas e encerramento")
+
+-- 4. Contadores animados.
+gui.AbsoluteSize=r.Vector2.new(1024,768)
+resized.fire()
+data.credits=145
+remote.OnClientEvent.fire("Profile",data,"Yard")
+local credit=latest(function(o) return o.ClassName=="TextLabel" and o.Text=="45" end)
+assert(credit,"Contador de créditos não começou no valor anterior")
+settle(120)
+-- O botão de pulo pode provocar uma reconstrução do HUD durante a contagem.
+assert(latest(function(o) return o.ClassName=="TextLabel" and o.Text=="145" end),"Saldo atualizado não aparece na tela")
+print("PASS | Créditos rolam até o novo saldo")
+
+-- 5. Oficina: arraste com zona morta, pausa do giro, atualização de perfil e setas.
+remote.OnClientEvent.fire("Profile",data,"Shop")
+assert(zones[#zones]=="Shop")
+gui.AbsoluteSize=r.Vector2.new(375,812)
+resized.fire()
+local mark=#labels+1
+local function ceiling(text)
+	assert(backdrop.Enabled and backdrop.ScreenInsets==r.Enum.ScreenInsets.None and not backdrop.ClipToDeviceSafeArea)
+	local heading
+	for _,o in created do if o.Name=="TituloEstacao" then heading=o end end
+	assert(heading and heading.Text==text and heading.Parent.Size.Y.Offset==58)
+	assert(heading.Position==r.UDim2.fromScale(.5,.5) and heading.AnchorPoint==r.Vector2.new(.5,.5))
+	assert(heading.Parent.Parent.Parent==backdrop and heading.Parent.Parent.Size==r.UDim2.fromScale(1,1))
+end
+for _,k in {"One","Two","Four","DPadLeft","DPadRight"} do key(k) end
+assert(not backdrop.Enabled and prompts.Enabled and not Garage.state())
+remote.OnClientEvent.fire("Open","Shop",2)
+ceiling("MONTAGEM")
+assert(latest(function(o) return o.Text=="Rebite #07" end))
+local start=Garage.state().goal
+settle(60)
+assert(math.abs(Garage.state().goal-start-math.pi/15)<1e-5,"O giro precisa levar 30 segundos por volta")
+local area=latest(function(o) return o.Name=="GiroManual" end)
+local rotate=latest(function(o) return o.txt=="Pausar giro" end)
+local scroller=latest(function(o) return o.ClassName=="ScrollingFrame" end)
+assert(area and rotate and scroller)
+checkText(mark,"Oficina 375×812")
+for _,b in buttons do
+	if alive(b) and b.holder==area then
+		local s=scaleOf(area)
+		assert(b.w*s>=44 and b.h*s>=44,"Seta da prévia menor que 44 px")
+	end
+end
+local a=frame() settle(30)
+assert((a-frame()).Magnitude>.1,"O giro automático deveria estar ativo")
+local function point(kind,x)
+	return {UserInputType=r.Enum.UserInputType[kind],Position=r.Vector3.new(x,0,0)}
+end
+local finger=point("Touch",100)
+area.InputBegan.fire(finger)
+assert(scroller.ScrollingEnabled==false,"A rolagem deveria travar durante o gesto")
+finger.Position=r.Vector3.new(103,0,0)
+input.InputChanged.fire(finger)
+assert(Garage.state().spin and not Garage.state().dragging,"Zona morta ignorada")
+finger.Position=r.Vector3.new(180,0,0)
+input.InputChanged.fire(finger)
+assert(not Garage.state().spin and Garage.state().dragging,"O arraste deveria pausar o giro")
+assert(rotate.TextLabel.Text=="Girar")
+-- Perfil novo no meio do arraste: a prévia e o gesto continuam.
+data.credits=150
+remote.OnClientEvent.fire("Profile",data,"Shop")
+resized.fire()
+local area2=latest(function(o) return o.Name=="GiroManual" end)
+assert(area2==area,"A prévia foi reconstruída durante a atualização")
+assert(Garage.state().dragging,"O arraste foi perdido na atualização")
+local goal=Garage.state().goal
+finger.Position=r.Vector3.new(260,0,0)
+input.InputChanged.fire(finger)
+assert(math.abs(Garage.state().goal-goal)>.3,"O arraste parou de girar após a atualização")
+input.InputEnded.fire(finger)
+scroller=latest(function(o) return o.ClassName=="ScrollingFrame" end)
+assert(not Garage.state().dragging and scroller.ScrollingEnabled==true)
+settle()
+local p1=frame() settle(60)
+assert((p1-frame()).Magnitude<1e-3,"O ângulo escolhido não foi mantido após soltar")
+assert(latest(function(o) return o.TextLabel and o.TextLabel.Text=="Girar" end),"O botão deveria oferecer Girar")
+-- Mouse sem eventos intermediários.
+area.InputBegan.fire(point("MouseButton1",100))
+input.InputEnded.fire(point("MouseButton1",235))
+settle()
+local p2=frame()
+assert((p1-p2).Magnitude>3)
+-- Seta: pausa e gira 45° com transição.
+local side
+for _,b in buttons do if alive(b) and b.holder==area and b.txt=="›" then side=b end end
+side.activate()
+local mid=frame()
+settle()
+local p3=frame()
+assert((p2-p3).Magnitude>3 and (mid-p3).Magnitude>.1,"A seta deveria girar suavemente")
+-- Perder o foco encerra o gesto e devolve a rolagem.
+area.InputBegan.fire(point("Touch",50))
+input.WindowFocusReleased.fire()
+assert(not Garage.state().dragging and scroller.ScrollingEnabled==true)
+-- A impressora só pode ser aberta depois de sair do painel de montagem.
+local function press(id) element(id).activate() end
+local function absent(id) assert(not latest(function(o) return o.Name==id or o.txt==id end),id) end
+area.InputChanged.fire({UserInputType=r.Enum.UserInputType.MouseWheel,Position=r.Vector3.new(0,0,1)})
+assert(Garage.state().zoom>1)
+press("Restaurar")
+assert(Garage.state().zoom==1)
+data.models={LeftArm="Base",RightArm="Base",LeftLeg="Base",RightLeg="Base"}
+data.forged={LeftArm={},RightArm={},LeftLeg={},RightLeg={}}
+data.scrap={18,7,2,0,0}
+remote.OnClientEvent.fire("Profile",data,"Shop")
+element("Montagem")
+data.robotName="Fagulha"
+remote.OnClientEvent.fire("Profile",data,"Shop")
+local found=0
+for _,o in labels do
+ if alive(o) then
+  assert(not o.Text:find("BAIA 01",1,true))
+  if o.Text=="Fagulha #07" then found+=1 assert(o.Parent.y==12) end
+ end
+end
+assert(found==1)
+data.robotName=nil
+absent("Fabricação")
+key("Four")
+absent("Fabricacao")
+press("Aba2")
+absent("ModeloBroca")
+press("Sair")
+gui.AbsoluteSize=r.Vector2.new(1440,900)
+resized.fire()
+assert(not backdrop.Enabled)
+remote.OnClientEvent.fire("Open","Shop",1)
+ceiling("FABRICAÇÃO")
+element("Fabricacao")
+absent("Montagem")
+absent("GiroManual")
+assert(Garage.state().pieces==3)
+local function checkStock()
+ local bar=element("Estoque")
+ for t=0,5 do
+  local value=element("Saldo"..t)
+  assert(value.Parent==bar and value.Text==tostring(t==0 and data.credits or data.scrap[t]))
+  local graphic=assert(latest(function(o) return o.Parent==bar and o.Name=="IconeRecurso"..t end))
+  for _,item in {graphic,value} do
+   assert(item.x>=0 and item.x+item.w<=bar.w and item.y>=0 and item.y+item.h<=bar.h)
+  end
+  assert(not overlap(graphic,value))
+ end
+end
+checkStock()
+local function cost(id,t)
+ local card=element("Cartao"..id)
+ return latest(function(o) return o.Parent==card and o.Name=="Quantidade"..t end)
+end
+assert(cost("Marreta",1).Text=="18 / 14" and cost("Marreta",2).Text=="7 / 4")
+assert(cost("Marreta",0).Text=="150 / 150" and not cost("Pistao",3))
+data.scrap[3]=1
+remote.OnClientEvent.fire("Profile",data,"Shop")
+checkStock()
+assert(cost("Marreta",3).Text=="1 / 2" and cost("Broca",3).Text=="1 / 1")
+assert(cost("Marreta",3).color~=cost("Broca",3).color)
+assert(element("ReceitaMarreta").txt=="Falta 1 liga de cobalto")
+remote.request=nil
+press("ReceitaMarreta")
+assert(not remote.request)
+press("AmpliarBroca")
+checkStock()
+assert(element("Quantidade3").Text=="1 / 1" and element("Quantidade0").Text=="150 / 110")
+assert(Garage.state().pieces==1 and Garage.state().detail=="Broca")
+absent("GiroManual")
+press("AcaoPeca")
+assert(table.concat(remote.request,"/")=="ForgeModel/3/Broca")
+press("Voltar")
+press("ReceitaBroca")
+assert(table.concat(remote.request,"/")=="ForgeModel/3/Broca")
+data.forged.LeftArm.Broca=true
+data.scrap={8,3,0,0,0}
+data.credits=40
+remote.OnClientEvent.fire("Profile",data,"Shop")
+checkStock()
+assert(cost("Broca",0).Text=="40 / 110" and cost("Broca",3).Text=="0 / 1")
+remote.request=nil
+press("ReceitaBroca")
+assert(not remote.request)
+data.scrap={1,1,1,1,4}
+remote.OnClientEvent.fire("Profile",data,"Shop")
+press("Encaixe1")
+press("Ampliar2")
+checkStock()
+assert(element("Quantidade6").Text=="8 / 7")
+for t=1,5 do assert(element("Consumo"..t).Text==(t==5 and "3" or "1")) end
+press("Voltar")
+print("PASS | Ícones, saldos, custo por receita, falta de material, atualização e mistura de sucatas")
+for i=1,7 do
+ press("Encaixe"..i)
+ if C.kind(C.Slots[i].key) then press("Familia") end
+ press("Receita2")
+ assert(table.concat(remote.request,"/")=="Craft/"..i.."/2")
+ if Garage.state().pieces<5 then press("Pagina1") end
+ element("Receita0")
+end
+key("X")
+remote.OnClientEvent.fire("Open","Shop",2)
+press("Aba2")
+press("ModeloBroca")
+press("Aba1")
+press("Cor2")
+press("Aba3")
+frame()
+assert(remote.preview==1)
+press("poseNext")
+frame()
+assert(remote.preview==2 and not data.pose)
+press("Aplicar")
+assert(remote.request[1]=="ApplyBuild")
+local draft=remote.request[2]
+assert(draft.pose==2 and draft.paint==2 and draft.models.LeftArm=="Broca")
+remote.request=nil
+press("Restaurar")
+press("Aplicar")
+assert(not remote.request)
+press("Nome")
+element("NomeDigitado").Text="  Gavião  "
+press("Avancar")
+assert(not remote.request)
+press("Avancar")
+assert(remote.request[1]=="Rename" and remote.request[2]=="Gavião" and remote.request[3]==true)
+press("Sair")
+for _,size in {{375,812},{812,375},{640,320},{1440,900}} do
+ gui.AbsoluteSize=r.Vector2.new(size[1],size[2])
+ resized.fire()
+ lastInput=r.Enum.UserInputType.Gamepad1
+ remote.OnClientEvent.fire("Open","Shop",2)
+ assert(services.GuiService.SelectedObject.Name=="Aba1")
+ assert(element("Sair").y<=12 and element("Sair").x>element("Sair").Parent.w*.65)
+ element("OficinaCompacta")
+ key("ButtonR2")
+ assert(Garage.state().zoom>1)
+ for i=1,3 do press("Aba"..i) element("Sair") checkText(1,"Montagem "..i) end
+ key("ButtonB")
+ remote.OnClientEvent.fire("Open","Shop",1)
+ element("Fabricacao")
+ assert(services.GuiService.SelectedObject.Name=="Encaixe3")
+ checkText(1,"Catálogo")
+ checkStock()
+ press("AmpliarMarreta")
+ checkText(1,"Peça ampliada")
+ checkStock()
+ assert(Garage.state().pieces==1)
+ press("Voltar")
+ if Garage.state().pieces<3 then press("Pagina1") end
+ element("Peca")
+ press("Sair")
+ lastInput=r.Enum.UserInputType.Keyboard
+end
+print("PASS | Estações separadas, receitas, câmera, controle, rascunho e confirmação do nome")
+print("PASS | Fundo em tela cheia nas duas estações, título central, nome único acima do piloto e giro de 30 s")
+gui.AbsoluteSize=r.Vector2.new(375,812)
+resized.fire()
+key("B")
+checkText(1,"Mochila 375×812")
+assert(element("Fechar").y<=12)
+assert(element("Creditos").Text==data.credits.." CR")
+assert(element("Capacidade").Text==C.count(data).." / "..C.Tools[C.tier(data)].cap)
+local saved=data.scrap
+data.scrap={1,2,3,4,5}
+for _,size in {{375,812},{640,320},{812,375},{1440,900}} do
+	gui.AbsoluteSize=r.Vector2.new(size[1],size[2])
+	resized.fire()
+	for i=1,5 do
+		assert(element("IconeRecurso"..i).Parent==element("Material"..i))
+		assert(element("Quantidade"..i).Text=="×"..i)
+		assert(element("Vender"..i).txt=="Vender +"..i*C.Rarities[i].value.." CR")
+		press("Vender"..i)
+		assert(remote.request[1]=="Sell" and remote.request[2]==i)
+	end
+	press("Melhorar")
+	assert(remote.request[1]=="Upgrade" and remote.request[2]==2)
+end
+data.scrap={0,0,0,0,0}
+data.shovel=5
+resized.fire()
+absent("Melhorar")
+remote.request=nil
+press("Vender1")
+assert(not remote.request)
+data.shovel=1
+data.scrap=saved
+print("PASS | Mochila, ícones, quantidades, valor das cinco pilhas, melhoria, nível máximo e estoque vazio")
+key("B")
+for _,size in {{375,812},{812,375},{640,320},{1440,900}} do
+	gui.AbsoluteSize=r.Vector2.new(size[1],size[2])
+	resized.fire()
+	checkHUD(size,"Oficina")
+	local duel=latest(function(o) return o.Name=="BuscarDuelo" end)
+	duel.activate()
+	local function find(name) return assert(latest(function(o) return o.Name==name end),name) end
+	find("Campaign").activate()
+	find("Capitulo4").activate()
+	assert(not latest(function(o) return o.Name=="Lutar" end))
+	find("Capitulo1").activate()
+	find("Lutar").activate()
+	assert(table.concat(remote.request,"/")=="Fight/Campaign/1")
+	key("X")
+end
+remote.request=nil
+key("Three")
+latest(function(o) return o.Name=="PvP" end).activate()
+remote.OnClientEvent.fire("Board",{{name="Piloto",points=1220}})
+latest(function(o) return o.Name=="Enfileirar" end).activate()
+assert(table.concat(remote.request,"/")=="Fight/PvP")
+key("X")
+print("PASS | Botão de duelo, tecla 3, prévia local e pose equipada por confirmação do servidor")
+key("R") assert(closeRank) key("X")
+print("PASS | Giro: zona morta, pausa, ângulo mantido, perfil durante o arraste, setas ≥44 px e texto ≥12 px")

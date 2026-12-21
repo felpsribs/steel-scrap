@@ -1,0 +1,19 @@
+name: Validar Steel Scrap
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  testes:
+    runs-on: windows-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - name: Instalar Lune e testar o place
+        shell: pwsh
+        run: |
+          $zip = Join-Path $env:RUNNER_TEMP 'lune.zip'
+          $dest = Join-Path $env:RUNNER_TEMP 'lune'
+          Invoke-WebRequest -Uri 'https://github.com/lune-org/lune/releases/download/v0.11.2/lune-0.11.2-windows-x86_64.zip' -OutFile $zip
+          if ((Get-FileHash -LiteralPath $zip).Hash -ne '6d57c0becb358e5865abc60a5b8c442f4a48e3882439c6e7c39f24216b623790') { throw 'Arquivo do Lune divergente.' }
+          Expand-Archive -LiteralPath $zip -DestinationPath $dest
+          ./Ferramentas/Validar.ps1 -Lune (Join-Path $dest 'lune.exe')
