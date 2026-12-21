@@ -18,6 +18,10 @@ if not forge then
 end
 assert(forge and forge:IsA("BasePart") and shop:FindFirstChild("Bancada",true))
 local verify=require("@lune/process").args[1]=="--check"
+-- Iniciar no modo de jogo mesmo se o Studio salvou a câmera do editor em Fixed.
+local camera=g.Workspace.CurrentCamera
+if not verify then camera.CameraType=r.Enum.CameraType.Custom end
+assert(camera.CameraType==r.Enum.CameraType.Custom,"Câmera inicial fora de Custom")
 -- Migra também o mapa embutido. World.load reutiliza o cenário do place.
 for _,label in shop:GetDescendants() do
 	if not label:IsA("TextLabel") then continue end

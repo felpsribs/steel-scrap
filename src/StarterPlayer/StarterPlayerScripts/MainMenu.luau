@@ -212,7 +212,9 @@ local function open(gui,enter)
 		elapsed+=dt
 		acc+=dt
 		if acc<1/(Input.TouchEnabled and 30 or 60) then return end
-		local sz=workspace.CurrentCamera.ViewportSize
+		local cam=workspace.CurrentCamera
+		if not cam then return end
+		local sz=cam.ViewportSize
 		local drift=0
 		if sway and Input.MouseEnabled then
 			drift=math.clamp(Input:GetMouseLocation().X/math.max(1,sz.X)-.5,-.5,.5)*.085

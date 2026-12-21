@@ -143,7 +143,7 @@ end
 local function balance(parent,width,compact,margin,n,cap,credits,counter,open)
 	local w=math.min(width-margin*2,compact and 293 or 394)
 	local h=compact and 45 or 60
-	local bar=hit(parent,"Saldo",margin,margin,w,h,open)
+	local bar=hit(parent,"Saldo",width-w-margin,margin,w,h,open)
 	local plateBg=F(bar,0,0,w,h,H("10161E"),6)
 	plateBg.BackgroundTransparency=.035
 	local icon=compact and 31 or 38
@@ -171,11 +171,13 @@ function HUD.draw(parent,size,jump,n,cap,credits,counter,open,duel)
 	local bottom=balance(parent,sw,compact,margin,n,cap,credits,counter,function() open("Tools") end)
 	local rh=compact and 44 or 66
 	local rw=compact and 54 or 79
-	local ry=math.max(bottom+8,math.floor(sh*.40)-rh-3)
-	local across=jump and ry+rh*2+6>sh*.55
-	if across then ry=bottom+8 end
-	local bag=railButton(parent,"Mochila",margin,ry,rw,rh,function() open("Tools") end)
-	local gear=railButton(parent,"Ajustes",margin+(across and rw+5 or 0),ry+(across and 0 or rh+6),rw,rh,function() open("Settings") end)
+	local rx,ry=sw-margin-rw,bottom+8
+	-- Em telas muito baixas, preserve a área de toque do pulo à direita.
+	local across=jump and ry+rh*2+10>jump.y
+	local right=sw-margin
+	if across and ry+rh+4>jump.y then right=math.min(right,jump.x-8) end
+	local bag=railButton(parent,"Mochila",across and right-2*rw-6 or rx,ry,rw,rh,function() open("Tools") end)
+	local gear=railButton(parent,"Ajustes",across and right-rw or rx,across and ry or ry+rh+6,rw,rh,function() open("Settings") end)
 	local available=sw-2*margin
 	if jump then
 		-- Reserva espaço simétrico para o analógico e para o pulo em paisagem.
@@ -200,8 +202,13 @@ function HUD.draw(parent,size,jump,n,cap,credits,counter,open,duel)
 	local pvp=tab(parent,"PvP",center+main+gap,base-smallH,wing,smallH,"PvP",cyan,function() duel("PvP") end)
 	play.NextSelectionLeft,play.NextSelectionRight=career,pvp
 	career.NextSelectionRight,pvp.NextSelectionLeft=play,play
-	gear.NextSelectionDown,career.NextSelectionUp=career,gear
-	bag.NextSelectionDown,gear.NextSelectionUp=gear,bag
+	gear.NextSelectionDown,pvp.NextSelectionUp=pvp,gear
+	if across then
+		bag.NextSelectionRight,gear.NextSelectionLeft=gear,bag
+		bag.NextSelectionDown=play
+	else
+		bag.NextSelectionDown,gear.NextSelectionUp=gear,bag
+	end
 	local hintW=math.min(256,sw-2*(margin+rw+10))
 	return math.floor((sw-hintW)/2),y-(compact and 49 or 58),hintW,bottom
 end

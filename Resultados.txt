@@ -1,4 +1,4 @@
-38 scripts verificados após serialização. 16573 objetos.
+39 scripts verificados após serialização. 16574 objetos.
 
 ## Armas
 PASS | Habilidades dos dois lados, energia, pulsos sob atraso, recuo e esquiva no meio da perfuração
@@ -66,6 +66,7 @@ PASS | Aviso de cavar, alcance, teclado, toque, controle, pilha ocupada, menus e
 PASS | Chat permanece oculto entre o painel e o início da luta e volta ao final
 PASS | Relógio, mouse, espaço, toque, repetição, 4 telas e encerramento
 PASS | Créditos rolam até o novo saldo
+PASS | Câmera Custom no personagem ativo após menu, respawn, portal e Montagem
 PASS | Ícones, saldos, custo por receita, falta de material, atualização e mistura de sucatas
 PASS | Estações separadas, receitas, câmera, controle, rascunho e confirmação do nome
 PASS | Fundo em tela cheia nas duas estações, título central, nome único acima do piloto e giro de 30 s

@@ -5,13 +5,18 @@ local shop=g.Workspace.SteelWorld.Shop
 assert(not g.Workspace.StreamingEnabled)
 local V,F,P=r.Vector3.new,r.CFrame.new,r.Vector2.new
 local env=table.clone(r)
-local cam={CameraType=r.Enum.CameraType.Custom,CFrame=F(0,4,0),Focus=F(),FieldOfView=70}
+local cam={CameraType=r.Enum.CameraType.Fixed,CFrame=F(0,4,0),Focus=F(),FieldOfView=70}
 local signal={Connect=function() return {Disconnect=function() end} end}
 local body={Parent=true,LocalTransparencyModifier=.25,IsA=function(_,s) return s=="BasePart" end}
-local char={GetDescendants=function() return {body} end,DescendantAdded=signal}
-local players={PlayerAdded=signal,GetPlayers=function() return {{Character=char,CharacterAdded=signal}} end}
+local humanoid={}
+local char={FindFirstChildOfClass=function(_,class) if class=="Humanoid" then return humanoid end end,GetDescendants=function() return {body} end,DescendantAdded=signal}
+local players={LocalPlayer={Character=char},PlayerAdded=signal,GetPlayers=function() return {{Character=char,CharacterAdded=signal}} end}
 env.game={GetService=function() return players end}
 env.workspace={CurrentCamera=cam,FindFirstChild=function(_,name) return g.Workspace:FindFirstChild(name) end}
+local source=g.StarterPlayer.StarterPlayerScripts
+local playerCamera=luau.load(source.PlayerCamera.Source,{environment=env})()
+env.script={Parent={WaitForChild=function(_,name) return name end}}
+env.require=function(name) assert(name=="PlayerCamera") return playerCamera end
 local H=luau.load(g.StarterPlayer.StarterPlayerScripts.Hangar.Source,{environment=env})()
 local origin=H.pose(0).Position
 local cradle=assert(shop:FindFirstChild("Berço",true))
@@ -80,6 +85,6 @@ for _,size in {{568,320},{640,360},{812,375},{1434,763},{1920,1080},{2560,1080}}
 	end
 end
 session.close()
-assert(cam.CameraType==r.Enum.CameraType.Custom and cam.FieldOfView==70 and cam.CFrame==F(0,4,0))
+assert(cam.CameraSubject==humanoid and cam.CameraType==r.Enum.CameraType.Custom and cam.FieldOfView==70 and cam.CFrame==F(0,4,0))
 assert(body.LocalTransparencyModifier==.25 and scanner.LocalTransparencyModifier==0)
 print("PASS | Oficina real,",shots,"enquadramentos, cinco pontos visíveis por vista, câmera e personagem restaurados")

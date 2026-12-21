@@ -16,6 +16,7 @@ local W = require(script.Parent:WaitForChild("Widgets"))
 local Config = require(game:GetService("ReplicatedStorage"):WaitForChild("Steel"):WaitForChild("Config"))
 local Entrada = require(script.Parent:WaitForChild("Entrada"))
 local Battle = {}
+local PlayerCamera = require(script.Parent:WaitForChild("PlayerCamera"))
 -- A apresentação é opcional e nunca bloqueia o motor de combate.
 local torcida
 local function apresentar(packet)
@@ -152,13 +153,7 @@ local function teardown(s)
 		for part, old in pairs(s.ropes) do
 			if part.Parent then part.LocalTransparencyModifier = old end
 		end
-		local cam = workspace.CurrentCamera
-		if cam then
-			cam.CameraType = s.camera.mode
-			cam.FieldOfView = s.camera.zoom
-			cam.CFrame = s.camera.cf
-			cam.Focus = s.camera.focus
-		end
+		PlayerCamera.finish(s.camera)
 	end
 	s.layer:Destroy()
 end
@@ -937,9 +932,7 @@ local function start(packet)
 	s.models, s.ropes, s.hit, s.hands, s.glows = {}, {}, {0, 0}, {}, {}
 	s.trauma, s.damp, s.kick, s.lag = 0, 2, 0, 0
 	s.freezeUntil, s.slowUntil, s.flash, s.flashColor = 0, 0, {0, 0}, {paper, paper}
-	local cam = workspace.CurrentCamera
-	s.camera = { mode = cam.CameraType, zoom = cam.FieldOfView, cf = cam.CFrame, focus=cam.Focus }
-	cam.CameraType = Enum.CameraType.Scriptable
+	s.camera = PlayerCamera.begin()
 	local world = workspace:FindFirstChild("SteelWorld")
 	if world then
 		local arena = world:FindFirstChild("Arena") or world

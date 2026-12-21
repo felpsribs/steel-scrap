@@ -17,7 +17,7 @@ end}
 local world=r.Instance.new("Workspace")
 env.workspace=world
 local cam=world.CurrentCamera
-cam.CameraType=r.Enum.CameraType.Custom
+cam.CameraType=r.Enum.CameraType.Fixed
 cam.FieldOfView=70
 cam.CFrame=r.CFrame.new(1,3,7)
 cam.Focus=r.CFrame.identity
@@ -34,7 +34,9 @@ for _,k in {"InputBegan","InputEnded","WindowFocusReleased","TextBoxFocused","In
  input[k]={Connect=function(_,f) keys[k]=f return {Disconnect=function()end} end}
 end
 local controls={BindActionAtPriority=function(_,_,f) action=f end,UnbindAction=function() action=nil end}
-local player={WaitForChild=function() end}
+local player={WaitForChild=function() end,Character=r.Instance.new("Model")}
+local body=r.Instance.new("Humanoid")
+body.Parent=player.Character
 local run={RenderStepped={Connect=function(_,f)
 	render=f
 	return {Disconnect=function() render=nil end}
@@ -62,6 +64,7 @@ load("Widgets")
 load("Entrada")
 load("Controls")
 modules.Ring=luau.load(fs.readFile("src/ReplicatedStorage/Steel/Ring.luau"),{environment=env})()
+load("PlayerCamera")
 local B=load("Battle")
 local gui=r.Instance.new("ScreenGui")
 local remote={FireServer=function(_,...) local a,b,c=... command=a.."/"..b..(type(c)=="string" and "/"..c or "") end}
@@ -115,5 +118,5 @@ assert(command=="Fight/Move/Left")
 B.receive({kind="Exit"})
 assert(not active and not render and not action and prompts.Enabled)
 assert(not world:FindFirstChild("LutadoresLocais") and #gui:GetChildren()==0)
-assert(cam.CameraType==r.Enum.CameraType.Custom and cam.FieldOfView==70 and cam.CFrame==r.CFrame.new(1,3,7))
+assert(cam.CameraSubject==body and cam.CameraType==r.Enum.CameraType.Custom and cam.FieldOfView==70 and cam.CFrame==r.CFrame.new(1,3,7))
 print("PASS | Battle, cancelamento, legendas, bloqueio de comandos, golpe e restauração da câmera")

@@ -13,6 +13,7 @@ local steel=game.ReplicatedStorage:WaitForChild("Steel")
 local C=require(steel:WaitForChild("Config"))
 local Robot=require(steel:WaitForChild("Robot"))
 local W=require(script.Parent:WaitForChild("Widgets"))
+local Camera=require(script.Parent:WaitForChild("PlayerCamera"))
 local MainMenu=require(script.Parent:WaitForChild("MainMenu"))
 local HUD=require(script.Parent:WaitForChild("HUD"))
 local Garage=require(script.Parent:WaitForChild("Garage"))
@@ -50,8 +51,8 @@ local function textChat()
 	end)
 	return ok and service or nil
 end
--- Em telas estreitas a janela do chat fica menor no canto superior direito,
--- enquanto o saldo fica à esquerda. O chat legado não tem essa configuração.
+-- Em telas estreitas a janela do chat fica menor no canto superior esquerdo,
+-- enquanto o saldo fica à direita. O chat legado não tem essa configuração.
 local chatSize
 local function chatLayout(size)
 	local key=math.floor(size.X/40)..":"..math.floor(size.Y/40)
@@ -63,7 +64,7 @@ local function chatLayout(size)
 		local cfg=tcs:FindFirstChildOfClass("ChatWindowConfiguration")
 		if not cfg then return end
 		local narrow=size.X<920
-		cfg.HorizontalAlignment=Enum.HorizontalAlignment.Right
+		cfg.HorizontalAlignment=Enum.HorizontalAlignment.Left
 		cfg.VerticalAlignment=Enum.VerticalAlignment.Top
 		cfg.WidthScale=narrow and (size.X<600 and .78 or .85) or 1
 		cfg.HeightScale=narrow and (size.Y<480 and .62 or .7) or 1
@@ -390,7 +391,7 @@ Battle.init(fightUI,remote,function(active,chapter)
 	fighting=active
 	close()
 	ui.Enabled=not active
-	if not active and zone then ambient(zone) end
+	if not active and zone then Camera.follow() ambient(zone) end
 	if chapter then open("Duels","Campaign",chapter) end
 end)
 -- Duas chapas metálicas fecham e abrem. Qualquer toque ou tecla abre na hora;
@@ -465,7 +466,7 @@ end
 local function look()
 	local char=p.Character
 	local hrp=char and char:FindFirstChild("HumanoidRootPart")
-	if starting or not hrp or fighting then return end
+	if starting or fighting or not Camera.follow() or not hrp then return end
 	local cf=hrp.CFrame
 	local cam=workspace.CurrentCamera
 	if zone=="Shop" then
@@ -487,6 +488,7 @@ local function enter()
 	refresh()
 	send("Ready")
 end
+Camera.watch()
 ambient("Shop")
 loadMenu=MainMenu(gui,enter)
 remote.OnClientEvent:Connect(function(cmd,a,b,c)
@@ -504,7 +506,7 @@ remote.OnClientEvent:Connect(function(cmd,a,b,c)
 		if starting then loadMenu(data,c) end
 		if changed then
 			close()
-			if not starting then ambient(zone) end
+			if not starting then Camera.follow() ambient(zone) end
 			task.delay(.12,look)
 		end
 		pedestal()

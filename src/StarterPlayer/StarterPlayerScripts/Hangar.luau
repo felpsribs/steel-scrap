@@ -2,6 +2,7 @@
 local Players=game:GetService("Players")
 local V,F=Vector3.new,CFrame.new
 local H={}
+local Camera=require(script.Parent:WaitForChild("PlayerCamera"))
 local origin=V(600,1,-3) -- centro da superfície do Berço em Oficina.luau
 local active
 function H.pose(angle)
@@ -10,8 +11,7 @@ end
 
 function H.open()
 	if active then active.close() end
-	local cam=workspace.CurrentCamera
-	local old={cf=cam.CFrame,focus=cam.Focus,fov=cam.FieldOfView,kind=cam.CameraType}
+	local state=Camera.begin()
 	local session={}
 	active=session
 	local hidden,links={},{}
@@ -46,11 +46,12 @@ function H.open()
 	local shop=map and map:FindFirstChild("Shop")
 	local scanner=shop and shop:FindFirstChild("Varredura",true)
 	if scanner then hide(scanner) end
-	cam.CameraType=Enum.CameraType.Scriptable
 	-- O eixo óptico se desloca para compensar o espaço ocupado pela interface.
 	-- O ponto (u,v) está em coordenadas normalizadas da tela inteira.
 	function session.frame(u,v,halfHeight,angle,centerHeight)
 		if active~=session then return end
+		local cam=workspace.CurrentCamera
+		if not cam then return end
 		local size=cam.ViewportSize
 		local aspect=size.X/math.max(1,size.Y)
 		local center=origin+V(0,centerHeight,0)
@@ -66,6 +67,8 @@ function H.open()
 		session.frame(.682,.493,6.5,angle,4.22)
 	end
 	function session.assembly(mid,rect,zoom,fitting)
+		local cam=workspace.CurrentCamera
+		if not cam then return end
 		local sz=cam.ViewportSize
 		if rect.X<2 or rect.Y<2 or sz.Y<2 or sz.X<2 then return end
 		local half=math.max((fitting and 5.82 or 5.16)*sz.Y/rect.Y,5.65*sz.Y/rect.X)
@@ -79,10 +82,7 @@ function H.open()
 			if o.Parent then o[prop[1]]=prop[2] end
 		end
 		table.clear(hidden)
-		if cam==workspace.CurrentCamera then
-			cam.CFrame,cam.Focus,cam.FieldOfView=old.cf,old.focus,old.fov
-			cam.CameraType=old.kind
-		end
+		Camera.finish(state)
 	end
 	return session
 end

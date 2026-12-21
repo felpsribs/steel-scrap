@@ -128,8 +128,9 @@ local function flush()
 	local n=0
 	while #pending>0 and n<200 do n+=1 table.remove(pending,1)() end
 end
-local cam={ViewportSize=r.Vector2.new(1440,900),CameraType=r.Enum.CameraType.Custom,FieldOfView=70,CFrame=r.CFrame.identity,Focus=r.CFrame.identity}
-env.workspace={CurrentCamera=cam,GetServerTimeNow=function()return .68 end,FindFirstChild=function()end}
+local cam={ViewportSize=r.Vector2.new(1440,900),CameraType=r.Enum.CameraType.Fixed,FieldOfView=70,CFrame=r.CFrame.identity,Focus=r.CFrame.identity}
+local swapped=event()
+env.workspace={GetPropertyChangedSignal=function(_,name) assert(name=="CurrentCamera") return swapped end,CurrentCamera=cam,GetServerTimeNow=function()return .68 end,FindFirstChild=function()end}
 local function worldRobot(label)
 	for i=#created,1,-1 do
 		local obj=created[i]
@@ -145,6 +146,7 @@ modules={Widgets=W,Config=C,Robot={piece=function(parent,spec,key) return make("
 env.require=function(k)return assert(modules[k],k)end
 local frozen=false
 modules.PlayerModule={GetControls=function() return {Disable=function() frozen=true end,Enable=function() frozen=false end} end}
+modules.PlayerCamera=loadFile(front.."PlayerCamera")
 modules.Insignia=loadFile(front.."Insignia")
 modules.Hangar=loadFile(front.."Hangar")
 modules.MainMenu=loadFile(front.."MainMenu")
@@ -224,13 +226,37 @@ element("CreditsButton").activate()
 assert(element("CreditsPanel").Visible and not element("SettingsPanel").Visible)
 key("ButtonB")
 lastInput=r.Enum.UserInputType.Keyboard
+local function avatar()
+	local proxy={ChildAdded=event(),DescendantAdded=event(),GetDescendants=function() return {} end,
+		FindFirstChildOfClass=function(self,name) return self[name] end,FindFirstChild=function(self,name) return self[name] end,
+		HumanoidRootPart={CFrame=r.CFrame.new(0,3,76)}}
+	pl.Character=proxy
+	pl.CharacterAdded.fire(proxy)
+	return proxy
+end
+local function attach(char)
+	local humanoid={Health=100,IsA=function(_,name) return name=="Humanoid" end}
+	char.Humanoid=humanoid
+	char.ChildAdded.fire(humanoid)
+	return humanoid
+end
+local first=avatar()
+local firstHum=attach(first)
+assert(cam.CameraType==r.Enum.CameraType.Scriptable)
 element("PlayButton").activate()
 element("PlayButton").activate()
 flush()
 assert(not frozen and main.destroyed and scene.destroyed and gui.Enabled and prompts.Enabled and remote.entries==1)
 assert(cam.CameraType==r.Enum.CameraType.Custom and cam.FieldOfView==70 and not worldRobot("RoboMenu") and zones[#zones]=="Yard")
-pl.CharacterAdded.fire()
+assert(cam.CameraSubject==firstHum)
+local nextChar=avatar()
+local nextHum=attach(nextChar)
 flush()
+assert(cam.CameraSubject==nextHum and cam.CameraType==r.Enum.CameraType.Custom)
+cam.CameraType=r.Enum.CameraType.Fixed
+cam.CameraSubject=nil
+swapped.fire()
+assert(cam.CameraType==r.Enum.CameraType.Custom and cam.CameraSubject==nextHum)
 assert(not frozen and main.destroyed and gui.Enabled and remote.entries==1)
 print("PASS | Menu UIverse, controles bloqueados, configurações, créditos, entrada única e renascimento")
 do
@@ -247,12 +273,13 @@ local function checkHUD(size,label)
 	local bag,gear=element("Mochila"),element("Ajustes")
 	assert(not latest(function(o) return o.Name=="Doca" or o.Name=="AbrirFabricacao" or o.Name=="BuscarDuelo" or o.Name=="Ranking" end))
 	assert(math.abs(play.x+play.w/2-w/2)<1 and play.y>=h*.55,label.." jogar")
-	assert(bar.x<=15 and bar.y<=15,label.." saldo")
+	assert(w-bar.x-bar.w<=15 and bar.y<=15,label.." saldo no alto à direita")
 	assert(element("IconeRecurso6").Parent==bar and element("IconeRecurso0").Parent==bar)
 	assert(element("Trilho").Parent==bar)
 	assert(element("IconeRecurso6").x<element("IconeRecurso0").x and element("Trilho").x+element("Trilho").w<element("IconeRecurso0").x)
 	assert(left.x<play.x and play.x<right.x and left.y>play.y and right.y>play.y)
-	assert(bag.x<22 and gear.y>=bag.y)
+	assert(bag.y==bar.y+bar.h+8 and gear.y>=bag.y,label.." ícones abaixo do saldo")
+	assert(gear.x+gear.w==bar.x+bar.w and bag.x>=bar.x,label.." ícones à direita")
 	local items={play,left,right,bar,bag,gear}
 	local dig=latest(function(o) return o.Name=="Cavar" end)
 	if dig then table.insert(items,dig) end
@@ -435,7 +462,11 @@ assert(latest(function(o) return o.ClassName=="TextLabel" and o.Text=="145 CR" e
 print("PASS | Créditos rolam até o novo saldo")
 
 -- 5. Oficina: arraste com zona morta, pausa do giro, atualização de perfil e setas.
+pl.Character=nextChar
+cam.CameraType=r.Enum.CameraType.Fixed
+cam.CameraSubject=firstHum
 remote.OnClientEvent.fire("Profile",data,"Shop")
+assert(cam.CameraSubject==nextHum and cam.CameraType==r.Enum.CameraType.Custom)
 assert(zones[#zones]=="Shop")
 gui.AbsoluteSize=r.Vector2.new(375,812)
 resized.fire()
@@ -452,6 +483,8 @@ for _,k in {"One","Two","Four","DPadLeft","DPadRight"} do key(k) end
 assert(not backdrop.Enabled and prompts.Enabled and not Garage.state())
 remote.OnClientEvent.fire("Open","Shop",2)
 ceiling("MONTAGEM")
+flush()
+assert(cam.CameraType==r.Enum.CameraType.Scriptable,"Uma chamada atrasada do portal tomou a câmera durante a Montagem")
 assert(latest(function(o) return o.Text=="Rebite #07" end))
 local start=Garage.state().goal
 settle(60)
@@ -550,7 +583,8 @@ press("Sair")
 gui.AbsoluteSize=r.Vector2.new(1440,900)
 resized.fire()
 assert(not backdrop.Enabled)
-assert(cam.CameraType==r.Enum.CameraType.Custom and not frozen and not worldRobot("RoboMontagem"))
+assert(cam.CameraSubject==nextHum and cam.CameraType==r.Enum.CameraType.Custom and not frozen and not worldRobot("RoboMontagem"))
+print("PASS | Câmera Custom no personagem ativo após menu, respawn, portal e Montagem")
 remote.OnClientEvent.fire("Open","Shop",1)
 ceiling("FABRICAÇÃO")
 element("Fabricacao")

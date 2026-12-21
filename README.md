@@ -1,4 +1,4 @@
-# Steel Scrap • Etapa 5 — Oficina e HUD
+# Steel Scrap • Etapa 5 — Câmera e HUD
 
 Abra **Steel Scrap.rbxl** no Roblox Studio e inicie com **F5**. Esta revisão da Etapa 5 Polimento usa a oficina real e mantém o escopo anterior à etapa 6. O kit inicial mantém Gancho, Martelo, Impulso, Arranque, Mira, Couraça e Dínamo comuns, 45 CR e a pá original.
 
@@ -6,12 +6,12 @@ Abra **Steel Scrap.rbxl** no Roblox Studio e inicie com **F5**. Esta revisão da
 
 A tela de entrada mostra seu robô na plataforma da oficina do mapa. Use **Jogar** ou Enter para entrar no Ferro Velho. Em **Configurações**, ajuste os sons do menu e a movimentação da câmera. No controle, navegue com o direcional, confirme com A e volte com B. As preferências valem para o menu atual. O HUD e os comandos de movimento voltam ao entrar. O menu não se repete após a morte nem na transferência ou no retorno de um duelo.
 
-A adaptação do **UIverse Main Menu** mantém os painéis, os sons de interação e as animações de escala e câmera do preset. O módulo Hangar posiciona a câmera na própria oficina do mapa. Ele oculta os personagens somente para quem está usando o menu ou a Montagem. Ao sair, a câmera e a visibilidade voltam ao estado anterior. A Montagem gira o robô sobre o berço da oficina, mantendo as máquinas fixas.
+A adaptação do **UIverse Main Menu** mantém os painéis, os sons de interação e as animações de escala e câmera do preset. O módulo Hangar posiciona a câmera na própria oficina do mapa. Ele oculta os personagens somente para quem está usando o menu ou a Montagem. Ao sair, a visibilidade volta ao estado anterior e PlayerCamera devolve a câmera ao controlador do Roblox em modo Custom, com o Humanoid do personagem atual como alvo. A Montagem gira o robô sobre o berço da oficina, mantendo as máquinas fixas.
 
 ## HUD
 
-- No alto à esquerda, a barra mostra quanto da capacidade da mochila está ocupado. O saldo em CR fica ao lado. Os dois ícones vêm de Resources, o mesmo módulo usado pela Mochila.
-- Na lateral, selecione a mochila para abrir o inventário ou a engrenagem para configurar as animações da HUD e o giro automático. Os ajustes duram até o fim da sessão. A classificação está em **Configurações → Ver classificação**, em R ou no direcional para cima.
+- No alto à direita, a barra mostra quanto da capacidade da mochila está ocupado. O saldo em CR fica ao lado. Os dois ícones vêm de Resources, o mesmo módulo usado pela Mochila.
+- Logo abaixo do saldo, selecione a mochila para abrir o inventário ou a engrenagem para configurar as animações da HUD e o giro automático. Os ajustes duram até o fim da sessão. A classificação está em **Configurações → Ver classificação**, em R ou no direcional para cima.
 - Na parte inferior, **Carreira** abre os capítulos da campanha. **Jogar** abre a escolha de modo e **PvP** abre o competitivo. A busca só começa quando você confirma a entrada na fila.
 
 Na **Mochila** (B), confira a capacidade, os créditos e as chances da pá equipada. Cada botão de venda exibe o valor da pilha inteira. Abaixo da pá, veja a próxima melhoria e seu preço. Em telas pequenas, role o conteúdo para acessar todas as opções.
@@ -77,6 +77,8 @@ A estimativa de créditos por minuto supõe vendas integrais e seis segundos ent
 A suíte Enquadramento verifica 30 vistas da oficina em seis resoluções, incluindo a visibilidade de cinco pontos do robô e a restauração da câmera. A suíte Interface simula a entrada, a navegação por controle, o bloqueio do HUD, o enquadramento em cinco telas, o renascimento e as ações da Mochila. A suíte Testar verifica as interações próximas e distantes, os antigos pedidos de teleporte e a entrada de jogadores em trânsito. O gerador confere os dois pórticos e os scripts incorporados ao arquivo.
 
 ### Roteiro de validação no Studio
+
+- Teste a câmera depois de jogar, atravessar cada portal, sair da Montagem, concluir um duelo e renascer. Caminhe em mais de uma direção e gire a visão. Durante a exploração, o alvo de Workspace.CurrentCamera deve ser o Humanoid do personagem atual. A Montagem e a luta usam Scriptable somente durante a cena.
 
 - Use F5 e aguarde o robô. Confira o logotipo, a câmera, as faíscas, os sons do preset e o contraste no celular em paisagem. Teste teclado, toque e controle. Tente andar ou abrir a Mochila antes de jogar. Teste os dois ajustes, entre e reinicie o personagem. O menu deve ficar fechado.
 - Atravesse os dois portais e confira as placas, o alcance da interação e as colisões. As teclas 1, 2 e 4 e o direcional lateral não devem transportar o jogador. A partida PvP mantém sua transferência de servidor.
