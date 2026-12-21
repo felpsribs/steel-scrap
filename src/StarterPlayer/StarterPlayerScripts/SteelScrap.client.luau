@@ -109,13 +109,14 @@ local function coverStation(page)
 	local active=menu=="Shop" or menu=="Tools"
 	if active then
 		ui.SafeAreaCompatibility=Enum.SafeAreaCompatibility.None
+		band.Visible=menu=="Shop"
 		if page then
-			heading.Text=menu=="Tools" and "INVENTÁRIO" or page==1 and "FABRICAÇÃO" or "MONTAGEM"
+			heading.Text=page==1 and "FABRICAÇÃO" or "MONTAGEM"
 			background.BackgroundTransparency=menu=="Tools" and .32 or (page==2 and 1 or 0)
 		end
 		local origin,margin=game:GetService("GuiService"):GetGuiInset()
 		local top=math.max(54,origin.Y)
-		local extra=top-origin.Y
+		local extra=menu=="Shop" and top-origin.Y or 0
 		stationBody=extra>0 and insetBody or ui
 		insetBody.Position=U(0,0,0,extra)
 		insetBody.Size=U(1,0,1,-extra)
@@ -142,6 +143,12 @@ local saveLabel=L(saveBanner,"Falha ao salvar. Tentando de novo. Evite sair.",0,
 saveLabel.Size=U(1,-12,1,0)
 saveLabel.Position=U(0,6,0,0)
 saveBanner.Visible=false
+-- O canto direito pode usar o espaço ao lado da barra do Roblox, respeitando
+-- recortes físicos. Os demais controles continuam dentro de CoreUISafeInsets.
+local rail=gui("RecursosHUD",5,true)
+rail.ScreenInsets=Enum.ScreenInsets.DeviceSafeInsets
+rail.SafeAreaCompatibility=Enum.SafeAreaCompatibility.None
+rail.Enabled=false
 local hud=F(ui,0,0,0,0)
 hud.Size=UDim2.fromScale(1,1)
 local function send(...) remote:FireServer(...) end
@@ -297,8 +304,10 @@ end)
 drawHUD=function()
 	yardHint=nil
 	hud:ClearAllChildren()
+	rail:ClearAllChildren()
 	counters.credits.label,counters.scrap.label=nil,nil
 	hud.Visible=not starting and not menu and not fighting and not digging
+	rail.Enabled=hud.Visible
 	if not hud.Visible then return end
 	local size=ui.AbsoluteSize
 	chatLayout(size)
@@ -307,7 +316,7 @@ drawHUD=function()
 	local cap=C.Tools[C.tier(data)].cap
 	local count=C.count(data)
 	local full=count>=cap
-	local hx,hy,hw,bottom=HUD.draw(hud,size,Input.TouchEnabled and jumpRect(size),count,cap,data.credits,counter,request,search)
+	local hx,hy,hw,bottom=HUD.draw(hud,rail,size,Input.TouchEnabled and jumpRect(size),count,cap,data.credits,counter,request,search)
 	toastY=bottom+29
 	if zone=="Yard" and (full or not data.dug) then
 		local msg=full and "Inventário cheio · Venda sucata" or "Chegue perto da sucata"
@@ -325,7 +334,7 @@ refresh=function()
 	if menu=="Duels" then Duels.show(ui,data,send,close)
 	elseif menu=="Ranking" then Ranking.draw(ui,close)
 	elseif menu=="Settings" then HUD.settings(ui,refresh,close,function() request("Ranking") end)
-	elseif menu then Garage.draw(stationBody,data,send,refresh,exit) end
+	elseif menu then Garage.draw(stationBody,data,send,refresh,close) end
 end
 -- keepChat evita reexibir o chat por um instante quando a luta vai começar.
 close=function(keepChat)
@@ -495,6 +504,7 @@ remote.OnClientEvent:Connect(function(cmd,a,b,c)
 		digging=true
 		Prompts.Enabled=false
 		hud.Visible=false
+		rail.Enabled=false
 		updateChat()
 		challenge.show(ui,b,send)
 		task.delay(a+C.Mining.missDelay+1.5,function() finishDig(b.id) end)

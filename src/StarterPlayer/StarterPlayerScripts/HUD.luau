@@ -139,36 +139,43 @@ local function railButton(parent,name,x,y,w,h,fn)
 	pictogram(button,name,(w-side)/2+2,(h-side)/2-2,side)
 	return button
 end
--- O mesmo par de desenhos usado no cabeçalho do Inventário.
+-- Um único alvo de toque para as duas linhas, com a carga logo abaixo da sucata.
 local function balance(parent,width,compact,margin,n,cap,credits,counter,open)
-	local w=math.min(width-margin*2,compact and 293 or 394)
-	local h=compact and 45 or 60
-	local bar=hit(parent,"Saldo",width-w-margin,margin,w,h,open)
-	local plateBg=F(bar,0,0,w,h,H("10161E"),6)
-	plateBg.BackgroundTransparency=.035
-	local icon=compact and 31 or 38
-	local ix=compact and 9 or 16
-	local start=ix+icon+7
-	local coin=math.floor(w*.67)
-	local track=coin-start-(compact and 13 or 19)
-	R.icon(bar,6,ix,math.floor((h-icon)/2)-2,icon)
-	R.icon(bar,0,coin,math.floor((h-icon)/2)-1,icon)
+	local w=compact and 118 or 136
+	local h=compact and 74 or 96
+	local top=compact and 5 or 8
+	local bar=hit(parent,"Saldo",width-w-margin,top,w,h,open)
+	F(bar,0,0,w,h,H("10161E"),7).BackgroundTransparency=.035
+	W.line(bar,H("344454"))
+	local pad=compact and 6 or 9
+	local icon=compact and 25 or 32
+	local start=pad+icon+5
+	local span=w-start-pad
+	local split=compact and 41 or 53
 	local fs=compact and 15 or 18
-	counter("scrap",L(bar,"",start,compact and 4 or 9,track,compact and 22 or 27,fs,white,W.code),n)
-	local thick=compact and 5 or 7
-	local y=h-(compact and 12 or 18)
-	F(bar,start,y,track,thick,H("2D3B47"),4).Name="Trilho"
+	R.icon(bar,6,pad,compact and 4 or 6,icon)
+	local amount=L(bar,"",start,3,span,compact and 25 or 33,fs,white,W.code)
+	amount.Name="TotalSucata"
+	counter("scrap",amount,n)
+	local thick=compact and 4 or 5
+	local track=w-2*pad
+	local y=split-thick-(compact and 5 or 7)
+	F(bar,pad,y,track,thick,H("2D3B47"),3).Name="Trilho"
 	if n>0 then
-		F(bar,start,y,math.max(thick,track*math.min(1,n/cap)),thick,n>=cap and red or cyan,4).Name="Carga"
+		F(bar,pad,y,math.max(thick,track*math.min(1,n/cap)),thick,n>=cap and red or cyan,3).Name="Carga"
 	end
-	counter("credits",L(bar,"",coin+icon+5,0,w-coin-icon-10,h,fs,W.hot,W.code),credits)
-	return h+margin
+	F(bar,pad,split,track,1,H("293845"))
+	R.icon(bar,0,pad,split+math.floor((h-split-icon)/2),icon)
+	local value=L(bar,"",start,split,span,h-split,fs,W.hot,W.code)
+	value.Name="TotalCreditos"
+	counter("credits",value,credits)
+	return h+top
 end
-function HUD.draw(parent,size,jump,n,cap,credits,counter,open,duel)
+function HUD.draw(parent,rail,size,jump,n,cap,credits,counter,open,duel)
 	local sw,sh=size.X,size.Y
 	local compact=sh<480 or sw<840
-	local margin=compact and 7 or 14
-	local bottom=balance(parent,sw,compact,margin,n,cap,credits,counter,function() open("Tools") end)
+	local margin=compact and 7 or 12
+	local bottom=balance(rail,sw,compact,margin,n,cap,credits,counter,function() open("Tools") end)
 	local rh=compact and 44 or 66
 	local rw=compact and 54 or 79
 	local rx,ry=sw-margin-rw,bottom+8
@@ -176,8 +183,8 @@ function HUD.draw(parent,size,jump,n,cap,credits,counter,open,duel)
 	local across=jump and ry+rh*2+10>jump.y
 	local right=sw-margin
 	if across and ry+rh+4>jump.y then right=math.min(right,jump.x-8) end
-	local bag=railButton(parent,"Inventário",across and right-2*rw-6 or rx,ry,rw,rh,function() open("Tools") end)
-	local gear=railButton(parent,"Ajustes",across and right-rw or rx,across and ry or ry+rh+6,rw,rh,function() open("Settings") end)
+	local bag=railButton(rail,"Inventário",across and right-2*rw-6 or rx,ry,rw,rh,function() open("Tools") end)
+	local gear=railButton(rail,"Ajustes",across and right-rw or rx,across and ry or ry+rh+6,rw,rh,function() open("Settings") end)
 	local available=sw-2*margin
 	if jump then
 		-- Reserva espaço simétrico para o analógico e para o pulo em paisagem.

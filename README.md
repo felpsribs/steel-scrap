@@ -1,4 +1,4 @@
-# Steel Scrap • Etapa 5 — Inventário e escavação
+# Steel Scrap • Etapa 5 — Saldos e Inventário
 
 Abra **Steel Scrap.rbxl** no Roblox Studio e inicie com **F5**. Esta revisão da Etapa 5 Polimento usa a oficina real e mantém o escopo anterior à etapa 6. O kit inicial mantém Gancho, Martelo, Impulso, Arranque, Mira, Couraça e Dínamo comuns, 45 CR e a pá original.
 
@@ -10,7 +10,7 @@ A adaptação do **UIverse Main Menu** mantém os painéis, os sons de interaç�
 
 ## HUD
 
-- No alto à direita, a barra mostra quanto da capacidade do inventário está ocupado. O saldo em CR fica ao lado. Os dois ícones vêm de Resources, o mesmo módulo usado pelo Inventário.
+- No canto superior direito, a primeira linha mostra a sucata e a barra de capacidade. A segunda mostra os créditos em CR. O bloco usa o espaço ao lado da barra do Roblox, respeitando os recortes do celular. Os dois ícones vêm de Resources, o mesmo módulo usado pelo Inventário.
 - Logo abaixo do saldo, selecione o primeiro ícone para abrir o Inventário ou a engrenagem para configurar as animações da HUD e o giro automático. Os ajustes duram até o fim da sessão. A classificação está em **Configurações → Ver classificação**, em R ou no direcional para cima.
 - Na parte inferior, **Carreira** abre os capítulos da campanha. **Jogar** abre a escolha de modo e **PvP** abre o competitivo. A busca só começa quando você confirma a entrada na fila.
 
@@ -18,7 +18,7 @@ No **Inventário** (B ou direcional para baixo), a mesma faixa da Fabricação m
 
 No **Ferro Velho**, aproxime-se de um monte livre. Use **E** no teclado, **X** no controle ou toque no aviso **Cavar** sobre a sucata. O servidor confere a distância e reserva o monte durante a escavação. A interação volta quando o monte fica disponível.
 
-**Sair** fica à direita do título na barra superior do Inventário, da Montagem e da Fabricação.
+O Inventário traz o título e o botão **Sair** no próprio painel, acima dos materiais. Na Montagem e na Fabricação, **Sair** continua na barra superior da tela.
 
 ## Duas estações
 

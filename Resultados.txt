@@ -61,16 +61,16 @@ PASS | 50.000 resultados, veios e inventário sem crédito antecipado
 PASS | Menu na oficina real com o robô enquadrado em cinco proporções
 PASS | Menu UIverse, controles bloqueados, configurações, créditos, entrada única e renascimento
 PASS | Transferência para PvP dispensa a tela inicial e libera os controles
-PASS | HUD em 12 tamanhos com toque e teclado, portais sem atalhos, pulo, analógico, atalhos, DPadUp e chat
+PASS | Sucata sobre créditos no topo da área segura, HUD em 12 tamanhos com toque e teclado, portais sem atalhos, pulo, analógico, atalhos, DPadUp e chat
 PASS | Aviso nativo sem botão extra, sem envio duplicado de E ou X e oculto nos menus
 PASS | Chat permanece oculto entre o painel e o início da luta e volta ao final
 PASS | Relógio, mouse, espaço, toque, repetição, 4 telas e encerramento
-PASS | Créditos rolam até o novo saldo
+PASS | Saldos animados, carga máxima e sete dígitos em duas resoluções
 PASS | Câmera Custom no personagem ativo após menu, respawn, portal e Montagem
 PASS | Ícones, saldos, custo por receita, falta de material, atualização e mistura de sucatas
 PASS | Estações separadas, receitas, câmera, controle, rascunho e confirmação do nome
 PASS | Fundo em tela cheia nas duas estações, título central, nome único acima do piloto e giro de 30 s
-PASS | Inventário compacto em seis telas, título, saída, seis saldos, capacidade, venda e pás
+PASS | Inventário compacto em seis telas, título e saída no próprio painel, seis saldos, capacidade, venda e pás
 PASS | Carreira, Jogar, PvP, tecla 3 e pose equipada por confirmação do servidor
 PASS | Giro: zona morta, pausa, ângulo mantido, perfil durante o arraste, setas ≥44 px e texto ≥12 px
 

@@ -112,7 +112,7 @@ local function equipment(parent,d,w,send)
 		L(parent,"Faltam "..(price-d.credits).." CR",0,417,w,24,16,dim,code,true)
 	end
 end
-function Garage.draw(gui,d,send,refresh,exit)
+function Garage.draw(gui,d,send,refresh,close)
 	local size=gui.AbsoluteSize
 	if size.X<12 or size.Y<16 then return end
 	if station then return station.draw(gui,d,send,refresh) end
@@ -120,7 +120,9 @@ function Garage.draw(gui,d,send,refresh,exit)
 	local scale=math.min(1.12,size.X/(stacked and 420 or 816),math.max(.8,size.Y/730))
 	local w,h=math.floor(size.X/scale),math.floor(size.Y/scale)
 	local width=math.min(w-56,stacked and 504 or 958)
-	local top=68
+	local exitH=math.max(44,math.ceil(44/scale))
+	local headerH=exitH+10
+	local top=headerH+64
 	local total=(stacked and 428 or 0)+(d.canBuyPass and C.Pass>0 and C.tier(d)==1 and 481 or 453)
 	local height=math.min(h-24,top+total+8)
 	local keep=scroller and scroller.CanvasPosition.Y or 0
@@ -128,14 +130,21 @@ function Garage.draw(gui,d,send,refresh,exit)
 	scope=F(gui,0,0,width+36,height,ink,9)
 	scope.Name,scope.Active,scope.ZIndex="PainelInventario",true,3
 	scope.AnchorPoint=Vector2.new(.5,.5)
-	scope.Position=UDim2.fromScale(.5,.5)
+	-- Centralize na tela inteira quando houver folga para a barra do Roblox.
+	local shift=math.min(Gui:GetGuiInset().Y*.5,math.max(0,(size.Y-height*scale)*.5-12))
+	scope.Position=UDim2.new(.5,0,.5,-shift)
 	W.line(scope,edge)
 	local scaler=W.make("UIScale",scope,{Scale=scale})
 	if fresh then focus="Sair" fresh=false W.reveal(nil,0,scaler,scale) end
+	local header=F(scope,0,0,width+36,headerH)
+	header.Name="CabecalhoInventario"
+	L(header,"INVENTÁRIO",104,0,width-172,headerH,25,hot,black,true).Name="TituloInventario"
+	local exit=action(header,"Sair","Sair",width-58,5,82,exitH,metal,close,true)
+	F(header,0,headerH-2,width+36,2,Color3.fromHex("A56A2C"))
 	local barW=math.min(width,802)
-	local head=F(scope,18+math.floor((width-barW)/2),2,barW,62)
+	local head=F(scope,18+math.floor((width-barW)/2),headerH,barW,62)
 	R.stock(head,d,barW,false,false)
-	F(scope,18,64,width,1,edge)
+	F(scope,18,top-3,width,1,edge)
 	local view=height-top-8
 	scroller=W.make("ScrollingFrame",scope,{Name="ConteudoInventario",Position=U(13,top),Size=U(width+15,view),
 		CanvasSize=U(0,math.max(total,view)),ScrollingDirection=Enum.ScrollingDirection.Y,ScrollBarThickness=4,

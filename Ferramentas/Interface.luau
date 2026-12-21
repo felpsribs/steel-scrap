@@ -17,7 +17,7 @@ data.elo=C.PvP.initial
 data.pvpWins,data.pvpLosses,data.campaignWins,data.campaignLosses=0,0,0,0
 data.firsts={}
 local front="StarterPlayer/StarterPlayerScripts/"
-local gui,closeRank,backdrop,main,scene
+local gui,closeRank,backdrop,main,scene,rail
 local resized=event()
 local created,labels,buttons={}, {}, {}
 local function make(class,parent,props)
@@ -41,6 +41,7 @@ local function make(class,parent,props)
 	if class=="Sound" then obj.Play=function()end end
 	if obj.Name=="SteelScrap" then gui=obj end
 	if obj.Name=="FundoOficina" then backdrop=obj end
+	if obj.Name=="RecursosHUD" then rail=obj end
 	if class=="UIScale" then parent.factor=obj.Scale end
 	table.insert(created,obj)
 	return obj
@@ -53,6 +54,7 @@ end
 local function alive(o)
 	while o do
 		if o.destroyed then return false end
+		if o==rail then return rail.Enabled end
 		if o==backdrop then return backdrop.Enabled end
 		if o==gui or o==main or o==scene then return true end
 		o=o.Parent
@@ -193,7 +195,7 @@ end
 local function element(name)
 	return assert(latest(function(o) return o.Name==name end),name)
 end
-assert(frozen and main and not gui.Enabled and not prompts.Enabled and not remote.entries)
+assert(frozen and main and not rail.Enabled and not gui.Enabled and not prompts.Enabled and not remote.entries)
 assert(worldRobot("RoboMenu") and cam.CameraType==r.Enum.CameraType.Scriptable)
 assert(not latest(function(o) return o.ClassName=="ViewportFrame" end))
 for _,size in {{568,248},{640,270},{812,333},{1280,650},{1920,1020}} do
@@ -274,10 +276,17 @@ local function checkHUD(size,label)
 	local bag,gear=element("Inventário"),element("Ajustes")
 	assert(not latest(function(o) return o.Name=="Doca" or o.Name=="AbrirFabricacao" or o.Name=="BuscarDuelo" or o.Name=="Ranking" end))
 	assert(math.abs(play.x+play.w/2-w/2)<1 and play.y>=h*.55,label.." jogar")
-	assert(w-bar.x-bar.w<=15 and bar.y<=15,label.." saldo no alto à direita")
-	assert(element("IconeRecurso6").Parent==bar and element("IconeRecurso0").Parent==bar)
-	assert(element("Trilho").Parent==bar)
-	assert(element("IconeRecurso6").x<element("IconeRecurso0").x and element("Trilho").x+element("Trilho").w<element("IconeRecurso0").x)
+	assert(rail.Enabled and rail.ScreenInsets==r.Enum.ScreenInsets.DeviceSafeInsets)
+	assert(bar.Parent==rail and bag.Parent==rail and gear.Parent==rail)
+	assert(w-bar.x-bar.w<=12 and bar.y<=8 and bar.w<=136,label.." saldo no topo do dispositivo")
+	local scrap,coin=element("IconeRecurso6"),element("IconeRecurso0")
+	local track,amount,value=element("Trilho"),element("TotalSucata"),element("TotalCreditos")
+	for _,item in {scrap,coin,track,amount,value} do
+		assert(item.Parent==bar and item.x>=0 and item.x+item.w<=bar.w and item.y>=0 and item.y+item.h<=bar.h)
+	end
+	assert(scrap.x==coin.x and amount.x==value.x and amount.x>scrap.x+scrap.w)
+	assert(scrap.y+scrap.h<=track.y and amount.y+amount.h<=track.y)
+	assert(track.y+track.h<coin.y and track.y+track.h<value.y)
 	assert(left.x<play.x and play.x<right.x and left.y>play.y and right.y>play.y)
 	assert(bag.y==bar.y+bar.h+8 and gear.y>=bag.y,label.." ícones abaixo do saldo")
 	assert(gear.x+gear.w==bar.x+bar.w and bag.x>=bar.x,label.." ícones à direita")
@@ -350,9 +359,9 @@ assert(prompts.Enabled)
 core[chat]=false
 key("R") key("X") assert(core[chat]==false)
 core[chat]=true
-setFight(true) key("R") assert(not closeRank and not gui.Enabled and not core[chat])
+setFight(true) key("R") assert(not rail.Enabled and not closeRank and not gui.Enabled and not core[chat])
 setFight(false) assert(gui.Enabled and core[chat])
-print("PASS | HUD em 12 tamanhos com toque e teclado, portais sem atalhos, pulo, analógico, atalhos, DPadUp e chat")
+print("PASS | Sucata sobre créditos no topo da área segura, HUD em 12 tamanhos com toque e teclado, portais sem atalhos, pulo, analógico, atalhos, DPadUp e chat")
 
 -- E e X pertencem ao ProximityPrompt. O cliente não deve enviar uma segunda ação.
 do
@@ -390,6 +399,7 @@ local time=0
 env.workspace.GetServerTimeNow=function() return time end
 local d={id=11,period=1,start=0,rounds=3,target=.44,targets={.44,.71,.45},offset=144,window=.3}
 remote.OnClientEvent.fire("Dig",3,d)
+assert(not rail.Enabled)
 local before=#created
 key("R")
 assert(not closeRank and latest(function(o) return o.Name=="Aviso" end))
@@ -431,7 +441,23 @@ assert(credit,"Contador de créditos não começou no valor anterior")
 settle(120)
 -- O botão de pulo pode provocar uma reconstrução do HUD durante a contagem.
 assert(latest(function(o) return o.ClassName=="TextLabel" and o.Text=="145 CR" end),"Saldo atualizado não aparece na tela")
-print("PASS | Créditos rolam até o novo saldo")
+do
+	local previous,level=data.scrap,data.shovel
+	data.scrap,data.shovel,data.credits={160,0,0,0,0},5,1234567
+	remote.OnClientEvent.fire("Profile",data,"Yard")
+	settle(180)
+	for _,size in {{640,270},{1454,685}} do
+		gui.AbsoluteSize=r.Vector2.new(table.unpack(size))
+		resized.fire()
+		checkHUD(size,"Capacidade máxima")
+		assert(element("TotalSucata").Text=="160 / 160" and element("TotalCreditos").Text=="1234567 CR")
+		assert(element("Carga").w==element("Trilho").w)
+	end
+	data.scrap,data.shovel,data.credits=previous,level,145
+	remote.OnClientEvent.fire("Profile",data,"Yard")
+	settle(180)
+end
+print("PASS | Saldos animados, carga máxima e sete dígitos em duas resoluções")
 
 -- 5. Oficina: arraste com zona morta, pausa do giro, atualização de perfil e setas.
 pl.Character=nextChar
@@ -447,7 +473,7 @@ local function ceiling(text)
 	assert(backdrop.Enabled and backdrop.ScreenInsets==r.Enum.ScreenInsets.None and not backdrop.ClipToDeviceSafeArea)
 	local heading
 	for _,o in created do if o.Name=="TituloEstacao" then heading=o end end
-	assert(heading and heading.Text==text and heading.Parent.Size.Y.Offset==58)
+	assert(heading and heading.Parent.Visible and heading.Text==text and heading.Parent.Size.Y.Offset==58)
 	local exit=element("Sair")
 	assert(exit.Parent==heading.Parent and exit.Position==r.UDim2.new(1,-16,.5,0))
 	assert(exit.AnchorPoint==r.Vector2.new(1,.5) and exit.h>=44)
@@ -685,13 +711,25 @@ for _,size in {{375,812},{812,375},{640,320},{1440,900}} do
  press("Sair")
  lastInput=r.Enum.UserInputType.Keyboard
 end
+local function inventoryHeader()
+	local header,exit,title=element("CabecalhoInventario"),element("Sair"),element("TituloInventario")
+	local box=element("PainelInventario")
+	assert(not rail.Enabled and backdrop.Enabled and not element("TituloEstacao").Parent.Visible)
+	assert(header.Parent==box and header.w==box.w and header.y==0)
+	assert(title.Parent==header and title.Text=="INVENTÁRIO" and title.x*2+title.w==header.w)
+	assert(exit.Parent==header and exit.x+exit.w<=header.w and exit.x>header.w*.65)
+	assert(exit.y+exit.h<=header.h and not overlap(title,exit))
+	local stock=element("Estoque")
+	assert(stock.Parent.Parent==box and stock.Parent.y>=header.h)
+	assert(stock.Parent.y+stock.y+stock.h<=element("ConteudoInventario").Position.Y.Offset)
+end
 print("PASS | Estações separadas, receitas, câmera, controle, rascunho e confirmação do nome")
 print("PASS | Fundo em tela cheia nas duas estações, título central, nome único acima do piloto e giro de 30 s")
 gui.AbsoluteSize=r.Vector2.new(375,812)
 resized.fire()
 key("B")
 checkText(1,"Inventário 375×812")
-ceiling("INVENTÁRIO")
+inventoryHeader()
 checkStock()
 assert(element("Capacidade").Text==C.count(data).." / "..C.Tools[C.tier(data)].cap)
 local saved=data.scrap
@@ -699,12 +737,17 @@ data.scrap={1,2,3,4,5}
 for _,size in {{375,812},{640,320},{812,375},{1440,704},{1440,900},{1920,1080}} do
 	gui.AbsoluteSize=r.Vector2.new(size[1],size[2])
 	resized.fire()
-	ceiling("INVENTÁRIO")
+	inventoryHeader()
 	checkStock()
 	local panel=element("PainelInventario")
 	local limit=size[1]>=1440 and .78 or 1
-	assert(panel.w*scaleOf(panel)<size[1]*limit and panel.h*scaleOf(panel)<size[2]*limit)
-	assert(panel.Position==r.UDim2.fromScale(.5,.5) and panel.AnchorPoint==r.Vector2.new(.5,.5))
+	local ph=panel.h*scaleOf(panel)
+	assert(panel.w*scaleOf(panel)<size[1]*limit and ph<(size[2]+58)*limit)
+	assert(panel.Position.X.Scale==.5 and panel.AnchorPoint==r.Vector2.new(.5,.5))
+	local center=size[2]*panel.Position.Y.Scale+panel.Position.Y.Offset
+	assert(center-ph*.5>=8 and center+ph*.5<=size[2]-8)
+	if size[1]>=1440 then assert(math.abs(center+58-(size[2]+58)*.5)<1) end
+	assert(element("Sair").h*scaleOf(panel)>=44)
 	assert(element("Capacidade").Text=="15 / "..C.Tools[1].cap)
 	for i=1,5 do
 		assert(element("IconeRecurso"..i).Parent==element("Material"..i))
@@ -726,9 +769,9 @@ press("Vender1")
 assert(not remote.request)
 data.shovel=1
 data.scrap=saved
-print("PASS | Inventário compacto em seis telas, título, saída, seis saldos, capacidade, venda e pás")
+print("PASS | Inventário compacto em seis telas, título e saída no próprio painel, seis saldos, capacidade, venda e pás")
 press("Sair")
-assert(not backdrop.Enabled and prompts.Enabled)
+assert(not backdrop.Enabled and prompts.Enabled and rail.Enabled)
 for _,size in {{375,812},{812,375},{640,320},{1440,900}} do
 	gui.AbsoluteSize=r.Vector2.new(size[1],size[2])
 	resized.fire()
