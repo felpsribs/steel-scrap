@@ -2,8 +2,9 @@
 local C = {}
 local rgb = Color3.fromRGB
 
--- IDs de imagem do Roblox. Com zero, o Studio tenta a textura local e o jogo usa texto.
-C.Atlas = 0
+-- Com zero, a interface carrega os 18 ícones embutidos em Widgets.Arena.
+C.ArenaAtlas = 0 -- ID opcional de Arte/Arena.png (6 × 3)
+C.Atlas = 0 -- ID legado para peças e ferramentas (4 × 4)
 C.Destinations = {Shop=0, Yard=0}
 -- Valores provisórios em segundos. A reserva cobre o ciclo normal e as novas tentativas.
 C.Saving = {interval=65, lease=330, retryWindow=180, retryInterval=15, safety=30}

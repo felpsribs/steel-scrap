@@ -7,8 +7,8 @@ local W=require(script.Parent:WaitForChild("Widgets"))
 local Q={}
 local current
 local function rgb(r,g,b) return Color3.fromRGB(r,g,b) end
-local dark,face,white,muted=rgb(10,15,23),rgb(25,35,47),rgb(246,247,235),rgb(140,160,168)
-local coral,rose,cyan,good=rgb(255,64,96),rgb(255,166,161),rgb(65,229,255),rgb(98,255,189)
+local dark,face,white,muted=W.ink,W.steel,W.paper,W.rivet
+local coral,rose,cyan,good=W.red,rgb(255,184,174),W.ice,W.green
 local function ring(root,x,y,diameter,thick,tint,alpha)
 	local f=W.frame(root,x-diameter*.5,y-diameter*.5,diameter,diameter,face,999)
 	f.BackgroundTransparency=1
@@ -71,9 +71,12 @@ function Q.show(ui,d,send)
 	local scale=W.make("UIScale",panel,{Scale=size()})
 	q.resized=ui:GetPropertyChangedSignal("AbsoluteSize"):Connect(function() scale.Scale=size() end)
 	local plate=W.frame(panel,17,18,226,226,dark,999)
-	plate.BackgroundTransparency=.22
+	plate.BackgroundTransparency=.04
+	W.shade(plate,white,rgb(115,155,205))
+	ring(panel,130,131,232,3,cyan,.12)
+	W.icon(panel,"Shovel",114,37,32)
 	ring(panel,130,131,217,10,dark,.18)
-	ring(panel,130,131,204,5,white,.03)
+	ring(panel,130,131,204,5,W.edge,.03)
 	ring(panel,130,131,157,1,muted,.56)
 	for i=0,47 do
 		local major=i%4==0
@@ -101,14 +104,15 @@ function Q.show(ui,d,send)
 		place(caps[2],a+span*.5,102)
 	end
 	target(1)
-	local title=W.label(panel,"ACERTE O ARCO",50,68,160,21,14,white,W.code,true)
+	local title=W.label(panel,"ACERTE O ARCO",50,68,160,21,17,white,W.black,true)
 	q.title=title
-	local counter=W.label(panel,"",70,89,120,18,13,cyan,W.code,true)
+	local counter=W.label(panel,"",70,89,120,18,15,cyan,W.code,true)
 	W.frame(panel,68,112,124,49,rgb(100,125,139),9)
 	q.button=W.frame(panel,68,108,124,48,white,9)
 	local action=Input.TouchEnabled and not Input.KeyboardEnabled and "TOQUE" or "ESPAÇO"
-	q.key=W.label(q.button,action,5,2,114,44,21,dark,W.bold,true)
-	local hint=W.label(panel,Input.TouchEnabled and "TOQUE NO RELÓGIO" or "OU CLIQUE",52,165,156,17,12,white,W.code,true)
+	W.enamel(q.button)
+	q.key=W.label(q.button,action,5,2,114,44,23,dark,W.black,true)
+	local hint=W.label(panel,Input.TouchEnabled and "TOQUE NO RELÓGIO" or "OU CLIQUE",52,165,156,17,14,white,W.code,true)
 	local count=d.rounds
 	for i=1,count do
 		q.pips[i]=W.frame(panel,130+(i-(count+1)/2)*16-6,189,12,5,muted,3)

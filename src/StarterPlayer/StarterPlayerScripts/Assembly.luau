@@ -15,10 +15,11 @@ local U=UDim2.fromOffset
 local Assembly={}
 local hangar=require(script.Parent:WaitForChild("Hangar"))
 local Gui=game:GetService("GuiService")
-local accent=Color3.fromHex("FFAB35")
-local slate=Color3.fromHex("212329")
+local accent=W.ice
+local slate=W.ink
 local tab,slot,draft,focus,zoom,poseStart,editor,box,typed
 local scope,scroller,panel,model,shot,view,rotateBtn,built,layout
+local cameraInset=Vector2.zero
 local auto=true
 local controls
 function Assembly.setAuto(value) auto=value end
@@ -108,7 +109,7 @@ local function preview(frame,spec,x,y,w,h)
 	region.Size=U(w,h)
 	region.ZIndex=5
 	for _,sign in ipairs({-1,1}) do
-		local arrow=B(region,sign<0 and "‹" or "›",sign<0 and 6 or w-54,h/2-26,50,52,steelBg,function()
+		local arrow=B(region,sign<0 and "‹" or "›",sign<0 and 6 or w-56,math.max(126,h/2-26),52,52,metal,function()
 			turn(sign)
 		end,ice)
 		arrow.ZIndex=6
@@ -172,7 +173,7 @@ Run.RenderStepped:Connect(function(dt)
 	if math.abs(goal-yaw)<1e-4 then yaw=goal end
 	local fitting=tab==3
 	local rect=view.AbsoluteSize
-	shot.assembly(view.AbsolutePosition+rect*.5,rect,zoom,fitting)
+	shot.assembly(view.AbsolutePosition+rect*.5+cameraInset,rect,zoom,fitting)
 	-- A bancada e os braços ficam imóveis. Só o robô gira sobre o eixo do berço.
 	model.PrimaryPart.CFrame=hangar.pose(.28-yaw)
 	if fitting then
@@ -189,8 +190,9 @@ local function stats(frame,d,x,y,w,h)
 	local dx=math.floor(w/5)
 	for i,item in ipairs(fields) do
 		local xx=x+(i-1)*dx
+		if i>1 then F(frame,xx,y+4,1,h-9,metal) end
 		L(frame,item[1],xx,y,dx,18,16,dim,code,true)
-		L(frame,(tostring(item[2]):gsub("%.",",")),xx,y+18,dx,h-18,22,i==1 and hot or paper,black,true)
+		L(frame,(tostring(item[2]):gsub("%.",",")),xx,y+18,dx,h-18,24,i==1 and hot or (i==5 and ice or paper),black,true)
 	end
 end
 local function pad()
@@ -203,9 +205,10 @@ local function button(p,id,txt,x,y,w,h,bg,fn,col)
 	return b
 end
 local function title(parent,text,y,width)
-	L(parent,text,0,y,width,25,16,accent,code)
+	W.stripes(parent,3,y+6,12,accent)
+	L(parent,text,29,y,width-29,25,16,paper,black)
 end
-local function options(panel,d,w,refresh)
+local function options(panel,d,w,refresh,compact)
 	local function cycle(field,list,label,y)
 		local n=field=="number"
 		local val=draft[field]
@@ -218,20 +221,22 @@ local function options(panel,d,w,refresh)
 			refresh()
 		end
 		title(panel,label,y,w)
-		button(panel,field.."Prev","‹",0,y+30,49,46,metal,function() change(-1) end)
-		L(panel,n and string.format("%02d",val) or (field=="pose" and list[val].name or list[val]),54,y+30,w-108,46,19,paper,black,true)
-		button(panel,field.."Next","›",w-49,y+30,49,46,metal,function() change(1) end)
+		F(panel,54,y+30,w-108,51,steelBg,8)
+		button(panel,field.."Prev","‹",0,y+30,51,51,metal,function() change(-1) end)
+		L(panel,n and string.format("%02d",val) or (field=="pose" and list[val].name or list[val]),54,y+30,w-108,51,19,paper,black,true)
+		button(panel,field.."Next","›",w-51,y+30,51,51,metal,function() change(1) end)
 	end
 	if tab==1 then
 		title(panel,"PINTURA DA CARROCERIA",2,w)
 		local sw=(w+8)/4
+		local chipH=compact and 50 or 55
 		for i,color in C.Paints do
 			local active=i==draft.paint
-			local chip=button(panel,"Cor"..i,active and "✓" or "",(i-1)%4*sw,36+math.floor((i-1)/4)*65,sw-8,55,color,function()
+			local chip=button(panel,"Cor"..i,active and "✓" or "",(i-1)%4*sw,(compact and 32 or 36)+math.floor((i-1)/4)*(chipH+10),sw-8,chipH,color,function()
 				draft.paint=i
 				refresh()
 			end,i==6 and ink or paper)
-			if active then W.line(chip,paper) end
+			if active then W.line(chip,paper,3) end
 		end
 		cycle("decal",C.Decals,"ADESIVO",174)
 		cycle("number",nil,"NÚMERO DE ARENA",268)
@@ -259,14 +264,14 @@ local function options(panel,d,w,refresh)
 		return 338
 	end
 	title(panel,"ENCAIXES   /   "..string.upper(C.Slots[slot].name),0,w)
-	local sw=(w+5)/7
+	local sw=(w+7)/7
 	for i,entry in C.Slots do
-		local btn=button(panel,"Slot"..i,"",(i-1)*sw,30,sw-5,48,i==slot and metal or ink,function()
+		local btn=button(panel,"Slot"..i,"",(i-1)*sw,30,sw-7,51,i==slot and metal or ink,function()
 			slot=i
 			refresh()
 		end)
-		I(btn,i,(sw-5-32)/2,6,32,C.Rarities[draft.parts[entry.key]].color)
-		if i==slot then F(btn,2,44,sw-9,3,accent) end
+		I(btn,i,(sw-7-34)/2,6,34,C.Rarities[draft.parts[entry.key]].color)
+		if i==slot then F(btn,3,44,sw-13,3,accent) end
 	end
 	local entry=C.Slots[slot]
 	local key=entry.key
@@ -280,15 +285,15 @@ local function options(panel,d,w,refresh)
 			if not C.owns(d,key,id) then continue end
 			local item=C.Models[id]
 			local selected=C.model(draft,key)==id
-			local mw=(w-6)/2
-			local b=button(panel,"Modelo"..id,item and item.name or entry.model,count%2*(mw+6),y+math.floor(count/2)*50,mw,45,selected and metal or ink,function()
+			local mw=(w-8)/2
+			local b=button(panel,"Modelo"..id,item and item.name or entry.model,count%2*(mw+8),y+math.floor(count/2)*59,mw,51,selected and metal or ink,function()
 				draft.models[key]=id
 				refresh()
 			end,selected and accent or paper)
 			if selected then W.line(b,accent) end
 			count+=1
 		end
-		y+=math.ceil(count/2)*50+4
+		y+=math.ceil(count/2)*59+4
 		local item=C.Models[C.model(draft,key)]
 		local desc
 		if kind=="Arm" then
@@ -306,25 +311,26 @@ local function options(panel,d,w,refresh)
 	for i,r in C.Rarities do
 		if d.bag[key][i]==0 then continue end
 		local active=draft.parts[key]==i
-		local bw=(w-12)/3
-		local btn=button(panel,"Grau"..i,r.name,n%3*(bw+6),y+30+math.floor(n/3)*51,bw,45,active and metal or ink,function()
+		local bw=(w-16)/3
+		local btn=button(panel,"Grau"..i,r.name,n%3*(bw+8),y+30+math.floor(n/3)*59,bw,51,active and metal or ink,function()
 			draft.parts[key]=i
 			refresh()
 		end,r.color)
 		if active then W.line(btn,r.color) end
 		n+=1
 	end
-	y+=30+math.ceil(n/3)*51
+	y+=30+math.ceil(n/3)*59
 	L(panel,entry.bonus.." por nível",0,y,w,32,16,dim)
 	return y+42
 end
 local function nameDialog(d,w,h,send,refresh)
 	local mask=F(panel,0,0,w,h,ink)
+	mask.BackgroundTransparency=.18
 	mask.Active=true
 	mask.ZIndex=10
 	local mw=math.min(w-28,448)
 	local card=F(mask,(w-mw)/2,(h-270)/2,mw,270,slate,9)
-	W.line(card,edge)
+	W.plate(card,accent)
 	local confirm=editor=="confirm"
 	L(card,confirm and "CONFIRMAR NOME" or "NOME DO ROBÔ",18,14,mw-36,31,23,accent,black)
 	L(card,d.hasName and "Uma troca será usada se o filtro aprovar." or "O primeiro nome é grátis. As próximas trocas são pagas.",18,50,mw-36,42,17,paper,bold).TextWrapped=true
@@ -335,6 +341,7 @@ local function nameDialog(d,w,h,send,refresh)
 			BackgroundColor3=ink,TextColor3=paper,PlaceholderColor3=dim,TextSize=19,Font=Enum.Font.GothamBold,
 			Position=U(18,103),Size=U(mw-36,51),BorderSizePixel=0,Selectable=true})
 	end
+	if box then W.line(box,ice) end
 	local hint=L(card,"O número de arena é separado do nome.",18,158,mw-36,32,16,dim)
 	button(card,"Cancelar",confirm and "Voltar" or "Cancelar",18,205,(mw-44)/2,47,metal,function()
 		editor=confirm and "write" or nil
@@ -361,10 +368,12 @@ local function nameDialog(d,w,h,send,refresh)
 end
 function Assembly.draw(gui,d,send,refresh)
 	local size=gui.AbsoluteSize
+	-- A câmera usa o visor inteiro e o recorte da bancada começa abaixo da barra nativa.
+	cameraInset=Vector2.new(0,math.max(0,Gui:GetGuiInset().Y-12))
 	local stacked=size.X<size.Y*1.12
-	local scale=stacked and math.min(size.X/410,size.Y/690,1.38) or math.min(size.X/784,size.Y/400,math.max(.82,math.min(1.45,size.Y/744)))
+	local scale=stacked and math.min(size.X/410,size.Y/690,1.38) or math.min(size.X/748,size.Y/310,math.max(.91,math.min(1.45,size.Y/744)))
 	local w,h=math.floor(size.X/scale),math.floor(size.Y/scale)
-	local side=stacked and w or math.clamp(math.floor(w*.325),342,455)
+	local side=stacked and w or math.clamp(math.floor(w*.325),356,455)
 	local vw,vh=stacked and w or w-side,stacked and math.floor(h*.48) or h
 	local height=stacked and h-vh or h
 	local stamp=size.X.."x"..size.Y
@@ -379,6 +388,7 @@ function Assembly.draw(gui,d,send,refresh)
 		layout=stamp
 		scope=F(gui,0,0,w+1,h+1)
 		scope.Name,scope.Active,scope.ZIndex="Montagem",true,3
+		scope:SetAttribute("KitRole","panel")
 		W.make("UIScale",scope,{Scale=scale})
 		preview(scope,spec,0,0,vw,vh-68)
 		built=id
@@ -390,38 +400,49 @@ function Assembly.draw(gui,d,send,refresh)
 	panel=F(scope,0,0,w,h)
 	panel.ZIndex=7
 	local toolsX=vw-134
-	local header=F(panel,12,12,math.min(326,toolsX-24),69,ink,5)
-	header.BackgroundTransparency=.14
-	F(header,0,0,4,69,accent)
-	L(header,C.fighter(d).name,12,4,math.min(300,toolsX-45),30,22,accent,black)
-	L(header,"Piloto   •   "..(Players.LocalPlayer.DisplayName or "Piloto"),13,36,math.min(300,toolsX-45),25,16,paper,bold)
-	rotateBtn=button(panel,"Giro",spin and "Pausar giro" or "Girar",toolsX,12,122,44,metal,function() setSpin(not spin) end,ice)
+	local headerW=math.clamp(vw*.31,126,300)
+	local header=F(panel,12,12,headerW,69,ink,7)
+	header.BackgroundTransparency=.05
+	W.plate(header,accent)
+	L(header,C.fighter(d).name,12,4,headerW-21,30,22,accent,black)
+	local pilot=Players.LocalPlayer.DisplayName or "Piloto"
+	L(header,headerW<174 and pilot or "Piloto  •  "..pilot,12,36,headerW-21,25,17,paper,bold)
+	rotateBtn=button(panel,"Giro",spin and "Pausar giro" or "Girar",toolsX,12,122,50,metal,function() setSpin(not spin) end,ice)
 	for _,n in {-1,1} do
-		button(panel,"Zoom"..n,n==1 and "+" or "−",toolsX+(n+1)*32,62,58,45,steelBg,function() magnify(n*.12) end)
+		button(panel,"Zoom"..n,n==1 and "+" or "−",toolsX+(n+1)*32,69,58,50,metal,function() magnify(n*.12) end)
 	end
 	local low=F(panel,12,vh-94,vw-24,83,ink,6)
-	low.BackgroundTransparency=.09
+	low.BackgroundTransparency=.05
+	W.plate(low,ice)
 	L(low,pad() and "LB RB  giro   /   LT RT  zoom" or (Input.TouchEnabled and "Arraste para girar  •  + / −" or "Arraste para girar  •  Role para zoom"),12,3,vw-48,22,15,dim,bold,true)
 	stats(low,draft,4,31,vw-32,48)
 	local pane=F(panel,stacked and 0 or vw,stacked and vh or 0,side+1,height+1,slate)
-	W.shade(pane,paper,Color3.fromHex("98999E"),90)
+	pane.Active=true
+	W.shade(pane,paper,Color3.fromHex("8EB4EF"),75)
+	W.screenPrint(pane,0,0,side,75,W.blue,.27)
+	F(pane,0,0,side,3,ice)
 	local cw=side-32
-	local tw=(cw-8)/3
+	local tw=(cw-16)/3
 	for i,txt in {"Cores","Braços","Visuais"} do
 		local active=tab==i
-		local btn=button(pane,"Aba"..i,txt,16+(i-1)*(tw+4),13,tw,49,active and metal or ink,function()
+		button(pane,"Aba"..i,txt,16+(i-1)*(tw+8),11,tw,51,active and ice or metal,function()
 			if i~=tab then
 				tab,scrollY=i,0
 				if i==3 then poseStart,goal=os.clock(),0 setSpin(false) end
 				refresh()
 			end
-		end,active and accent or paper)
-		if active then F(btn,0,46,tw,3,accent) end
+		end,active and ink or paper)
 	end
+	F(pane,16,height-76,cw,1,metal)
 	local visible=height-157
-	scroller=W.make("ScrollingFrame",pane,{Position=U(16,78),Size=U(cw+12,visible),BackgroundTransparency=1,BorderSizePixel=0,
+	if tab==1 then
+		-- A tela baixa termina entre grupos inteiros de controles.
+		if visible>=174 and visible<201 then visible=170 end
+	end
+	scroller=W.make("ScrollingFrame",pane,{Position=U(12,78),Size=U(cw+16,visible),BackgroundTransparency=1,BorderSizePixel=0,
 		ScrollingDirection=Enum.ScrollingDirection.Y,ScrollBarThickness=4,ScrollBarImageColor3=accent,ScrollingEnabled=not drag})
-	local content=options(scroller,d,cw,refresh)
+	W.make("UIPadding",scroller,{PaddingLeft=UDim.new(0,4)})
+	local content=options(scroller,d,cw,refresh,visible<162)
 	scroller.CanvasSize=U(0,content)
 	scroller.CanvasPosition=Vector2.new(0,math.clamp(scrollY,0,math.max(0,content-visible)))
 	local current=scroller
@@ -432,10 +453,10 @@ function Assembly.draw(gui,d,send,refresh)
 	for k,value in draft do
 		if specKey(value)~=specKey(d[k] or (k=="pose" and 1 or {})) then dirty=true break end
 	end
-	button(pane,"Aplicar",dirty and "Aplicar alterações" or "Equipado",16,height-64,cw*.62-4,48,dirty and hot or metal,function()
+	button(pane,"Aplicar",dirty and "Aplicar alterações" or "Equipado",16,height-64,cw*.62-4,51,dirty and hot or metal,function()
 		if dirty then send("ApplyBuild",draft) end
 	end,dirty and ink or ice)
-	button(pane,"Restaurar","Restaurar",20+cw*.62,height-64,cw*.38-4,48,metal,function()
+	button(pane,"Restaurar","Restaurar",20+cw*.62,height-64,cw*.38-4,51,metal,function()
 		restore(d)
 		refresh()
 	end)

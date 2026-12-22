@@ -1,22 +1,20 @@
--- Componentes comuns. Unidades do painel são escaladas pelo UIScale do contêiner.
--- v4: tipografia industrial, chapas com rebites e faixas de perigo feitas só com
--- UIGradient e UIStroke. IDs publicados com prévia local no Studio.
+-- Componentes do Steel Scrap. A arte é compartilhada entre o pátio, a oficina e o ringue.
 local Tween=game:GetService("TweenService")
 local C=require(game.ReplicatedStorage:WaitForChild("Steel"):WaitForChild("Config"))
 local W={}
 local hex=Color3.fromHex
-W.ink,W.steel,W.metal,W.edge=hex("10161E"),hex("1D2834"),hex("2C3946"),hex("45525E")
-W.paper,W.dim,W.hot,W.ice,W.red=hex("F8F5EC"),hex("B1C1CF"),hex("FFB638"),hex("53EAF0"),hex("FF685C")
-W.rust,W.rivet=hex("8A4A26"),hex("6B7884")
--- Famílias nativas do Roblox. Se Font.fromName falhar, volta para a fonte Enum equivalente.
-local function face(name,weight,fallback)
-	local ok,font=pcall(function() return Font.fromName(name,weight) end)
+W.ink,W.steel,W.metal,W.edge=hex("0B152B"),hex("203559"),hex("35517A"),hex("597BA3")
+W.paper,W.dim,W.hot,W.ice,W.red=hex("F6FBFF"),hex("BED3F0"),hex("FFBF31"),hex("48EDFF"),hex("FF5976")
+W.rust,W.rivet=hex("BE571A"),hex("9FBBD8")
+W.deep,W.blue,W.green=hex("040B1B"),hex("157AC4"),hex("69F5B1")
+local function face(name,weight,fallback,style)
+	local ok,font=pcall(function() return Font.fromName(name,weight,style or Enum.FontStyle.Normal) end)
 	return ok and font or fallback
 end
-W.title=face("Michroma",Enum.FontWeight.Regular,Enum.Font.Michroma)        -- títulos de painel
-W.black=face("Sarpanch",Enum.FontWeight.Heavy,Enum.Font.GothamBlack)      -- destaques
-W.code=face("RobotoMono",Enum.FontWeight.Bold,Enum.Font.RobotoMono)       -- números e rótulos técnicos
-W.bold=face("BuilderSans",Enum.FontWeight.Bold,Enum.Font.GothamBold)      -- texto corrido
+W.title=face("Bangers",Enum.FontWeight.Regular,Enum.Font.GothamBlack)
+W.black=face("Montserrat",Enum.FontWeight.Heavy,Enum.Font.GothamBlack,Enum.FontStyle.Italic)
+W.code=face("BuilderSans",Enum.FontWeight.ExtraBold,Enum.Font.GothamBold)
+W.bold=face("BuilderSans",Enum.FontWeight.Bold,Enum.Font.GothamBold)
 local U=UDim2.fromOffset
 function W.make(class,parent,props)
 	local o=Instance.new(class)
@@ -39,8 +37,11 @@ function W.frame(parent,x,y,w,h,bg,r)
 	if r then W.make("UICorner",f,{CornerRadius=UDim.new(0,r)}) end
 	return f
 end
-function W.line(f,col)
-	return W.make("UIStroke",f,{ApplyStrokeMode=Enum.ApplyStrokeMode.Border,Color=col or W.edge,Thickness=1})
+function W.line(f,col,width)
+	local border=f:FindFirstChild("Contorno")
+	if not border then border=W.make("UIStroke",f,{Name="Contorno",ApplyStrokeMode=Enum.ApplyStrokeMode.Border}) end
+	border.Color,border.Thickness=col or W.edge,width or 1.5
+	return border
 end
 local function setFont(obj,font)
 	if typeof(font)=="Font" then obj.FontFace=font else obj.Font=font end
@@ -54,72 +55,133 @@ function W.label(parent,txt,x,y,w,h,size,col,font,center)
 	W.make("UITextSizeConstraint",obj,{MinTextSize=math.min(size,10),MaxTextSize=size})
 	return obj
 end
+-- Retícula e raios do kit UiLook / RoDesigner. A textura não intercepta toques.
+function W.screenPrint(parent,x,y,w,h,col,opacity,rays)
+	local img=W.make("ImageLabel",parent,{Name="Estampa",BackgroundTransparency=1,Position=U(x,y),Size=U(w,h),
+		ImageColor3=col,ImageTransparency=1-opacity,Image=rays and "rbxassetid://84406353688505" or "rbxassetid://125287905906809"})
+	if rays then
+		img.ImageRectSize=Vector2.new(448,448)
+	else
+		img.ScaleType=Enum.ScaleType.Tile
+		img.TileSize=U(96,96)
+		W.make("UIGradient",img,{Rotation=18,Transparency=NumberSequence.new(0,1)})
+	end
+	return img
+end
+function W.stripes(p,x,y,h,color)
+	local width=math.max(3,h*.35)
+	for i=0,2 do
+		local band=W.frame(p,x+i*(width+3),y,width,h,color,1)
+		band.Rotation=19
+		band.BackgroundTransparency=i*.23
+	end
+end
+function W.enamel(o)
+	local key=ColorSequenceKeypoint.new
+	W.make("UIGradient",o,{Rotation=90,Color=ColorSequence.new({
+		key(0,hex("FFFFFF")),key(.48,hex("FFF7EE")),key(.50,hex("FFE9D8")),
+		key(.9,hex("FFE0C3")),key(.92,hex("EEAD89")),key(1,hex("D89169"))})})
+end
 function W.button(parent,txt,x,y,w,h,bg,fn,col)
-	local obj=W.make("TextButton",parent,{Text="",BackgroundColor3=bg or W.steel,Position=U(x,y),Size=U(w,h),
+	local base=bg==W.red and hex("BF2954") or bg or W.steel
+	local warm=base==W.hot
+	local bright=warm or base==W.ice
+	local obj=W.make("TextButton",parent,{Text="",BackgroundColor3=base,Position=U(x,y),Size=U(w,h),
 		BorderSizePixel=0,AutoButtonColor=false})
-	W.make("UICorner",obj,{CornerRadius=UDim.new(0,5)})
-	-- Brilho metálico discreto de cima para baixo.
-	W.make("UIGradient",obj,{Rotation=90,Color=ColorSequence.new(Color3.new(1,1,1),Color3.fromRGB(196,204,212))})
-	if txt~="" then W.label(obj,txt,7,2,w-14,h-4,16,col or ((bg==W.hot or bg==W.ice) and W.ink or W.paper),W.bold,true) end
-	local color=obj.BackgroundColor3
-	obj.MouseEnter:Connect(function() W.animate(obj,.12,{BackgroundColor3=color:Lerp(W.paper,.13)}) end)
-	obj.MouseLeave:Connect(function() W.animate(obj,.12,{BackgroundColor3=color}) end)
+	W.make("UICorner",obj,{CornerRadius=UDim.new(0,math.min(9,h*.2))})
+	if warm then
+		W.enamel(obj)
+	else
+		W.shade(obj,hex("FFFFFF"),hex("B0C8E0"))
+	end
+	W.line(obj,warm and hex("FFED91") or (base==W.ice and W.paper or W.edge),bright and 2 or 1.4)
+	if txt~="" then
+		local big=txt=="‹" or txt=="›" or txt=="+" or txt=="−" or txt=="×" or txt=="✓"
+		W.label(obj,txt,6,5,w-12,h-11,big and 27 or (bright and 18 or 17),
+			col or (bright and W.ink or W.paper),bright and W.black or W.code,true)
+	end
+	-- Realce sem alterar a área de clique nem o alinhamento do controle.
+	local function hover()
+		if obj.Active then W.animate(obj,.11,{BackgroundColor3=base:Lerp(W.paper,.16)}) end
+	end
+	local function reset() W.animate(obj,.12,{BackgroundColor3=base}) end
+	obj.MouseEnter:Connect(hover)
+	obj.MouseLeave:Connect(reset)
+	obj.SelectionGained:Connect(hover)
+	obj.SelectionLost:Connect(reset)
+	obj.MouseButton1Down:Connect(function()
+		if obj.Active then W.animate(obj,.055,{BackgroundColor3=base:Lerp(W.deep,.22)}) end
+	end)
+	obj.MouseButton1Up:Connect(reset)
 	obj.Activated:Connect(fn)
 	return obj
 end
 -- Área de toque invisível, sem realce ao passar o mouse.
-function W.hit(parent,fn)
+function W.hit(parent,fn,x,y,w,h)
 	local obj=W.make("TextButton",parent,{Text="",BackgroundTransparency=1,BorderSizePixel=0,
-		AutoButtonColor=false,Size=UDim2.fromScale(1,1)})
+		AutoButtonColor=false,Position=U(x or 0,y or 0),Size=w and U(w,h) or UDim2.fromScale(1,1)})
 	if fn then obj.Activated:Connect(fn) end
 	return obj
 end
--- Uma textura compartilhada pelas 16 células. A imagem publicada, se cadastrada, tem prioridade.
--- Se o orçamento de EditableImage estiver esgotado, ainda há etiquetas de texto.
-local studio=game:GetService("RunService"):IsStudio()
+-- Arte original em 6 × 3. Em experiências publicadas sem EditableImage, use o
+-- ID de Arte/Arena.png ou os ícones públicos do UiLook que já vêm mapeados.
+local arenaId=C.ArenaAtlas or 0
 local atlas
-if studio and C.Atlas<=0 then
-	local ok,reason=pcall(function()
-		local folder=script:WaitForChild("AtlasLocal",4)
-		if not folder then return end
-		local pieces={}
-		for i=1,4 do pieces[i]=folder:WaitForChild(tostring(i),3).Value end
-		local bytes=game:GetService("EncodingService"):Base64Decode(buffer.fromstring(table.concat(pieces)))
-		local side=320
-		assert(buffer.len(bytes)==side*side*4,"Tamanho de atlas inválido")
-		local image=game:GetService("AssetService"):CreateEditableImage({Size=Vector2.new(side,side)})
-		if image then
-			image:WritePixelsBuffer(Vector2.zero,image.Size,bytes)
-			atlas=Content.fromObject(image)
-		end
-	end)
-	if not ok and game:GetService("RunService"):IsStudio() then warn("[Steel Scrap] Atlas indisponível",reason) end
-end
-local function fallback(f,id,s,tint)
-	local tag=({"CB","PT","BE","BD","PE","PD","N","SC","01","02","03","04","05","CR","X1","BL"})[id]
-	local label=W.label(f,tag,1,0,s-2,s,math.floor(s*.52),tint or W.hot,W.black,true)
-	local bar=W.frame(f,2,s-3,s-4,2,tint or W.hot)
-	return label,bar
-end
+local ok,reason=pcall(function()
+	if arenaId>0 then return end
+	local folder=script:WaitForChild("Arena",4)
+	if not folder then return end
+	local parts={}
+	local count=folder:WaitForChild("Count",4).Value
+	for i=1,count do parts[i]=folder:WaitForChild(tostring(i),4).Value end
+	local codec=game:GetService("EncodingService")
+	local packed=codec:Base64Decode(buffer.fromstring(table.concat(parts)))
+	local bytes=codec:DecompressBuffer(packed,Enum.CompressionAlgorithm.Zstd)
+	assert(buffer.len(bytes)==768*384*4,"Tamanho inválido da arte da arena")
+	local sheet=game:GetService("AssetService"):CreateEditableImage({Size=Vector2.new(768,384)})
+	if not sheet then return end
+	sheet:WritePixelsBuffer(Vector2.zero,sheet.Size,bytes)
+	atlas=Content.fromObject(sheet)
+end)
+if not ok and game:GetService("RunService"):IsStudio() then warn("[Steel Scrap] Arte da arena",reason) end
+
+-- Primeiro índice = célula local. Os três seguintes identificam folha, coluna
+-- e linha no kit de contingência. Os encaixes mantêm a ordem de Config.Slots.
+local art={
+	{10,2,4,4},{17,2,4,0},{14,1,3,4},{15,2,4,2},{18,1,3,5},{18,1,3,5},{16,1,0,2},
+	{7,2,5,3},{8,2,1,4},{8,2,1,4},{8,2,1,4},{8,2,1,4},{8,2,1,4},{6,1,3,0},
+	{16,1,0,2},{17,2,2,4},
+	[20]={6,1,3,0},[21]={1,2,5,3},[22]={2,1,3,2},[23]={3,2,5,3},[24]={4,1,2,4},
+	[25]={5,1,4,2},[26]={7,1,3,1},
+	Case={9,1,1,0},Gear={11,1,3,2},Cup={12,2,1,0},Duel={13,1,3,4},Fist={14,1,3,4},
+	Forge={15,2,4,2},Helmet={10,2,4,4},Shovel={8,2,1,4},Camera={0,2,2,1},Sound={0,2,4,3},
+}
+local sheets={"rbxassetid://74990754226312","rbxassetid://111635952712520"}
 function W.icon(parent,id,x,y,s,tint)
-	local f=W.frame(parent,x,y,s,s,W.ink,4)
-	local col,row=(id-1)%4,math.floor((id-1)/4)
-	if C.Atlas>0 then
-		f.ClipsDescendants=true
-		local img=W.make("ImageLabel",f,{Image="rbxassetid://"..C.Atlas,BackgroundTransparency=1,
-			Position=UDim2.fromScale(-col,-row),Size=UDim2.fromScale(4,4)})
-		local label,bar=fallback(f,id,s,tint)
-		local function refresh()
-			label.Visible=not img.IsLoaded
-			bar.Visible=label.Visible
-		end
-		img:GetPropertyChangedSignal("IsLoaded"):Connect(refresh)
-		refresh()
-	elseif atlas then
-		W.make("ImageLabel",f,{ImageContent=atlas,ImageRectSize=Vector2.new(80,80),
-			ImageRectOffset=Vector2.new(col*80,row*80),BackgroundTransparency=1,Size=UDim2.fromScale(1,1)})
+	local f=W.frame(parent,x,y,s,s)
+	f.Name="Arte"..tostring(id)
+	local slot=assert(art[id],"Ícone inválido")
+	local cell=slot[1]-1
+	local props={BackgroundTransparency=1,Size=UDim2.fromScale(1,1),Name="Icone"}
+	if type(id)=="number" and id<=16 and C.Atlas>0 then
+		props.Image="rbxassetid://"..C.Atlas
+		props.ImageRectOffset=Vector2.new(((id-1)%4)*80,math.floor((id-1)/4)*80)
+		props.ImageRectSize=Vector2.new(80,80)
+	elseif cell>=0 and (atlas or arenaId>0) then
+		if atlas then props.ImageContent=atlas else props.Image="rbxassetid://"..arenaId end
+		props.ImageRectOffset=Vector2.new((cell%6)*128,math.floor(cell/6)*128)
+		props.ImageRectSize=Vector2.new(128,128)
 	else
-		fallback(f,id,s,tint)
+		props.Image=sheets[slot[2]]
+		props.ImageRectOffset=Vector2.new(slot[3]*170,slot[4]*170)
+		props.ImageRectSize=Vector2.new(170,170)
+	end
+	W.make("ImageLabel",f,props)
+	if id==6 then f.Rotation=12 end
+	if type(id)=="number" and id>=9 and id<=13 then
+		local level=W.frame(f,s*.57,s*.68,s*.44,s*.32,W.deep,5)
+		W.line(level,tint or W.hot,2)
+		W.label(level,"N"..(id-8),0,0,s*.44,s*.32,16,W.paper,W.black,true)
 	end
 	return f
 end
@@ -157,13 +219,14 @@ function W.rivets(frame,inset,size)
 		W.make("UIGradient",r,{Rotation=45,Color=ColorSequence.new(Color3.new(1,1,1),Color3.fromRGB(110,116,124))})
 	end
 end
--- Chapa de aço escovado: gradiente, borda dupla, faixa de perigo no topo e rebites.
+-- Moldura de aço azulado com reflexão e dois filetes de luz.
 function W.plate(frame,accent)
-	W.shade(frame,Color3.fromHex("FFFFFF"),Color3.fromHex("A9C4E0"),70)
-	W.make("UIStroke",frame,{ApplyStrokeMode=Enum.ApplyStrokeMode.Border,Color=accent or W.edge,Thickness=2,Transparency=.15})
-	local band=W.make("Frame",frame,{BorderSizePixel=0,Position=UDim2.new(0,10,0,0),Size=UDim2.new(1,-20,0,4),Name="Faixa"})
-	W.hazard(band,accent or W.hot,W.ink,18)
-	W.rivets(frame)
+	local color=accent or W.ice
+	W.shade(frame,hex("FFFFFF"),hex("9CB3D8"),68)
+	W.line(frame,W.edge,2)
+	local rim=W.frame(frame,12,0,0,3,color,2)
+	rim.Size=UDim2.new(1,-24,0,3)
+	W.make("UIGradient",rim,{Transparency=NumberSequence.new(0,.97)})
 	return frame
 end
 -- Abertura de painel: fundo escurece e a chapa cresce 6%.

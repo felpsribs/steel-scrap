@@ -31,8 +31,17 @@ local loadMenu
 local toastY=85
 -- O chat do Roblox se sobrepõe a ScreenGuis. Oculte durante os painéis
 -- e a luta, restaurando a configuração que estava ativa antes de entrar.
-local chatBefore
-local function updateChat()
+local chatBefore,touchBefore
+local guiService=game:GetService("GuiService")
+local function updateCoreUI()
+	-- Os painéis ocupam a área do controle virtual. A luta já tem seu próprio direcional.
+	if menu or fighting or starting then
+		if touchBefore==nil then touchBefore=guiService.TouchControlsEnabled end
+		guiService.TouchControlsEnabled=false
+	elseif touchBefore~=nil then
+		guiService.TouchControlsEnabled=touchBefore
+		touchBefore=nil
+	end
 	pcall(function()
 		if starting or menu or fighting or digging then
 			if chatBefore==nil then chatBefore=StarterGui:GetCoreGuiEnabled(Enum.CoreGuiType.Chat) end
@@ -80,8 +89,8 @@ end
 local ui=gui("SteelScrap",5,false)
 ui.Enabled=false
 Prompts.Enabled=false
-updateChat()
--- Estenda somente a pintura da estação até as bordas. Os controles continuam
+updateCoreUI()
+-- Estenda somente o fundo dos menus até as bordas. Os controles continuam
 -- na área segura da interface, livres do menu do Roblox e dos recortes do celular.
 local backdrop=gui("FundoOficina",4,true)
 backdrop.Enabled=false
@@ -90,39 +99,56 @@ backdrop.ClipToDeviceSafeArea=false
 local compatibility=ui.SafeAreaCompatibility
 local background=F(backdrop,0,0,0,0,ink)
 background.Size=UDim2.fromScale(1,1)
-local band=F(background,0,0,0,0,Color3.fromHex("1A1D22"))
-W.shade(band,paper,Color3.fromHex("94989F"),90)
-local underline=F(band,0,0,0,2,Color3.fromHex("A56A2C"))
+local band=F(background,0,0,0,0)
+band.Name="BarraEstacao"
+local finish=F(band,0,0,0,0,W.steel,9)
+finish.AnchorPoint=Vector2.new(.5,.5)
+W.shade(finish,paper,Color3.fromHex("6483B8"),85)
+local pattern=W.screenPrint(finish,0,0,0,0,W.blue,.25)
+if pattern then pattern.Size=UDim2.fromScale(1,1) end
+local underline=F(finish,0,0,0,2,ice)
 underline.Position=U(0,0,1,-2)
 underline.Size=U(1,0,0,2)
-local heading=L(band,"",0,0,0,0,26,hot,W.black,true)
+local heading=L(band,"",0,0,0,0,29,paper,W.black,true)
 heading.Name="TituloEstacao"
 heading.AnchorPoint=Vector2.new(.5,.5)
 heading.Position=UDim2.fromScale(.5,.5)
 local refresh,open,close
-local exit=B(band,"Sair",0,0,82,44,metal,function() close() end)
+local exit=B(band,"Sair",0,0,82,44,W.red,function() close() end)
 exit.Name="Sair"
 exit.AnchorPoint=Vector2.new(1,.5)
 local insetBody=F(ui,0,0,0,0)
 local stationBody=ui
 local function coverStation(page)
-	local active=menu=="Shop" or menu=="Tools"
+	local active=menu~=nil
 	if active then
 		ui.SafeAreaCompatibility=Enum.SafeAreaCompatibility.None
 		band.Visible=menu=="Shop"
 		if page then
-			heading.Text=page==1 and "FABRICAÇÃO" or "MONTAGEM"
-			background.BackgroundTransparency=menu=="Tools" and .32 or (page==2 and 1 or 0)
+			if menu=="Shop" then
+				heading.Text=page==1 and "FABRICAÇÃO" or "MONTAGEM"
+				background.BackgroundTransparency=page==2 and 1 or 0
+			else
+				local dim=({Tools=.32,Settings=.28,Duels=.21,Ranking=.23})[menu] or .25
+				background.BackgroundTransparency=dim
+				if menu=="Ranking" then W.reveal(background,dim) end
+			end
 		end
 		local origin,margin=game:GetService("GuiService"):GetGuiInset()
-		local top=math.max(54,origin.Y)
-		local extra=menu=="Shop" and top-origin.Y or 0
+		local screenOffset=ui.AbsolutePosition-backdrop.AbsolutePosition
+		local insetX=math.max(0,screenOffset.X,margin.X)
+		local top=math.max(54,origin.Y,screenOffset.Y)
+		local extra=menu=="Shop" and top-math.max(origin.Y,screenOffset.Y) or 0
 		stationBody=extra>0 and insetBody or ui
 		insetBody.Position=U(0,0,0,extra)
 		insetBody.Size=U(1,0,1,-extra)
 		band.Size=U(1,0,0,top)
-		exit.Position=U(1,-16-margin.X,.5,0)
-		heading.Size=U(0,math.clamp(ui.AbsoluteSize.X-320,100,270),0,38)
+		exit.Position=U(1,-16-insetX,.5,math.max(0,top-58)/2)
+		heading.Position=U(.5,0,.5,math.max(0,top-58)/2)
+		local titleWidth=math.clamp(ui.AbsoluteSize.X-392,100,270)
+		heading.Size=U(0,titleWidth,0,38)
+		finish.Position=heading.Position
+		finish.Size=U(0,titleWidth+24,0,44)
 	elseif backdrop.Enabled then
 		ui.SafeAreaCompatibility=compatibility
 	end
@@ -169,9 +195,9 @@ local function notice(msg,tier,err)
 	local y=menu and 30 or toastY
 	centered(obj,0,y-10)
 	obj.ZIndex=12
-	W.line(obj,color)
-	F(obj,0,6,4,36,color)
-	L(obj,msg,12,2,432,44,17,color,W.bold,true)
+	W.plate(obj,color)
+	if tier then W.icon(obj,20+tier,5,1,44) else W.stripes(obj,13,15,17,color) end
+	L(obj,msg,51,2,392,44,18,color,W.code,true)
 	W.animate(obj,.18,{Position=U(.5,0,0,y)})
 	task.delay(2.25,function()
 		if toast==obj then
@@ -322,7 +348,9 @@ drawHUD=function()
 		local msg=full and "Inventário cheio · Venda sucata" or "Chegue perto da sucata"
 		local hint=F(hud,hx,hy+5,hw,34,ink,5)
 		hint.Name="Dica"
-		L(hint,msg,5,0,hw-10,34,16,full and hot or paper,W.bold,true)
+		W.line(hint,full and hot or W.edge)
+		W.icon(hint,full and "Case" or "Shovel",6,3,28)
+		L(hint,msg,38,0,hw-45,34,16,full and hot or paper,W.code,true)
 		yardHint=hint
 		updateHint()
 	end
@@ -341,7 +369,7 @@ close=function(keepChat)
 	local restorePedestal=menu=="Shop" and zone=="Shop"
 	menu=nil
 	coverStation()
-	if keepChat~=true then updateChat() end
+	if keepChat~=true then updateCoreUI() end
 	HUD.clear()
 	Ranking.clear()
 	Duels.clear()
@@ -357,7 +385,7 @@ open=function(mode,page,won)
 	menu=mode
 	if mode=="Shop" and display then display:Destroy() display=nil end
 	coverStation(page or 2)
-	updateChat()
+	updateCoreUI()
 	Prompts.Enabled=false
 	if mode=="Duels" then
 		drawHUD()
@@ -384,10 +412,10 @@ local function transition(name)
 	holder.Name="Portas"
 	holder.Size=UDim2.fromScale(1,1)
 	local function leaf(upper)
-		local f=F(holder,0,0,0,0,Color3.fromHex("2A333D"))
+		local f=F(holder,0,0,0,0,W.steel)
 		f.Size=U(1,0,.5,1)
 		f.Position=upper and U(0,0,-.5,-1) or U(0,0,1,0)
-		local light,dark=Color3.fromHex("9AA7B4"),Color3.fromHex("46515C")
+		local light,dark=Color3.fromHex("AECFF4"),Color3.fromHex("334973")
 		W.shade(f,upper and light or dark,upper and dark or light,90)
 		for i=1,3 do
 			local seam=F(f,0,0,0,0,ink)
@@ -406,7 +434,7 @@ local function transition(name)
 	local plate=F(holder,0,0,360,60,ink,6)
 	centered(plate,.5,0)
 	plate.Visible=false
-	W.line(plate,hot)
+	W.plate(plate,hot)
 	L(plate,string.upper(tostring(name)),14,5,332,50,30,hot,W.title or W.black,true)
 	local state={done=false}
 	local conn
@@ -440,7 +468,7 @@ local function finishDig(id)
 	if shovel and shovel.stop then shovel.stop() end
 	digging=false
 	Prompts.Enabled=not menu and not fighting
-	updateChat()
+	updateCoreUI()
 	drawHUD()
 end
 local function look()
@@ -463,7 +491,7 @@ local function enter()
 	ambient(zone)
 	ui.Enabled=true
 	Prompts.Enabled=true
-	updateChat()
+	updateCoreUI()
 	look()
 	refresh()
 	send("Ready")
@@ -476,7 +504,7 @@ remote.OnClientEvent:Connect(function(cmd,a,b,c)
 		-- Fecha os painéis sem devolver o chat: o Battle o oculta logo em seguida.
 		if a.kind=="Start" or a.kind=="Queue" then
 			close(true)
-			task.delay(1,updateChat)
+			task.delay(1,updateCoreUI)
 		end
 		if a.kind=="Campaign" then open("Duels","Campaign") else Battle.receive(a) end
 	elseif cmd=="Board" then Duels.board(a)
@@ -505,7 +533,7 @@ remote.OnClientEvent:Connect(function(cmd,a,b,c)
 		Prompts.Enabled=false
 		hud.Visible=false
 		rail.Enabled=false
-		updateChat()
+		updateCoreUI()
 		challenge.show(ui,b,send)
 		task.delay(a+C.Mining.missDelay+1.5,function() finishDig(b.id) end)
 		if shovel and type(shovel.start)=="function" then pcall(shovel.start,b.period) end

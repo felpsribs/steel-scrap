@@ -20,7 +20,7 @@ local service={LocalPlayer=me,GetPlayers=function() return players end}
 env.game={GetService=function(_,k) assert(k=="Players") return service end,ReplicatedStorage={Steel={Config=C}}}
 
 -- Os objetos da tela são instâncias do Lune. Não é necessário carregar a textura.
-local W={line=function() end,plate=function() end,animate=function() end}
+local W={icon=function() end,line=function() end,plate=function() end,animate=function() end}
 for _,k in {"ink","steel","metal","edge","paper","dim","hot","ice"} do W[k]=r.Color3.fromRGB(#k*20,90,120) end
 local gui=r.Instance.new("ScreenGui")
 local list,close,outside,timer

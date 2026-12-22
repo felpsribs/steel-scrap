@@ -49,8 +49,10 @@ local function open(gui,enter)
 	local shade=F(scene,0,0,0,0,ink)
 	shade.Size=S(1,1)
 	W.make("UIGradient",shade,{Transparency=NumberSequence.new({
-		NumberSequenceKeypoint.new(0,.015),NumberSequenceKeypoint.new(.28,.19),
+		NumberSequenceKeypoint.new(0,.015),NumberSequenceKeypoint.new(.31,.08),
 		NumberSequenceKeypoint.new(.54,.98),NumberSequenceKeypoint.new(1,.83)})})
+	local dots=W.screenPrint(scene,0,0,0,0,W.blue,.26)
+	if dots then dots.Size=S(.52,1) end
 	local sparks={}
 	for i=1,(Input.TouchEnabled and 7 or 15) do
 		local dot=F(scene,0,0,2,3+i%4,i%3==1 and paper or hot,1)
@@ -62,23 +64,33 @@ local function open(gui,enter)
 	board.AnchorPoint=Vector2.new(0,.5)
 	board.Position=S(.075,.49)
 	local scale=W.make("UIScale",board,{Scale=1})
+	local relayout
 	local function fit()
 		local size=ui.AbsoluteSize
-		scale.Scale=math.min(1.65,size.X*.406/332,size.Y*.92/434)
+		scale.Scale=math.min(1.52,size.X*.405/332,size.Y*.92/434)
+		if relayout then relayout() end
 	end
 	fit()
 	on(ui:GetPropertyChangedSignal("AbsoluteSize"),fit)
 	local logo=F(board,0,0,332,184)
 	logo.Name="Title"
-	local badge=F(logo,0,15,74,74,hot,8)
-	badge.Rotation=-6
-	Badge.fist(badge,6,6,62,ink,hot)
-	L(logo,"STEEL",86,0,243,95,82,paper,W.black)
-	L(logo,"SCRAP",0,73,332,105,96,hot,W.black)
-	F(logo,2,177,206,4,ice)
-	W.hazard(F(logo,218,175,111,8),hot,ink,4)
+	logo.Rotation=-5
+	-- O recorte do capacete também identifica a oficina.
+	local function word(text,x,y,w,h,size,top,bottom)
+		local shadow=L(logo,text,x+2,y+6,w,h,size,W.deep,W.title,true)
+		W.make("UIStroke",shadow,{Thickness=6,Color=W.deep})
+		local face=L(logo,text,x,y,w,h,size,paper,W.title,true)
+		W.make("UIStroke",face,{Thickness=3,Color=W.deep})
+		W.shade(face,top,bottom,90)
+	end
+	W.screenPrint(logo,-31,-2,196,196,W.blue,.38,true)
+	W.stripes(logo,8,68,42,W.blue)
+	W.icon(logo,"Helmet",13,17,146).Rotation=6
+	word("STEEL",121,-22,205,132,126,paper,H("8EDCFF"))
+	word("SCRAP",100,48,230,141,138,H("FFF78D"),H("FF8114"))
+	W.stripes(logo,89,162,11,ice)
+	F(logo,112,165,158,4,ice,2)
 	local pop=W.make("UIScale",logo,{Name="Pop",Scale=.78})
-	W.tween(pop,.54,{Scale=1},Enum.EasingStyle.Back)
 	local clips={}
 	for i,id in {107511012621133,88442833509532} do
 		clips[i]=W.make("Sound",scene,{SoundId="rbxassetid://"..id,Volume=i==1 and .16 or .28})
@@ -93,9 +105,18 @@ local function open(gui,enter)
 		b.Position=UDim2.fromOffset(x+w/2,y+h/2)
 		local color=primary and ink or paper
 		W.line(b,primary and H("FFE391") or W.edge)
-		F(b,8,10,4,h-20,primary and ink or ice)
-		local label=L(b,txt,25,0,w-60,h,primary and 35 or 23,color,W.black)
-		L(b,"›",w-38,-2,32,h,34,primary and ink or ice,W.bold,true)
+		local icon=({PlayButton="Fist",SettingsButton="Gear",CreditsButton="Cup",SoundsToggle="Sound",SwayToggle="Camera"})[name]
+		if primary then W.screenPrint(b,5,4,w-10,h-10,W.rust,.28) end
+		local margin=18
+		if icon then
+			local side=primary and h+4 or h*.78
+			W.icon(b,icon,primary and 2 or 10,(h-side)/2-2,side)
+			margin=side+15
+		end
+		if primary then margin=64 end
+		local label=L(b,txt,margin,-2,w-margin-(primary and 65 or 45),h,primary and 55 or 26,color,primary and W.title or W.black,primary)
+		if primary then W.stripes(b,w-48,22,30,W.rust)
+		else L(b,"›",w-42,-3,32,h,38,ice,W.code,true) end
 		Badge.motion(b,play)
 		return b,label
 	end
@@ -182,6 +203,22 @@ local function open(gui,enter)
 	creditsButton=button(board,"CreditsButton","Créditos",0,374,332,59,false,function()
 		showCredits(creditsButton,creditClose)
 	end)
+	-- Em paisagem baixa a área de toque dos botões cresce para dentro dos intervalos.
+	relayout=function()
+		local h=math.clamp(math.ceil(44/scale.Scale),59,85)
+		local top=434-2*(h+10)-78
+		for i,b in {playButton,settingsButton,creditsButton} do
+			local height=i==1 and 78 or h
+			b.Size=UDim2.fromOffset(332,height)
+			b.Position=UDim2.fromOffset(166,top+height/2)
+			top+=height+10
+		end
+		pop.Scale=math.min(1,(434-2*(h+10)-91)/188)
+	end
+	relayout()
+	local targetScale=pop.Scale
+	pop.Scale=targetScale*.76
+	W.tween(pop,.48,{Scale=targetScale},Enum.EasingStyle.Back)
 	local function navigation(a,b,c)
 		a.NextSelectionDown,b.NextSelectionDown,c.NextSelectionDown=b,c,a
 		a.NextSelectionUp,b.NextSelectionUp,c.NextSelectionUp=c,a,b
@@ -224,7 +261,7 @@ local function open(gui,enter)
 		acc=0
 		shot.menu(yaw)
 		if model then Robot.pose(model,"Preview",0,elapsed) end
-		logo.Position=UDim2.fromOffset(0,sway and 2.6*math.sin(elapsed*1.6) or 0)
+		logo.Position=UDim2.fromOffset(166*(1-pop.Scale),sway and 2.6*math.sin(elapsed*1.6) or 0)
 		for i,dot in sparks do
 			local t=(elapsed*(.16+i%4*.039)+i*.618)%1
 			dot.Position=S(.45+(i*.291)%.49+t*.046,.99-t*.65)

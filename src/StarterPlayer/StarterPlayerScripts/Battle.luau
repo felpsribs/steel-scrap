@@ -35,8 +35,8 @@ local player = Players.LocalPlayer
 local gui, remote, setActive, controls, session
 local C = Color3.fromHex
 local U, V = UDim2.new, Vector3.new
-local ink, steel, line = C("10161E"), C("202B36"), C("45525E")
-local paper, dim, amber, aqua, red = C("F8F5EC"), C("A2B2BF"), W.hot, W.ice, C("FF4F51")
+local ink, steel, line = W.ink, W.steel, W.edge
+local paper, dim, amber, aqua, red = W.paper, W.dim, W.hot, W.ice, W.red
 local black, bold, code = Enum.Font.GothamBlack, Enum.Font.GothamBold, Enum.Font.Code
 local center = V(1200, 3, 0)
 local moves = {
@@ -85,18 +85,22 @@ end
 
 local function label(parent, value, pos, size, font, limit, color, align)
 	local obj = make("TextLabel", parent, { Text = value, Position = pos, Size = size,
-		Font = font, TextColor3 = color or paper, BackgroundTransparency = 1,
+		TextColor3 = color or paper, BackgroundTransparency = 1,
 		TextScaled = true, TextXAlignment = align or Enum.TextXAlignment.Center })
-	make("UITextSizeConstraint", obj, { MaxTextSize = limit, MinTextSize = 7 })
+	W.setFont(obj, font == black and W.black or (font == code and W.code or W.bold))
+	make("UITextSizeConstraint", obj, { MaxTextSize = limit, MinTextSize = 10 })
 	return obj
 end
 
 local function button(parent, value, pos, size, color, callback)
 	local obj = make("TextButton", parent, { Text = "", Position = pos, Size = size,
 		BackgroundColor3 = color, BorderSizePixel = 0, AutoButtonColor = true })
-	make("UICorner", obj, { CornerRadius = UDim.new(0, 5) })
+	make("UICorner", obj, { CornerRadius = UDim.new(0, 9) })
 	if value then
-		label(obj, value, U(0, 5, 0, 3), U(1, -10, 1, -6), bold, 14, color == amber and ink or paper)
+		make("UISizeConstraint", obj, {MinSize=Vector2.new(0,44)})
+		if color==amber then W.enamel(obj) else W.shade(obj,paper,C("C6DFFF")) end
+		W.line(obj,color==amber and C("FFE891") or line)
+		label(obj, value, U(0, 5, 0, 5), U(1, -10, 1, -10), bold, 17, color == amber and ink or paper)
 	end
 	obj.Activated:Connect(callback)
 	return obj
@@ -205,14 +209,16 @@ local function modal(s, tag, title, color)
 	bg.Active = true
 	bg.BackgroundTransparency = 0.39
 	bg.ZIndex = 10
-	local card = panel(bg, U(0.5, 0, 0.52, 0), U(0.9, 0, 0.86, 0), ink, 9)
+	local card = panel(bg, U(0.5, 0, 0.52, 25), U(0.9, 0, 1, -76), ink, 9)
 	card.AnchorPoint = Vector2.new(0.5, 0.5)
-	make("UISizeConstraint", card, { MaxSize = Vector2.new(425, 270) })
-	animate(card, 0.20, { Position = U(0.5, 0, 0.5, 0) })
-	outline(card, line)
-	panel(card, U(0.10, 0, 0, 0), U(0.80, 0, 0, 3), color)
-	label(card, tag, U(0.05, 0, 0.08, 0), U(0.90, 0, 0.07, 0), code, 16, color)
-	label(card, title, U(0.05, 0, 0.19, 0), U(0.90, 0, 0.18, 0), black, 36)
+	make("UISizeConstraint", card, { MaxSize = Vector2.new(425, 270), MinSize = Vector2.new(0, 218) })
+	animate(card, 0.20, { Position = U(0.5, 0, 0.5, 24) })
+	W.plate(card,color)
+	local printLayer=W.screenPrint(card,0,3,0,0,W.blue,.26)
+	printLayer.Size=U(1,0,.45,0)
+	local crest=W.icon(card,tag:find("RESULTADO") and "Cup" or "Duel",14,10,48)
+	label(card, tag, U(0.16, 0, 0.08, 0), U(0.68, 0, 0.09, 0), code, 16, color)
+	label(card, title, U(0.05, 0, 0.205, 0), U(0.90, 0, 0.18, 0), black, 36)
 	return bg, card
 end
 
@@ -263,8 +269,8 @@ end
 -- Barras espelhadas. O rastro claro conserva por um instante o dano recebido.
 local function meter(parent,y,h,right,color,life)
 	local anchor=right and 1 or 0
-	local back=panel(parent,U(0,10,0,y),U(1,-20,0,h),C("293744"),2)
-	outline(back,life and C("A2AAA9") or line,.25)
+	local back=panel(parent,U(0,10,0,y),U(1,-20,0,h),W.deep,2)
+	outline(back,life and color or line,.25)
 	local function strip(tint)
 		local obj=panel(back,U(anchor,0,0,0),U(1,0,1,0),tint,2)
 		obj.AnchorPoint=Vector2.new(anchor,0)
@@ -272,7 +278,7 @@ local function meter(parent,y,h,right,color,life)
 	end
 	local delayed=life and strip(C("FFF0CD")) or nil
 	local fill=strip(color)
-	W.shade(fill,C("FFFFFF"),life and C("DCA479") or C("83CAFF"),right and 160 or 20)
+	W.shade(fill,C("FFFFFF"),life and C("FFCCA2") or C("83CAFF"),90)
 	panel(fill,U(0,0,0,1),U(1,0,0,2),paper).BackgroundTransparency=.51
 	if life then
 		for i=1,4 do
@@ -287,12 +293,13 @@ end
 local function scoreboard(s,side)
 	local right,mine=s.lado[side]==1,side==s.side
 	local align=right and Enum.TextXAlignment.Right or Enum.TextXAlignment.Left
-	local tint=mine and aqua or amber
-	local hud=panel(s.top,U(right and .5 or 0,right and 42 or 0,0,0),U(.5,-42,0,69),ink,5)
-	outline(hud,line)
-	panel(hud,U(right and 1 or 0,right and -4 or 0,0,4),U(0,4,1,-8),tint)
+	local tint=mine and aqua or C("FF6377")
+	local hud=panel(s.top,U(right and .5 or 0,right and 42 or 0,0,0),U(.5,-42,0,69),ink,10)
+	W.shade(hud,paper,C("8CBFF6"),right and 180 or 0)
+	W.line(hud,line,2)
+	panel(hud,U(right and 1 or 0,right and -4 or 0,0,4),U(0,4,1,-8),tint,2)
 	local prefix=mine and "VOCÊ   ·   " or (s.pvp and "RIVAL   ·   " or "BOT   ·   ")
-	local name=label(hud,prefix..s.info[side].name,U(0,right and 42 or 10,0,1),U(1,-52,0,21),black,19,paper,align)
+	local name=label(hud,prefix..s.info[side].name,U(0,right and 42 or 10,0,4),U(1,-52,0,19),black,19,paper,align)
 	W.setFont(name,W.black)
 	local dots={}
 	for i=1,2 do
@@ -302,10 +309,10 @@ local function scoreboard(s,side)
 		dots[i]=dot
 	end
 	local life,delayed=meter(hud,24,15,right,tint,true)
-	local energy=meter(hud,43,6,right,C("69DAFF"),false)
+	local energy=meter(hud,43,6,right,amber,false)
 	local threshold=moves[5][4]/s.info[side].stats.energy
 	panel(energy.Parent,U(right and 1-threshold or threshold,-1,0,-1),U(0,2,1,2),paper)
-	local stats=label(hud,"",U(0,9,0,51),U(1,-18,0,16),bold,13,dim,align)
+	local stats=label(hud,"",U(0,9,0,50),U(1,-18,0,15),code,15,paper,align)
 	return {life=life,delayed=delayed,energy=energy,stats=stats,dots=dots,tint=tint}
 end
 
@@ -342,6 +349,8 @@ local function drawIntro(s)
 	end
 	s.box = .073
 	local plate = panel(s.layer,U(.045,0,.88,0),U(.30,0,.23,0),ink,5)
+	W.plate(plate,aqua)
+	W.screenPrint(plate,5,6,119,54,W.blue,.27)
 	s.plate = plate
 	plate.AnchorPoint = Vector2.new(0,1)
 	make("UISizeConstraint",plate,{MaxSize=Vector2.new(320,112),MinSize=Vector2.new(126,64)})
@@ -357,16 +366,19 @@ local function drawHUD(s)
 	s.top = panel(s.hud, U(0.5, 0, 0, 54), U(1, -26, 0, 74))
 	s.top.AnchorPoint = Vector2.new(0.5, 0)
 	s.boards = { scoreboard(s, 1), scoreboard(s, 2) }
-	local clock = panel(s.top, U(0.5, -35, 0, 0), U(0, 70, 0, 74), ink, 6)
-	outline(clock, amber)
-	s.round = label(clock, "1 / 3", U(0, 2, 0, 5), U(1, -4, 0, 15), code, 15, amber)
-	s.time = label(clock, "45", U(0, 0, 0, 20), U(1, 0, 0, 34), black, 32)
-	button(clock, "SAIR", U(0, 3, 0, 51), U(1, -6, 0, 23), steel, function() askExit(s) end)
+	local clock = panel(s.top, U(0.5, -35, 0, 0), U(0, 70, 0, 101), ink, 6)
+	W.plate(clock,amber)
+	s.round = label(clock, "1 / 3", U(0, 5, 0, 5), U(1, -10, 0, 15), code, 15, amber)
+	s.time = label(clock, "45", U(0, 4, 0, 19), U(1, -8, 0, 33), black, 32)
+	button(clock, "SAIR", U(0, 3, 0, 53), U(1, -6, 0, 44), steel, function() askExit(s) end)
 	s.banner = panel(s.hud, U(0.5, 0, 0.49, 0), U(0.82, 0, 0, 87), ink, 6)
 	s.banner.AnchorPoint = Vector2.new(0.5, 0.5)
-	s.banner.BackgroundTransparency = 0.14
+	s.banner.BackgroundTransparency = 0.05
+	W.plate(s.banner,amber)
+	W.screenPrint(s.banner,6,4,260,79,W.blue,.28)
 	make("UISizeConstraint", s.banner, { MaxSize = Vector2.new(352, 87) })
 	s.title = label(s.banner, "", U(0, 8, 0, 8), U(1, -16, 0, 44), black, 40)
+	W.setFont(s.title,W.title)
 	s.subtitle = label(s.banner, "", U(0, 8, 0, 56), U(1, -16, 0, 20), bold, 16, amber)
 	local pad = panel(s.hud, U(0.5, 0, 1, -19), U(1, -24, 0, 63))
 	pad.AnchorPoint = Vector2.new(0.5, 1)
@@ -379,12 +391,15 @@ local function drawHUD(s)
 		local special = item[1] == "Special"
 		local btn = button(pad, nil, U((i-1)*0.2, 3, 0, 0), U(0.2, -6, 1, 0), ink, function() end)
 		btn.Selectable=false
+		btn:SetAttribute("KitRole","action")
 		-- A cor é desenhada a cada quadro; o retorno do toque vem da escala e do brilho.
 		btn.AutoButtonColor = false
 		local scale = make("UIScale", btn, { Scale = 1 })
 		local edge = outline(btn, line)
+		edge.Thickness=2
+		W.shade(btn,paper,C("B3CDE8"),90)
 		local title = label(btn, item[2], U(0, 3, 0, 9), U(1, -6, 0, 21), black, 17, special and amber or paper)
-		local icon = W.icon(btn,item[5],7,11,38,special and amber or aqua)
+		local icon = W.icon(btn,item[5],3,2,43,special and amber or aqua)
 		local binding = Input.GamepadEnabled and not Input.KeyboardEnabled and item[6] or item[3]
 		local hintKey=Input.TouchEnabled and "" or "["..binding.."] "
 		local rule=Config.move(s.info[s.side].spec,item[1])
@@ -394,11 +409,11 @@ local function drawHUD(s)
 			local id=Config.model(s.info[s.side].spec,item[1].."Arm")
 			local arm=Config.Models[id]
 			if arm then title.Text=hintKey..(id=="Pistao" and "Pistão" or arm.name) end
-			cost=rule.cost.." EN  •  Segure · "..Config.move(s.info[s.side].spec,item[1].."Skill").name
+			cost=rule.cost.." EN  •  Segure\n"..Config.move(s.info[s.side].spec,item[1].."Skill").name
 		end
 		if i==4 then cost=hintKey.."Segure" end
 		local hint = label(btn, cost, U(0, 3, 0, 32), U(1, -6, 0, 19), bold, 14, dim)
-		local track = panel(btn, U(0, 5, 1, -6), U(1, -10, 0, 3), steel)
+		local track = panel(btn, U(0, 6, 1, -7), U(1, -12, 0, 4), W.deep,2)
 		local fill = panel(track, U(), U(1, 0, 1, 0), special and amber or aqua)
 		local key = { btn = btn, edge = edge, title = title, hint = hint, fill = fill, icon = icon,
 			scale = scale, held = false, flash = 0 }
@@ -441,6 +456,8 @@ local function layout(s, size)
 	local width = math.max(230, math.min(1040, size.X - (wide and 370 or short and 204 or 20)))
 	local shift = short and 84 or 0
 	if below then
+		left = math.max(left, 184)
+		right = math.min(right, size.X-6)
 		if width + 8 <= right - left then
 			-- Cabe entre os botões do Roblox: centraliza no vão livre da barra.
 			top, shift = 6, (left + right) / 2 - size.X / 2
@@ -451,7 +468,7 @@ local function layout(s, size)
 	s.top.Position, s.top.Size = U(.5,shift,0,top), U(0,width,0,74)
 	local rows = size.X < 575 and size.Y >= 500
 	local bottom = size.Y < 510 and 9 or 18
-	local padWidth = math.max(230, math.min(size.X - 14, 815))
+	local padWidth = math.max(230, math.min(size.X - 14, 960))
 	local padHeight = rows and 133 or 63
 	local padShift=0
 	if s.stick then
@@ -470,10 +487,12 @@ local function layout(s, size)
 		local col = rows and (i > 2 and (i-3) or (i-1)) or i-1
 		key.btn.Position = U(col/count,3,0,second and 70 or 0)
 		key.btn.Size = U(1/count,-6,0,63)
-		key.icon.Visible = padWidth/count >= 138
-		local margin = key.icon.Visible and 46 or 3
-		key.title.Position, key.title.Size = U(0,margin,0,9), U(1,-margin-4,0,21)
-		key.hint.Position, key.hint.Size = U(0,margin,0,32), U(1,-margin-4,0,19)
+		key.icon.Visible = padWidth/count >= 123
+		local margin = key.icon.Visible and 50 or 5
+		local arm=i<=2
+		key.icon.Position=UDim2.fromOffset(5,arm and 5 or 7)
+		key.title.Position, key.title.Size = U(0,margin,0,arm and 4 or 7), U(1,-margin-4,0,21)
+		key.hint.Position, key.hint.Size = U(0,margin,0,arm and 24 or 29), U(1,-margin-4,0,arm and 31 or 23)
 	end
 end
 
@@ -866,7 +885,7 @@ local function render(s, dt)
 		local color = i == 5 and amber or aqua
 		-- Retorno do toque: o botão encolhe e clareia por 0,16 s (ou enquanto pressionado).
 		local pressed = key.held and 1 or math.max(0, 1 - (clockNow - key.flash) / .16)
-		key.btn.BackgroundColor3 = (active and color or ink):Lerp(paper, .3 * pressed)
+		key.btn.BackgroundColor3 = (active and color or (ready and (i==5 and C("593224") or steel) or ink)):Lerp(paper, .3 * pressed)
 		key.scale.Scale = 1 - .07 * pressed
 		key.title.TextColor3 = active and ink or (ready and (i == 5 and amber or paper) or dim)
 		key.hint.TextColor3 = active and ink or (mine.energy < key.cost and red or dim)
@@ -875,7 +894,7 @@ local function render(s, dt)
 		local charge=key.charge or 0
 		if i<=2 then
 			local skill=Config.move(s.info[s.side].spec,item[1].."Skill")
-			key.hint.Text=charge>0 and (skill.name.." · "..skill.cost.." EN") or key.baseHint
+			key.hint.Text=charge>0 and (skill.name.."\n"..skill.cost.." EN") or key.baseHint
 		end
 		key.fill.Size=U(charge>0 and charge or math.min(progress,mine.energy/key.cost),0,1,0)
 	end

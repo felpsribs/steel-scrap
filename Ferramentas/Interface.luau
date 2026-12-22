@@ -23,7 +23,9 @@ local created,labels,buttons={}, {}, {}
 local function make(class,parent,props)
 	local obj=props or {}
 	obj.Parent=parent
+	if class=="WorldModel" then obj.GetDescendants=function() return {} end end
 	obj.IsDescendantOf=function(self,root) local p=self.Parent while p do if p==root then return true end p=p.Parent end return false end
+	obj.SetAttribute=function(self,key,value) self[key]=value end
 	obj.ClassName=class
 	obj.AbsoluteSize=obj.AbsoluteSize or r.Vector2.new(390,780)
 	obj.AbsolutePosition=r.Vector2.zero
@@ -68,9 +70,12 @@ local function latest(pred)
 	end
 end
 local W={make=make,line=function()end,shade=function()end,animate=function()end,tween=function()end,
-	hazard=function()end,rivets=function()end,plate=function()end}
+	enamel=function()end,screenPrint=function()end,stripes=function()end,hazard=function()end,rivets=function()end,plate=function()end}
+for _,key in {"paper","ink","deep","edge","hot","blue","ice","green","steel","metal","red","dim"} do
+	W[key]=r.Color3.fromRGB(#key*20,92,122)
+end
 function W.frame(p,x,y,w,h) return make("Frame",p,{w=w,h=h,x=x,y=y}) end
-function W.icon(p,_,x,y,s) return make("Frame",p,{w=s,h=s}) end
+function W.icon(p,_,x,y,s) return make("Frame",p,{x=x,y=y,w=s,h=s}) end
 function W.label(p,txt,x,y,w,h,size,color)
 	local o=make("TextLabel",p,{Text=txt,w=w,h=h,size=size,x=x,y=y,color=color})
 	table.insert(labels,o)
@@ -81,7 +86,7 @@ function W.button(p,txt,x,y,w,h,color,fn)
 	table.insert(buttons,o)
 	return o
 end
-function W.hit(p,fn) return make("TextButton",p,{activate=fn,hit=true}) end
+function W.hit(p,fn,x,y,w,h) return make("TextButton",p,{activate=fn,hit=true,x=x,y=y,w=w,h=h}) end
 function W.reveal(_,_,s,v) if s then s.Scale=v end end
 local input={LastInputTypeChanged=event(),TouchEnabled=true,InputBegan=event(),InputChanged=event(),InputEnded=event(),
 	WindowFocusReleased=event(),GetFocusedTextBox=function()end}
@@ -117,7 +122,7 @@ local controls={
  BindActionAtPriority=function(_,name,fn) assert(name=="SteelStrike") bound=fn end,
  UnbindAction=function(_,name) assert(name=="SteelStrike") bound=nil end,
 }
-local services={GuiService={GetGuiInset=function() return r.Vector2.new(0,58),r.Vector2.zero end},ContextActionService=controls,Players={LocalPlayer=pl,GetPlayers=function()return {pl}end,PlayerAdded=event()},RunService=run,UserInputService=input,StarterGui=native,ProximityPromptService=prompts}
+local services={GuiService={TouchControlsEnabled=true,GetGuiInset=function() return r.Vector2.new(0,58),r.Vector2.zero end},ContextActionService=controls,Players={LocalPlayer=pl,GetPlayers=function()return {pl}end,PlayerAdded=event()},RunService=run,UserInputService=input,StarterGui=native,ProximityPromptService=prompts}
 local zones={}
 local modules
 local storage={WaitForChild=child,Channel=remote,FindFirstChild=function(_,k) return modules[k] and k or nil end}
@@ -195,6 +200,7 @@ end
 local function element(name)
 	return assert(latest(function(o) return o.Name==name end),name)
 end
+assert(not services.GuiService.TouchControlsEnabled)
 assert(frozen and main and not rail.Enabled and not gui.Enabled and not prompts.Enabled and not remote.entries)
 assert(worldRobot("RoboMenu") and cam.CameraType==r.Enum.CameraType.Scriptable)
 assert(not latest(function(o) return o.ClassName=="ViewportFrame" end))
@@ -249,6 +255,7 @@ assert(cam.CameraType==r.Enum.CameraType.Scriptable)
 element("PlayButton").activate()
 element("PlayButton").activate()
 flush()
+assert(services.GuiService.TouchControlsEnabled)
 assert(not frozen and main.destroyed and scene.destroyed and gui.Enabled and prompts.Enabled and remote.entries==1)
 assert(cam.CameraType==r.Enum.CameraType.Custom and cam.FieldOfView==70 and not worldRobot("RoboMenu") and zones[#zones]=="Yard")
 assert(cam.CameraSubject==firstHum)
@@ -353,14 +360,15 @@ end
 for _,k in {"One","Two","Four","DPadLeft","DPadRight"} do key(k) end
 assert(prompts.Enabled and not Garage.state())
 element("Inventário").activate()
-assert(not prompts.Enabled)
+assert(not prompts.Enabled and not services.GuiService.TouchControlsEnabled)
 key("X")
-assert(prompts.Enabled)
+assert(prompts.Enabled and services.GuiService.TouchControlsEnabled)
 core[chat]=false
 key("R") key("X") assert(core[chat]==false)
 core[chat]=true
 setFight(true) key("R") assert(not rail.Enabled and not closeRank and not gui.Enabled and not core[chat])
-setFight(false) assert(gui.Enabled and core[chat])
+assert(not services.GuiService.TouchControlsEnabled)
+setFight(false) assert(gui.Enabled and core[chat] and services.GuiService.TouchControlsEnabled)
 print("PASS | Sucata sobre créditos no topo da área segura, HUD em 12 tamanhos com toque e teclado, portais sem atalhos, pulo, analógico, atalhos, DPadUp e chat")
 
 -- E e X pertencem ao ProximityPrompt. O cliente não deve enviar uma segunda ação.
@@ -803,5 +811,23 @@ latest(function(o) return o.Name=="Enfileirar" end).activate()
 assert(table.concat(remote.request,"/")=="Fight/PvP")
 key("X")
 print("PASS | Carreira, Jogar, PvP, tecla 3 e pose equipada por confirmação do servidor")
+for _,size in {{705,280},{750,323},{1179,761},{1287,587},{1919,1021}} do
+ gui.AbsoluteSize=r.Vector2.new(table.unpack(size))
+ resized.fire()
+ checkHUD(size,"Área útil do simulador")
+ remote.OnClientEvent.fire("Open","Shop",1)
+ local recipe=element("ReceitaMarreta")
+ if size[2]<400 then
+  assert(Garage.state().pieces==1 and recipe.h*scaleOf(recipe)>=44)
+  press("Pagina1")
+  press("AmpliarBroca")
+  assert(Garage.state().detail=="Broca")
+  press("Voltar")
+  element("ReceitaBroca")
+ end
+ press("Sair")
+ assert(services.GuiService.TouchControlsEnabled)
+end
+print("PASS | Áreas úteis do simulador, catálogo compacto e restauração dos controles virtuais")
 key("R") assert(closeRank) key("X")
 print("PASS | Giro: zona morta, pausa, ângulo mantido, perfil durante o arraste, setas ≥44 px e texto ≥12 px")

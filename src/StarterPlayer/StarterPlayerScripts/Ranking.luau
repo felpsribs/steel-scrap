@@ -36,12 +36,11 @@ function Ranking.draw(gui,close)
 	local function L(parent,txt,x,y,w,hh,s,col,font,center)
 		return W.label(parent,txt,x,y,w,hh,math.max(s,minT),col,font,center)
 	end
-	-- Fundo escurecido que fecha ao ser tocado fora da chapa.
+	-- O fundo escurecido é compartilhado. A área fora da chapa continua clicável.
 	local dim=W.hit(gui,close)
 	dim.Name="RankingServidor"
 	dim.ZIndex=3
-	dim.BackgroundColor3=W.ink
-	dim.BackgroundTransparency=.23
+	dim:SetAttribute("KitRole","panel")
 	screen=dim
 	local body=F(dim,0,0,bw,h,W.ink,9)
 	body.Name="Chapa"
@@ -49,11 +48,11 @@ function Ranking.draw(gui,close)
 	local scaler=W.make("UIScale",body,{Scale=scale})
 	body.AnchorPoint=Vector2.new(.5,.5)
 	body.Position=UDim2.fromScale(.5,.5)
-	W.plate(body,W.edge)
-	F(body,0,14,6,31,W.hot)
-	L(body,"LIGAS",20,6,168,46,25,W.paper,W.title or W.black)
+	W.plate(body,W.hot)
+	W.icon(body,"Cup",9,4,49)
+	L(body,"LIGAS",62,6,bw-278,46,32,W.paper,W.title or W.black)
 	L(body,"NESTE SERVIDOR",bw-208,6,148,46,16,W.ice,W.code,true)
-	B(body,"×",bw-55,8,46,46,W.metal,close)
+	B(body,"×",bw-55,8,46,46,W.red,close)
 	local rw=bw-30
 	local nameW=math.floor(rw*.42)
 	local lx=46+nameW+4
@@ -68,7 +67,7 @@ function Ranking.draw(gui,close)
 			L(body,league[2].." "..league[1].."+",12+(i-1)*cw,54,cw-4,22,15,i==#C.Leagues and W.hot or W.paper,W.code,true)
 		end
 		F(body,12,79,bw-24,1,W.edge)
-		L(body,"POS.",14,81,40,22,13,W.dim,W.code,true)
+		L(body,"POS.",14,81,40,22,15,W.dim,W.code,true)
 		L(body,"BOXEADOR",56,81,nameW,22,14,W.dim,W.code)
 		L(body,"LIGA",lx+12,81,lgW,22,14,W.dim,W.code,true)
 		L(body,"TROFÉUS",nx+12,81,nW,22,14,W.dim,W.code,true)
@@ -81,7 +80,7 @@ function Ranking.draw(gui,close)
 			L(body,league[1].."+",x,79,cw-2,22,16,W.hot,W.code,true)
 		end
 		F(body,12,106,bw-24,1,W.edge)
-		L(body,"POS.",14,110,40,29,13,W.dim,W.code,true)
+		L(body,"POS.",14,110,40,29,15,W.dim,W.code,true)
 		L(body,"BOXEADOR",56,110,nameW,29,14,W.dim,W.code)
 		L(body,"LIGA",lx+12,110,lgW,29,14,W.dim,W.code,true)
 		L(body,"TROFÉUS",nx+12,110,nW,29,14,W.dim,W.code,true)
@@ -95,7 +94,7 @@ function Ranking.draw(gui,close)
 	local function row(i)
 		local r=rows[i]
 		if r then return r end
-		local frame=F(list,2,(i-1)*rh+1,rw,rh-5,W.steel,4)
+		local frame=F(list,2,(i-1)*rh+1,rw,rh-5,W.steel,9)
 		local mark=F(frame,0,5,4,rh-15,W.ice)
 		r={frame=frame,mark=mark,
 			pos=L(frame,"",5,0,38,rh-5,18,W.dim,W.code,true),
@@ -133,13 +132,14 @@ function Ranking.draw(gui,close)
 		for i,u in ipairs(entries) do
 			local r=row(i)
 			local own=u.player==Players.LocalPlayer
-			r.frame.BackgroundColor3=own and W.metal or W.steel
+			r.frame.BackgroundColor3=own and W.metal or (i%2==0 and W.ink or W.steel)
 			r.mark.Visible=own
 			r.pos.Text=string.format("%02d",i)
 			r.pos.TextColor3=i==1 and W.hot or W.dim
 			r.name.Text=u.player.DisplayName
 			r.name.TextColor3=own and W.ice or W.paper
 			r.league.Text=C.league(u.n)
+			r.score.TextColor3=i==1 and W.hot or W.paper
 			r.score.Text=tostring(u.n)
 		end
 		for i=#rows,#entries+1,-1 do
@@ -152,7 +152,7 @@ function Ranking.draw(gui,close)
 	end
 	update()
 	list.CanvasPosition=Vector2.new(0,math.clamp(keepY,0,math.max(0,list.CanvasSize.Y.Offset-listH)))
-	if not reopening then W.reveal(dim,.23,scaler,scale) end
+	if not reopening then W.reveal(nil,0,scaler,scale) end
 	task.spawn(function()
 		while dim.Parent and list==mine do update() task.wait(2) end
 	end)

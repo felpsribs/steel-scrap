@@ -8,7 +8,7 @@ local Robot=require(steel:WaitForChild("Robot"))
 local W=require(script.Parent:WaitForChild("Widgets"))
 local R=require(script.Parent:WaitForChild("Resources"))
 local F,B,L,U=W.frame,W.button,W.label,UDim2.fromOffset
-local ink,plate,rim=Color3.fromHex("131416"),Color3.fromHex("25262A"),Color3.fromHex("50483E")
+local ink,plate,rim=W.ink,W.steel,W.edge
 local gold,paper,dim=W.hot,W.paper,W.dim
 local Forge={}
 local root,slot,quality,page,focus,detail
@@ -34,20 +34,21 @@ Run.RenderStepped:Connect(function()
 	end
 end)
 local function preview(parent,w,h,spec,key)
-	local well=F(parent,8,8,w-16,h,Color3.fromHex("674934"),7)
-	W.shade(well,Color3.fromHex("37373D"),Color3.fromHex("FFCE8B"),90)
-	for j=0,1 do
-		local x=j==0 and 9 or w-31
-		F(well,x,7,5,h-14,ink,2)
-		F(well,x+1,h*.2,3,h*.60,gold,2)
+	local well=F(parent,8,8,w-16,h,W.blue,9)
+	W.shade(well,Color3.fromHex("374375"),Color3.fromHex("81D9FF"),82)
+	local side=math.min(w-21,h)
+	W.screenPrint(well,(w-16-side)/2,(h-side)/2,side,side,W.ice,.31,true)
+	W.screenPrint(well,5,3,w-26,h-6,ink,.26)
+	for i=1,3 do
+		local pad=12+i*7
+		F(well,pad,h-4*i-1,w-16-2*pad,2,W.ice).BackgroundTransparency=.35+.13*i
 	end
-	for i=1,3 do F(well,20,h-4*i-3,w-56,1,ink).BackgroundTransparency=.5 end
 	local vp=W.make("ViewportFrame",well,{Name="Peca",BackgroundTransparency=1,Size=UDim2.fromScale(1,1),
-		Ambient=Color3.fromRGB(180,174,162),LightColor=Color3.fromRGB(255,231,197),LightDirection=Vector3.new(-.5,-.8,.75)})
+		Ambient=Color3.fromRGB(183,195,219),LightColor=Color3.fromRGB(255,245,229),LightDirection=Vector3.new(-.5,-.8,.75)})
 	local _,r=Robot.piece(W.make("WorldModel",vp),spec,key)
 	local cam=W.make("Camera",vp,{FieldOfView=35})
 	vp.CurrentCamera=cam
-	table.insert(cameras,{cam=cam,side=key:find("Left") and -1 or 1,dist=r*3.5*math.max(1,h/(w-44))})
+	table.insert(cameras,{cam=cam,side=key:find("Left") and -1 or 1,dist=r*3.0*math.max(1,h/(w-44))})
 	return well
 end
 local function recipe(d,entry,id)
@@ -92,10 +93,13 @@ function Forge.draw(gui,d,send,refresh)
 	Forge.clear()
 	local size=gui.AbsoluteSize
 	local scale=math.min(1.45,size.Y/420,size.X/475,math.max(.8,size.Y/740))
+	local compact=not detail and size.X>=560 and size.Y<432
+	if compact then scale=math.min(1,size.Y/312,size.X/690) end
 	local w,h=math.floor(size.X/scale),math.floor(size.Y/scale)
 	root=F(gui,0,0,w+1,h+1,ink)
 	root.Name,root.Active,root.ZIndex="Fabricacao",true,3
 	W.make("UIScale",root,{Scale=scale})
+	W.screenPrint(root,0,0,w,h,W.blue,.14)
 	local small=h<515
 	local width=math.min(1480,w-40)
 	local x=math.floor((w-width)/2)
@@ -124,7 +128,7 @@ function Forge.draw(gui,d,send,refresh)
 			refresh()
 		end)
 		local p=F(strip,px,py,paneW,paneH,plate,9)
-		W.line(p,rim)
+		W.plate(p,W.ice)
 		L(p,space>16 and tag or entry.name.."  •  "..tag,16,10,paneW-32,24,17,W.ice,W.code)
 		L(p,title,16,34,paneW-32,36,27,paper,W.black)
 		L(p,desc,16,72,paneW-32,49,17,dim,W.bold).TextWrapped=true
@@ -138,22 +142,21 @@ function Forge.draw(gui,d,send,refresh)
 		end,enabled and ink or dim)
 		return
 	end
-	local sw=math.floor((width+5)/7)
+	local sw=math.floor((width+9)/7)
 	for i,entry in C.Slots do
 		local active=i==slot
-		local btn=button(strip,"Encaixe"..i,"",(i-1)*sw,small and 51 or 65,sw-5,48,active and W.metal or plate,function()
+		local btn=button(strip,"Encaixe"..i,"",(i-1)*sw,small and 51 or 65,sw-9,compact and 51 or 49,active and W.ice or plate,function()
 			slot,quality,page=i,not C.kind(entry.key),1
 			refresh()
 		end)
-		if sw>118 then W.icon(btn,i,7,7,32,active and gold or dim) end
-		local pad=sw>118 and 41 or 3
-		L(btn,({"Cabeça","Peitoral","Braço E","Braço D","Perna E","Perna D","Núcleo"})[i],pad,3,sw-pad-9,39,17,active and gold or paper,W.bold,true)
-		if active then F(btn,0,45,sw-5,3,gold) end
+		local pad=sw>=112 and 46 or 5
+		if sw>=112 then W.icon(btn,i,5,5,38) end
+		L(btn,({"Cabeça","Peitoral","Braço E","Braço D","Perna E","Perna D","Núcleo"})[i],pad,5,sw-pad-14,39,18,active and ink or paper,W.code,true)
 	end
-	local rowY=small and 103 or 119
+	local rowY=small and 109 or 121
 	local kind=C.kind(entry.key)
 	local ids=quality and {2,3,4,5,0} or {unpack(C.Catalog[kind],2)}
-	local count=math.min(#ids,math.max(1,math.floor(width/(small and 280 or 254))))
+	local count=compact and 1 or math.min(#ids,math.max(1,math.floor(width/(small and 280 or 254))))
 	local pages=math.ceil(#ids/count)
 	for index,id in ids do
 		if focus=="Ampliar"..id or focus=="Receita"..id then page=math.ceil(index/count) end
@@ -165,7 +168,7 @@ function Forge.draw(gui,d,send,refresh)
 	L(strip,label,0,rowY,showHint and left-226 or left,45,21,gold,W.black)
 	if showHint then L(strip,"Em estoque / necessário",left-223,rowY,213,45,16,dim,W.bold,true) end
 	if kind then
-		button(strip,"Familia",quality and "Ver modelos" or "Ver qualidades",width-(pages>1 and 305 or 141),rowY,141,44,plate,function()
+		button(strip,"Familia",quality and "Ver modelos" or "Ver qualidades",width-(pages>1 and 311 or 141),rowY,141,compact and 50 or 44,plate,function()
 			quality,page=not quality,1
 			refresh()
 		end,W.ice)
@@ -176,45 +179,61 @@ function Forge.draw(gui,d,send,refresh)
 	end
 	if pages>1 then
 		for _,n in {-1,1} do
-			button(strip,"Pagina"..n,n<0 and "‹" or "›",n<0 and width-159 or width-48,rowY,48,44,W.metal,function()
+			button(strip,"Pagina"..n,n<0 and "‹" or "›",n<0 and width-159 or width-52,rowY,52,compact and 50 or 44,W.metal,function()
 				page=(page-1+n)%pages+1
 				refresh()
 			end)
 		end
-		L(strip,page.." / "..pages,width-111,rowY,63,44,17,paper,W.code,true)
+		L(strip,page.." / "..pages,width-107,rowY,55,44,17,paper,W.code,true)
 	end
-	local cw=math.min(436,math.floor((width+14)/count)-14)
-	local ch=math.min(665,h-rowY-58)
+	local cw=compact and width or math.min(436,math.floor((width+14)/count)-14)
+	local inset=compact and 59 or 52
+	local ch=math.min(665,h-rowY-inset-10)
 	local first=(page-1)*count+1
 	local visible=math.min(count,#ids-first+1)
 	for j=0,visible-1 do
 		local id=ids[first+j]
 		local spec,title,tag,desc,price,mats,has,ready=recipe(d,entry,id)
-		local card=F(strip,(width-visible*(cw+14)+14)/2+j*(cw+14),rowY+49,cw,ch,plate,10)
+		local card=F(strip,(width-visible*(cw+14)+14)/2+j*(cw+14),rowY+inset,cw,ch,plate,10)
 		card.Name="Cartao"..id
-		W.line(card,has and W.ice or rim)
-		local ph=ch-(small and 194 or 218)
-		local well=preview(card,cw,ph,spec,entry.key)
+		W.line(card,has and W.ice or rim,2)
+		W.shade(card,paper,Color3.fromHex("8FAAE0"),78)
+		local ph=compact and ch-16 or ch-(small and 194 or 218)
+		local artWidth=compact and math.floor(cw*.32) or cw
+		local well=preview(card,artWidth,ph,spec,entry.key)
 		local inspect=W.hit(well,function()
 			detail,focus=id,"Voltar"
 			refresh()
 		end)
 		inspect.Name="Ampliar"..id
 		if focus==inspect.Name and Input:GetLastInputType().Name:match("^Gamepad") then Gui.SelectedObject=inspect end
-		local badge=F(inspect,cw-60,5,31,26,ink,4)
-		L(badge,"+",0,0,31,26,21,paper,W.bold,true)
-		local baseline=ph-(small and 23 or 0)
-		if not small then L(card,tag,14,ph+11,cw-28,21,16,W.ice,W.code) end
-		L(card,title,14,baseline+32,cw-28,29,23,paper,W.black)
-		L(card,desc,14,baseline+62,cw-28,46,16,dim,W.bold).TextWrapped=true
+		local badge=F(inspect,artWidth-58,6,35,32,ink,8)
+		W.line(badge,W.ice)
+		L(badge,"+",4,4,27,24,24,W.ice,W.code,true)
 		local rows=R.requirements(d,price,mats,quality)
-		R.card(card,rows,cw,ch)
+		local bx,by,bw,bh=11,ch-55,cw-22,45
+		if compact then
+			-- Em paisagem, uma ficha por página mantém a prévia grande e os custos visíveis.
+			local x=artWidth+6
+			local span=cw-x-12
+			L(card,title,x,5,span,30,23,paper,W.black)
+			L(card,desc,x,36,span,ch-104,17,dim,W.bold).TextWrapped=true
+			bw,bh=math.floor(span*.43),52
+			bx,by=cw-12-bw,ch-62
+			R.card(F(card,x-10,ch-64,span-bw,58),rows,span-bw,110)
+		else
+			local baseline=ph-(small and 23 or 0)
+			if not small then L(card,tag,14,ph+11,cw-28,21,16,W.ice,W.code) end
+			L(card,title,14,baseline+32,cw-28,29,25,paper,W.black)
+			L(card,desc,14,baseline+62,cw-28,46,17,dim,W.bold).TextWrapped=true
+			R.card(card,rows,cw,ch)
+		end
 		local enabled=ready and not has
 		local txt=R.action(rows,has,ready,id)
-		local btn=button(card,"Receita"..id,txt,11,ch-55,cw-22,45,enabled and gold or ink,function()
+		local btn=button(card,"Receita"..id,txt,bx,by,bw,bh,enabled and gold or ink,function()
 			if enabled then send(quality and "Craft" or "ForgeModel",slot,id) end
 		end,enabled and ink or (has and W.ice or dim))
-		W.line(btn,enabled and gold or rim)
+		W.line(btn,enabled and gold or (has and W.ice or rim))
 	end
 end
 return Forge

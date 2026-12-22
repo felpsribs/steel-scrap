@@ -2,6 +2,14 @@
 
 Abra **Steel Scrap.rbxl** no Roblox Studio e inicie com **F5**. Esta revisão da Etapa 5 Polimento usa a oficina real e mantém o escopo anterior à etapa 6. O kit inicial mantém Gancho, Martelo, Impulso, Arranque, Mira, Couraça e Dínamo comuns, 45 CR e a pá original.
 
+## Arte da interface
+
+O sistema visual fica em `Widgets.luau`. O azul escuro dá contraste aos painéis, o ciano identifica seleções e o âmbar destaca a ação principal. A tipografia usa Bangers nos títulos de maior destaque, Montserrat em títulos de painel e Builder Sans nos textos e valores.
+
+Os 18 ícones originais do RoDesigner estão em [Arte/Arena.png](Arte/Arena.png), em uma grade de 6 × 3 células de 128 px. `Ferramentas/Gerar.luau` incorpora a versão compactada `Arte/Arena.b64` ao lugar e verifica o conteúdo após a serialização. O cliente lê a folha uma vez e compartilha a textura entre as telas.
+
+Com `C.ArenaAtlas = 0`, o cliente tenta criar a textura com `EditableImage`. Se isso não estiver disponível, o conjunto alternativo do UiLook assume os ícones. Para garantir a mesma arte em uma experiência publicada sem depender de `EditableImage`, importe o PNG sem redimensionar, informe o ID da imagem em `C.ArenaAtlas` de `src/ReplicatedStorage/Steel/Config.luau` e rode o gerador. O campo `C.Atlas` permanece reservado ao formato legado 4 × 4.
+
 ## Do menu à oficina
 
 A tela de entrada mostra seu robô na plataforma da oficina do mapa. Use **Jogar** ou Enter para entrar no Ferro Velho. Em **Configurações**, ajuste os sons do menu e a movimentação da câmera. No controle, navegue com o direcional, confirme com A e volte com B. As preferências valem para o menu atual. O HUD e os comandos de movimento voltam ao entrar. O menu não se repete após a morte nem na transferência ou no retorno de um duelo.
