@@ -10,6 +10,9 @@ try {
         & $Lune run ("Ferramentas/" + $test.BaseName)
         if ($LASTEXITCODE -ne 0) { throw "Falha em $($test.Name)" }
     }
+    # A sala reservada precisa de outra instância dos serviços simulados.
+    & $Lune run Ferramentas/Testar --sala
+    if ($LASTEXITCODE -ne 0) { throw "Falha na chegada à sala PvP." }
     Write-Output ("Aprovação local em " + $tests.Count + " suítes.")
 } finally {
     Pop-Location

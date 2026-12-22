@@ -7,8 +7,8 @@ local Gui=game:GetService("GuiService")
 local Input=game:GetService("UserInputService")
 local F,L,H=W.frame,W.label,Color3.fromHex
 local HUD={}
-local black,graph,edge,white=H("080E18"),H("1C2837"),H("536373"),H("FFFCF2")
-local red,gold,cyan=H("FF454D"),H("FFD524"),H("42E4F6")
+local black,graph,edge,white=H("10161E"),H("202D39"),H("52606B"),H("F8F5EC")
+local red,gold,cyan=H("FF8978"),H("FFB638"),H("53EAF0")
 local motion,auto=true,true
 local settings
 local function gamepad() return Input:GetLastInputType().Name:match("^Gamepad") end
@@ -92,133 +92,119 @@ local function pictogram(parent,name,x,y,size)
 			box(32-12*s,44,23,5,gold,1,45*s)
 			box(32-20*s,52,5,11,red,1,45*s)
 		end
-	elseif name=="Jogar" then
-		-- Duas metades do triângulo de reprodução, com a ponta no centro.
-		for i=0,1 do
-			local p=box(33,18+i*28,48,28,black)
-			local kp=NumberSequenceKeypoint.new
-			W.make("UIGradient",p,{Rotation=i==0 and -59.74 or 59.74,
-				Transparency=NumberSequence.new({kp(0,0),kp(.496,0),kp(.504,1),kp(1,1)})})
-		end
 	end
 end
 
-local function tab(parent,name,x,y,w,h,label,col,fn)
-	local primary=name=="Jogar"
+local function modeButton(parent,name,x,y,w,h,detail,fn)
+	local career=name=="Carreira"
 	local b=hit(parent,name,x,y,w,h,fn)
-	plate(b,0,3,w,h,black)
-	plate(b,2,1,w-4,h-3,primary and H("A9560B") or edge)
-	plate(b,3,0,w-6,h-6,primary and H("FFF4A4") or H("8294A5"))
-	plate(b,3,3,w-6,h-9,primary and gold or graph)
-	local small=w<112
-	local side=primary and math.floor(h*.41) or math.floor(h*.56)
-	local show=primary or not small
-	local pad=math.floor(h*.20)
-	local start=pad
-	if show then
-		pictogram(b,name,pad+2,math.floor((h-side-5)/2),side)
-		start=pad+side+(primary and 10 or 5)
+	local fill=career and gold or graph
+	local border=career and H("FFD689") or edge
+	local color=career and black or white
+	-- A mesma inclinação liga as duas chapas. Os alvos de toque não se cruzam.
+	plate(b,0,2,w,h-2,black,8)
+	plate(b,0,0,w,h-2,border,8)
+	plate(b,1,1,w-2,h-4,fill,8)
+	local icon=h>=56 and 32 or 24
+	local showIcon=w>=127 or (not career and w>=102)
+	local left=showIcon and icon+19 or 10
+	if showIcon then pictogram(b,name,12,math.floor((h-icon)/2)-1,icon) end
+	local span=w-left-11
+	local twoLines=h>=50 and span>=(career and 80 or 60)
+	local title=L(b,career and "CARREIRA" or "PvP",left,twoLines and 4 or 0,span,
+		twoLines and h-25 or h-2,h>=56 and 21 or 17,color,W.black,not twoLines)
+	title.Name="Legenda"..name
+	if twoLines then
+		L(b,detail,left,h-23,span,17,13,career and H("53330C") or cyan,W.bold).Name="Detalhe"..name
 	end
-	if not primary then
-		plate(b,math.floor(w*.2),h-9,math.floor(w*.6),3,col,2)
-	else
-		for i=0,1 do plate(b,w-pad-5-i*6,h*.24,6,h*.39,H("ED9D12"),2) end
-	end
-	local size=primary and math.floor(h*.43) or math.floor(h*.36)
-	local text=L(b,label,start,0,w-start-pad-(primary and 18 or 0),h-4,size,primary and black or white,W.black,true)
-	text.Name="Legenda"..name
 	return b
 end
-local function railButton(parent,name,x,y,w,h,fn)
-	local button=hit(parent,name,x,y,w,h,fn)
-	plate(button,0,3,w,h-3,black)
-	plate(button,1,0,w-2,h-4,edge)
-	plate(button,2,2,w-4,h-7,graph)
-	plate(button,2,2,w*.25,h-7,red)
-	local side=math.min(h*.96,w*.80)
-	pictogram(button,name,(w-side)/2+2,(h-side)/2-2,side)
-	return button
-end
--- Um único alvo de toque para as duas linhas, com a carga logo abaixo da sucata.
-local function balance(parent,width,compact,margin,n,cap,credits,counter,open)
-	local w=compact and 118 or 136
-	local h=compact and 74 or 96
-	local top=compact and 5 or 8
-	local bar=hit(parent,"Saldo",width-w-margin,top,w,h,open)
-	F(bar,0,0,w,h,H("10161E"),7).BackgroundTransparency=.035
-	W.line(bar,H("344454"))
-	local pad=compact and 6 or 9
-	local icon=compact and 25 or 32
-	local start=pad+icon+5
+
+-- Saldo e inventário abrem o mesmo painel. A câmera fica livre entre o
+-- contador e os destinos, inclusive quando os botões do celular sobem.
+local function resources(rail,sw,compact,margin,n,cap,counter,credits,open)
+	local w=compact and 136 or 164
+	local h=compact and 68 or 82
+	local top=compact and 6 or 8
+	local x=sw-w-margin
+	local full=n>=cap
+	local function inventory() open("Tools") end
+	local bar=hit(rail,"Saldo",x,top,w,h,inventory)
+	local bg=F(bar,0,0,w,h,black,7)
+	bg.BackgroundTransparency=.06
+	W.line(bg,full and red or edge)
+	local pad=compact and 8 or 10
+	local icon=compact and 22 or 26
+	local start=pad+icon+7
 	local span=w-start-pad
-	local split=compact and 41 or 53
-	local fs=compact and 15 or 18
-	R.icon(bar,6,pad,compact and 4 or 6,icon)
-	local amount=L(bar,"",start,3,span,compact and 25 or 33,fs,white,W.code)
+	local y=compact and 30 or 36
+	local fs=compact and 16 or 19
+	R.icon(bar,6,pad,4,icon)
+	local amount=L(bar,"",start,2,span,y-3,fs,full and red or white,W.code)
 	amount.Name="TotalSucata"
 	counter("scrap",amount,n)
-	local thick=compact and 4 or 5
 	local track=w-2*pad
-	local y=split-thick-(compact and 5 or 7)
-	F(bar,pad,y,track,thick,H("2D3B47"),3).Name="Trilho"
-	if n>0 then
-		F(bar,pad,y,math.max(thick,track*math.min(1,n/cap)),thick,n>=cap and red or cyan,3).Name="Carga"
+	F(bar,pad,y,track,5,H("364552"),2).Name="Trilho"
+	local function length(count)
+		return count>0 and math.max(3,track*math.min(1,count/cap)) or 0
 	end
-	F(bar,pad,split,track,1,H("293845"))
+	local load=F(bar,pad,y,length(n),5,full and red or cyan,2)
+	load.Name="Carga"
+	for i=1,3 do F(bar,pad+math.floor(track*i/4),y,2,5,black) end
+	local split=y+8
 	R.icon(bar,0,pad,split+math.floor((h-split-icon)/2),icon)
-	local value=L(bar,"",start,split,span,h-split,fs,W.hot,W.code)
+	local value=L(bar,"",start,split,span,h-split,fs,gold,W.code)
 	value.Name="TotalCreditos"
 	counter("credits",value,credits)
-	return h+top
+	local by=top+h+6
+	local side=compact and 44 or 48
+	local bw=w-side-6
+	local bag=hit(rail,"Inventário",x,by,bw,side,inventory)
+	local face=F(bag,0,0,bw,side,full and H("532A25") or graph,6)
+	W.line(face,full and red or edge)
+	local size=compact and 23 or 29
+	pictogram(bag,"Inventário",5,(side-size)/2,size)
+	local text=full and "Vender" or "Mochila"
+	L(bag,text,7+size,0,bw-size-12,side,compact and 13 or 15,white,W.bold,true).Name="AcaoMochila"
+	local gear=hit(rail,"Ajustes",sw-margin-side,by,side,side,function() open("Settings") end)
+	W.line(F(gear,0,0,side,side,graph,6),edge)
+	pictogram(gear,"Ajustes",9,9,side-18)
+	bar.NextSelectionDown=bag
+	bag.NextSelectionUp,gear.NextSelectionUp=bar,bar
+	bag.NextSelectionRight,gear.NextSelectionLeft=gear,bag
+	return by+side,bag,gear,function(count,money)
+		load.Size=UDim2.fromOffset(length(count),5)
+		counter("scrap",amount,count)
+		counter("credits",value,money)
+	end
 end
-function HUD.draw(parent,rail,size,jump,n,cap,credits,counter,open,duel)
+
+function HUD.draw(parent,rail,size,jump,n,cap,credits,counter,open,duel,chapter,elo)
 	local sw,sh=size.X,size.Y
 	local compact=sh<480 or sw<840
-	local margin=compact and 7 or 12
-	local bottom=balance(rail,sw,compact,margin,n,cap,credits,counter,function() open("Tools") end)
-	local rh=compact and 44 or 66
-	local rw=compact and 54 or 79
-	local rx,ry=sw-margin-rw,bottom+8
-	-- Em telas muito baixas, preserve a área de toque do pulo à direita.
-	local across=jump and ry+rh*2+10>jump.y
-	local right=sw-margin
-	if across and ry+rh+4>jump.y then right=math.min(right,jump.x-8) end
-	local bag=railButton(rail,"Inventário",across and right-2*rw-6 or rx,ry,rw,rh,function() open("Tools") end)
-	local gear=railButton(rail,"Ajustes",across and right-rw or rx,across and ry or ry+rh+6,rw,rh,function() open("Settings") end)
-	local available=sw-2*margin
+	local margin=compact and 8 or 12
+	local bottom,bag,gear,update=resources(rail,sw,compact,margin,n,cap,counter,credits,open)
+	local gap=compact and 6 or 10
+	local total=math.min(sw-2*margin,compact and 306 or 384)
+	local base=sh-margin
 	if jump then
-		-- Reserva espaço simétrico para o analógico e para o pulo em paisagem.
-		available=math.min(available,sw*.64,2*(jump.x-sw/2-10))
+		local room=math.floor(math.min(sw*.6,2*(jump.x-sw/2-12)))
+		if room<220 then base=math.min(base,jump.y-10)
+		else total=math.min(total,room) end
 	end
-	local gap=compact and 5 or 12
-	local lift=compact and 10 or 28
-	local maxW=compact and 405 or 546
-	local raised=jump and available<252
-	if raised then available=sw-2*margin end
-	local total=math.min(maxW,available)
-	local main=math.floor(total*.435)
-	local wing=math.floor((total-main-2*gap)/2)
-	local center=math.floor((sw-main)/2)
-	local h=compact and 54 or 82
-	local smallH=compact and 44 or 62
-	local base=sh-margin-4
-	if raised then base=math.min(base,jump.y-9) end
-	local y=base-h-lift
-	local career=tab(parent,"Carreira",center-gap-wing,base-smallH,wing,smallH,"CARREIRA",gold,function() duel("Campaign") end)
-	local play=tab(parent,"Jogar",center,y,main,h,"JOGAR",gold,function() duel("Home") end)
-	local pvp=tab(parent,"PvP",center+main+gap,base-smallH,wing,smallH,"PvP",cyan,function() duel("PvP") end)
-	play.NextSelectionLeft,play.NextSelectionRight=career,pvp
-	career.NextSelectionRight,pvp.NextSelectionLeft=play,play
-	gear.NextSelectionDown,pvp.NextSelectionUp=pvp,gear
-	if across then
-		bag.NextSelectionRight,gear.NextSelectionLeft=gear,bag
-		bag.NextSelectionDown=play
-	else
-		bag.NextSelectionDown,gear.NextSelectionUp=gear,bag
-	end
-	local hintW=math.min(256,sw-2*(margin+rw+10))
-	return math.floor((sw-hintW)/2),y-(compact and 49 or 58),hintW,bottom
+	local h=compact and (total>=286 and sh>=300 and 52 or 46) or 62
+	local y=base-h
+	local x=math.floor((sw-total)/2)
+	local primary=math.floor((total-gap)*.56)
+	local career=modeButton(parent,"Carreira",x,y,primary,h,chapter,function() duel("Campaign") end)
+	local versus=modeButton(parent,"PvP",x+primary+gap,y,total-gap-primary,h,elo.." pts",function() duel("PvP") end)
+	career.NextSelectionRight,versus.NextSelectionLeft=versus,career
+	career.NextSelectionUp,versus.NextSelectionUp=bag,gear
+	bag.NextSelectionDown,gear.NextSelectionDown=career,versus
+	local hintW=math.min(238,total)
+	return math.floor((sw-hintW)/2),y-40,hintW,bottom,update
 end
+function HUD.motionEnabled() return motion end
 
 function HUD.clear()
 	if settings then settings:Destroy() settings=nil Gui.SelectedObject=nil end

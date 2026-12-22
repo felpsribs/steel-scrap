@@ -63,7 +63,7 @@ local function recipe(d,entry,id)
 		has,ready=C.owns(d,key,id),C.missing(d,item)==""
 		tag=item.skill and item.skill.name or "Suspensão"
 	else
-		local plan=id==0 and C.Recipe or C.Plans[id]
+		local plan=id==0 and C.refinePlan(d,key) or C.Plans[id]
 		price,materials=plan.price,{plan.cost}
 		ready=C.count(d)>=plan.cost and d.credits>=price
 		tag=entry.model
@@ -78,7 +78,7 @@ local function recipe(d,entry,id)
 			local _,weights,total=C.refine(d,key)
 			local odds={}
 			for t,n in ipairs(weights) do
-				if n>0 then table.insert(odds,C.Rarities[t].name.." "..math.round(100*n/total).."%") end
+				if n>0 then table.insert(odds,C.Rarities[t].name.." "..string.format("%.1f%%",100*n/total):gsub("%.0%%","%%"):gsub("%.",",")) end
 			end
 			title="Refinaria"
 			tag="Sorteio sem repetição"
@@ -87,6 +87,10 @@ local function recipe(d,entry,id)
 		end
 	end
 	return spec,title,tag,desc,price,materials,has,ready
+end
+local function order(send,quality,slot,id,price)
+	if quality and id==0 then send("Craft",slot,0,nil,price)
+	else send(quality and "Craft" or "ForgeModel",slot,id) end
 end
 function Forge.draw(gui,d,send,refresh)
 	Forge.clear()
@@ -134,7 +138,7 @@ function Forge.draw(gui,d,send,refresh)
 		local enabled=ready and not has
 		local txt=R.action(rows,has,ready,detail)
 		button(p,"AcaoPeca",txt,15,paneH-61,paneW-30,47,enabled and gold or ink,function()
-			if enabled then send(quality and "Craft" or "ForgeModel",slot,detail) end
+			if enabled then order(send,quality,slot,detail,price) end
 		end,enabled and ink or dim)
 		return
 	end
@@ -212,7 +216,7 @@ function Forge.draw(gui,d,send,refresh)
 		local enabled=ready and not has
 		local txt=R.action(rows,has,ready,id)
 		local btn=button(card,"Receita"..id,txt,11,ch-55,cw-22,45,enabled and gold or ink,function()
-			if enabled then send(quality and "Craft" or "ForgeModel",slot,id) end
+			if enabled then order(send,quality,slot,id,price) end
 		end,enabled and ink or (has and W.ice or dim))
 		W.line(btn,enabled and gold or rim)
 	end

@@ -73,9 +73,9 @@ local ok,_,grade=E.act(d,"Craft",2,0,rng)
 assert(not ok and grade==nil and d.credits==12 and C.count(d)==5 and d.bag.Torso[5]==1)
 -- Refinaria: sem escolha consome a mais barata; com a raridade escolhida, ela vai primeiro.
 d=E.load()
-d.scrap,d.credits={10,0,5,0,0},24
+d.scrap,d.credits={10,0,9,0,0},48
 assert(E.act(d,"Craft",2,0,rng))
-assert(d.scrap[1]==5 and d.scrap[3]==5)
+assert(d.scrap[1]==5 and d.scrap[3]==9)
 local refined=d.bag.Torso
 assert(E.act(d,"Craft",2,0,rng,3))
 assert(d.scrap[1]==5 and d.scrap[3]==0)
@@ -87,6 +87,40 @@ assert(E.act(d,"Craft",3,0,rng,3) and C.count(d)==0) -- completa com a mais bara
 d.scrap,d.credits={5,0,0,0,0},12
 for _,bad in {0,6,1.5,"3",0/0,true} do assert(not E.act(d,"Craft",3,0,rng,bad)) end
 assert(C.count(d)==5 and d.credits==12)
+-- Percorrer todas as ordens de sorteio com sucata comum. O caminho
+-- garantido mais caro precisa custar ao menos o projeto lendário.
+do
+	local paths,maxCredits,maxScrap=0,0,0
+	local function visit(state,draws,credits,units)
+		if draws==4 then
+			paths+=1
+			assert(state.bag.Head[5]==1)
+			return
+		end
+		local plan=C.refinePlan(state,"Head")
+		local cost=credits+plan.price
+		local used=units+plan.cost
+		state.credits,state.scrap[1]=plan.price,plan.cost
+		local _,weights=C.refine(state,"Head")
+		local at=1
+		for tier,weight in weights do
+			if weight>0 then
+				local copy=E.load(state)
+				local ok,_,obtained=E.act(copy,"Craft",1,0,{NextInteger=function()return at end})
+				assert(ok and obtained==tier and C.count(copy)==0 and copy.credits==0)
+				if tier==5 then
+					maxCredits,maxScrap=math.max(maxCredits,cost),math.max(maxScrap,used)
+					if draws==3 then assert(plan==C.Plans[5]) end
+				end
+				visit(copy,draws+1,cost,used)
+				at+=weight
+			end
+		end
+	end
+	visit(E.load(),0,0,0)
+	assert(paths==24 and maxCredits>C.Plans[5].price and maxScrap>C.Plans[5].cost)
+	print("PASS | Refinaria",paths,"ordens, teto até lendária",maxCredits,"CR e",maxScrap,"sucatas")
+end
 -- Primeira vitória: bônus único por rival, gravado no perfil. Perfil antigo migra.
 d=E.load({version=1,credits=0,scrap={0,0,0,0,0}})
 assert(#d.firsts==#C.Foes and not d.firsts[4])

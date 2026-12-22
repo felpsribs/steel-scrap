@@ -150,6 +150,23 @@ db.time+=65
 assert(P.save(p,d,false) and db.bank.p13.expires==db.time+C.Saving.lease)
 assert(not db.bank.p13.data.pass and not db.bank.p13.data.online and not db.bank.p13.data.canBuyPass)
 
+-- Uma gravação lenta agrega todas as solicitações feitas enquanto estava pendente.
+do
+	local pilot=user(88)
+	local state=P.open(pilot)
+	db.pause=true
+	local writes=db.reads
+	local thread=coroutine.create(function() assert(P.save(pilot,state,false)) end)
+	assert(coroutine.resume(thread) and coroutine.status(thread)=="suspended")
+	for i=1,2 do
+		E.reward(state,true,i,false)
+		assert(not P.save(pilot,state,false))
+	end
+	assert(coroutine.resume(thread) and coroutine.status(thread)=="dead")
+	assert(db.reads==writes+2 and db.bank.p88.data.credits==520 and db.bank.p88.data.firsts[2])
+	assert(P.save(pilot,state,true))
+	print("PASS | Duas vitórias durante autosave, uma atualização adicional antes de sair")
+end
 -- A saída chega durante um autosave. O fechamento deve vencer com a última foto do perfil.
 db.pause=true
 local write=coroutine.create(function() assert(P.save(p,d,false)) end)

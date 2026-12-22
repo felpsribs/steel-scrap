@@ -8,15 +8,29 @@ function L.ticket(p,d,now)
   gear+=d.parts[slot.key]
   if C.model(d,slot.key)~="Base" then gear+=C.PvP.modelWeight end
  end
- return {uid=p.UserId,elo=d.elo,gear=gear/#C.Slots,since=now}
+ local stats=C.stats(d)
+ local arms=(P.armWeight[C.model(d,"LeftArm")]+P.armWeight[C.model(d,"RightArm")])/2
+ return {uid=p.UserId,elo=d.elo,gear=gear/#C.Slots,since=now,
+  attack=stats.damage*arms/math.max(.01,C.duration(stats,{time=1})),
+  durability=stats.hp/(1-stats.defense/100),speed=stats.speed}
+end
+local function within(a,b,ratio)
+ return a and b and math.max(a,b)<=math.min(a,b)*ratio
+end
+-- Os limites físicos não aumentam com o tempo. Também valem na sala de destino.
+function L.compatible(a,b)
+ return a.uid~=b.uid and math.abs(a.elo-b.elo)<=P.maxGap and math.abs(a.gear-b.gear)<=P.gearGap
+  and within(a.attack,b.attack,P.attackRatio) and within(a.durability,b.durability,P.durabilityRatio)
+  and within(a.speed,b.speed,P.speedRatio)
 end
 function L.distance(a,b,now)
- if a.uid==b.uid then return end
+ if not L.compatible(a,b) then return end
  local gap=math.abs(a.elo-b.elo)
  local gear=math.abs(a.gear-b.gear)
  local wait=math.max(0,now-math.max(a.since,b.since))
- if gap>math.min(P.maxGap,P.gap+wait*P.widen) or gear>P.gearGap then return end
- return gap+gear*P.gap
+ if gap>math.min(P.maxGap,P.gap+wait*P.widen) then return end
+ local strength=math.abs(math.log(a.attack/b.attack))+math.abs(math.log(a.durability/b.durability))
+ return gap+(gear+strength)*P.gap
 end
 local function recent(d,uid,now)
  return now-(d.recent["u"..uid] or -math.huge)<P.rematch

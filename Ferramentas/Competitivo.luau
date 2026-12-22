@@ -30,9 +30,19 @@ local function map()
   if v then self:SetAsync(k,v) end
   return v
  end
- function m:GetRangeAsync()
+ function m:GetRangeAsync(direction,limit,after)
+  assert(direction==r.Enum.SortDirection.Ascending and limit<=100)
   local rows={}
   for k,v in pairs(self) do if type(v)=="table" then table.insert(rows,{value=table.clone(v),key=k,sortKey=v.since}) end end
+  table.sort(rows,function(l,h)
+   if l.sortKey==h.sortKey then return l.key<h.key end
+   return l.sortKey<h.sortKey
+  end)
+  if after then
+   while rows[1] and (rows[1].sortKey<after.sortKey or
+    (rows[1].sortKey==after.sortKey and rows[1].key<=after.key)) do table.remove(rows,1) end
+  end
+  while #rows>limit do table.remove(rows) end
   return rows
  end
  return m
@@ -152,3 +162,71 @@ lonely.arrive(b,y)
 advance(C.PvP.arrival+1)
 assert(b.failed and count==1 and b.to=="public")
 print("PASS | Dois lobbies, fila sem bot, mesma sala, reserva de uso único, intruso e expiração")
+
+-- A interrupção antes da segunda chegada sai da reserva uma única vez.
+local lost={Parent=players,UserId=11}
+rooms:SetAsync("respawn",{a=11,b=12})
+local waiting=lobby("respawn")
+modules.Fight.fail=function(p,t,msg) p.failed=msg waiting.remove(p,t) end
+waiting.arrive(lost,x)
+assert(waiting.locked(lost) and waiting.cancelArrival(lost))
+assert(not waiting.cancelArrival(lost) and not waiting.locked(lost))
+advance(C.PvP.arrival+10)
+assert(lost.to=="public" and lost.failed)
+print("PASS | Espera interrompida, retorno ao pátio sem bloqueio")
+
+-- A proteção não desaparece com o tempo. Quem tem peças iguais ainda pode lutar.
+for _,test in {{"Pistao",1,1},{"Base",5,4},{"Pistao",4,4},{"Broca",1,1}} do
+ local d=E.load()
+ for i,key in {"LeftArm","RightArm"} do
+  d.parts[key]=test[i+1]
+  d.bag[key][test[i+1]]=1
+  d.models[key]=test[1]
+  d.forged[key][test[1]]=true
+ end
+ local t=L.ticket(a,d,0)
+ assert(not L.distance(t,L.ticket(b,E.load(),0),10000))
+ assert(L.distance(t,L.ticket(b,d,0),0)==0)
+end
+print("PASS | Proteção do kit inicial por força, inclusive após espera longa")
+
+local function stress(n,separate)
+ tickets=map()
+ local reads,units=0,0
+ local read=tickets.GetRangeAsync
+ function tickets:GetRangeAsync(...)
+  local rows=read(self,...)
+  reads+=1
+  units+=math.max(1,#rows)
+  return rows
+ end
+ modules.Fight.fail=function(_,_,msg) error(msg) end
+ local shared=lobby()
+ local joined={}
+ local function enter(i,elo,tier)
+  local p,t={UserId=i,Parent=players},{}
+  local d=E.load()
+  d.elo=elo
+  for _,slot in C.Slots do d.parts[slot.key]=tier d.bag[slot.key][tier]=1 end
+  local q=separate and lobby() or shared
+  q.enqueue(p,t,d)
+  table.insert(joined,{q,p,t})
+  return p
+ end
+ for i=0,n-1 do enter(i+1,50+310*(i%20),1+2*math.floor(i/20)) end
+ reads,units=0,0
+ advance(60)
+ assert(reads<=12*(separate and n or 1) and units+12*n<=1000+120*n)
+ for _,v in joined do assert(not v[2].to) end
+ print("PASS | Fila",n,separate and "servidores separados" or "um servidor",reads,"consultas",units,"unidades de leitura em 60 s")
+ local u,v=enter(n+1,6800,3),enter(n+2,6800,3)
+ for _=1,20 do
+  advance(5)
+  if u.to and v.to then break end
+ end
+ assert(u.to and u.to==v.to,"O cursor não alcançou o par final")
+ for _,row in joined do row[1].remove(row[2],row[3]) end
+ advance(6)
+end
+for _,n in {30,60} do stress(n,false) stress(n,true) end
+print("PASS | Última dupla alcançada em todas as filas, sem remover os primeiros")

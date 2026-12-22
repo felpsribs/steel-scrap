@@ -61,6 +61,18 @@ C.Paints = {rgb(236,95,32),rgb(21,179,189),rgb(248,189,43),rgb(205,48,55),rgb(13
 -- O jogador já recebe todas as peças comuns. A refinaria sempre gera ao menos uma incomum.
 C.Recipe = {cost=5,price=12, odds={0,490,360,125,25}}
 C.Plans = {{cost=2,price=4},{cost=7,price=20},{cost=14,price=53},{cost=23,price=105},{cost=32,price=240}}
+-- A primeira tentativa continua acessível. A última qualidade tem o mesmo
+-- custo da receita direta, inclusive se for uma das mais baratas.
+local refining={C.Recipe,{cost=9,price=36},{cost=16,price=90}}
+function C.refinePlan(d,key)
+ local missing,last=0,nil
+ for tier=2,5 do
+  if d.bag[key][tier]==0 then missing+=1 last=tier end
+ end
+ if missing==0 then return C.Recipe end
+ local step=refining[5-missing]
+ return step or C.Plans[last]
+end
 C.Leagues = {{0,"Bronze"},{75,"Prata"},{210,"Ouro"},{475,"Campeão"}}
 C.Respawn = 11
 C.VeinChance = .065
@@ -198,9 +210,10 @@ function C.scrapUse(d,amount,preferred)
  return use,quality
 end
 function C.refine(d,key,preferred)
- local use,quality=C.scrapUse(d,C.Recipe.cost,preferred)
+ local plan=C.refinePlan(d,key)
+ local use,quality=C.scrapUse(d,plan.cost,preferred)
  local weights,total={0,0,0,0,0},0
- local minimum=1+math.floor(quality/C.Recipe.cost)
+ local minimum=1+math.floor(quality/plan.cost)
  for tier,w in ipairs(C.Recipe.odds) do
   local t=math.max(minimum,tier)
   if d.bag[key][t]==0 then weights[t]+=w total+=w end
@@ -232,6 +245,11 @@ C.PvP={
  initial=1000, k=32, divisor=400, floor=0, ceiling=9999,
  ranks={{0,"Bronze"},{1100,"Prata"},{1300,"Ouro"},{1550,"Campeão"}},
  modelWeight=.5, gap=100, maxGap=300, widen=5, gearGap=1, offer=45,
+ -- Diferenças máximas entre adversários, relativas ao conjunto mais fraco.
+ attackRatio=1.20, durabilityRatio=1.22, speedRatio=1.30,
+ -- Índices provisórios para braços comuns, calibrados contra o kit inicial.
+ armWeight={Base=1,Marreta=1.12,Broca=1.26,Pistao=1.32},
+ rowsPerPlayer=5, pageLimit=100,
  rematch=900, minHits=2, poll=5, ticketLife=28, transfer=85, arrival=50,
  top=10, cache=45,
 }

@@ -12,6 +12,7 @@ local remote, api
 local rng = Random.new()
 local rooms, playing, lastInput = {}, {}, {}
 local waiting = {}
+local stopping=false
 local FOES, MOVES, RULES = C.Foes, C.Moves, C.Combat
 local function now()
 	return workspace:GetServerTimeNow()
@@ -383,7 +384,15 @@ function Fight.busy(player)
 	return waiting[player] ~= nil or playing[player] ~= nil or api.locked(player)
 end
 
-function Fight.remove(player)
+-- Parada coletiva não é abandono. Resolver todas as salas antes de fechar perfis.
+function Fight.shutdown()
+	stopping=true
+	for room in pairs(rooms) do
+		finish(room,decided(room) and finalWinner(room) or nil)
+	end
+end
+
+function Fight.remove(player,interrupted)
 	lastInput[player] = nil
 	if waiting[player] then
 		api.dequeue(player,waiting[player])
@@ -395,21 +404,22 @@ function Fight.remove(player)
 		-- Luta decidida: vale o placar final, inclusive para quem saiu no replay.
 		-- Luta indefinida: finish aplica o W.O. a quem ficou.
 		local winner = room[1].player == player and 2 or 1
-		if decided(room) then winner = finalWinner(room) end
-		finish(room, winner, player)
+		if decided(room) then winner = finalWinner(room)
+		elseif interrupted then winner=nil end
+		finish(room, winner, if interrupted then nil else player)
 	end
 end
 
 -- Apenas o pareador do servidor consegue iniciar um PvP.
 function Fight.pair(a,b,ta,tb)
-	if a==b or not ta or not tb or waiting[a]~=ta or waiting[b]~=tb then return false end
+	if stopping or a==b or not ta or not tb or waiting[a]~=ta or waiting[b]~=tb then return false end
 	if not api.available(a) or not api.available(b) then return false end
 	waiting[a],waiting[b]=nil,nil
 	begin(a,b,1)
 	return true
 end
 function Fight.await(p,t)
-	if playing[p] or waiting[p] then return false end
+	if stopping or playing[p] or waiting[p] then return false end
 	waiting[p]=t
 	send(p,{kind="Queue",transfer=true})
 	return true
@@ -421,6 +431,7 @@ function Fight.fail(p,t,reason)
 end
 
 function Fight.handle(player, action, param)
+	if stopping then return end
 	-- Um cancelamento atrasado da busca nunca abandona uma luta já iniciada.
 	if action == "CancelSearch" then
 		if waiting[player] and not waiting[player].moving then

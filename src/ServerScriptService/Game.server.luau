@@ -16,6 +16,7 @@ Profiles.confirmed=Board.publish
 local world=require(script.Parent.World).load()
 local demo=workspace:FindFirstChild("RebiteEditor")
 if demo then demo:Destroy() end
+local stopping=false
 local remote=Instance.new("RemoteEvent")
 remote.Name="Channel"
 local rng=Random.new()
@@ -108,7 +109,7 @@ Fight.init(remote,{
 				messages[i]=(quit and (i==winner and "W.O.  " or "Abandono  ") or "")..text
 				commit(p,d)
 			end
-			QP.finished(p)
+			if not stopping then QP.finished(p) end
 		end
 		return messages
 	end,
@@ -407,7 +408,11 @@ local function join(p)
 		local hrp=char:WaitForChild("HumanoidRootPart",10)
 		if not hum or not hrp or p.Character~=char or records[p]~=d then return end
 		hum.Died:Connect(function()
-			if p.Character==char and records[p]==d then busy[p]=nil Fight.remove(p) end
+			if p.Character==char and records[p]==d then
+				busy[p]=nil
+				-- A reserva ainda existe antes de Fight.remove apagar a espera.
+				if not QP.cancelArrival(p) then Fight.remove(p) end
+			end
 		end)
 		-- O posicionamento padrão do spawn pode sobrescrever um PivotTo imediato.
 		task.wait()
@@ -424,15 +429,16 @@ local function join(p)
 		end)
 	end
 end
-local function leave(p)
-	Fight.remove(p)
+local function leave(p,reason)
+	local interrupted=stopping or (reason~=nil and reason==Enum.PlayerExitReason.PlatformKick)
+	Fight.remove(p,interrupted)
 	QP.left(p)
 	local d=records[p]
 	records[p],zones[p],locks[p],busy[p],joined[p]=nil,nil,nil,nil,nil
 	if d then Profiles.save(p,d,true) end
 end
-remote.OnServerEvent:Connect(function(p,cmd,a,b,c)
-	if not records[p] or type(cmd)~="string" then return end
+remote.OnServerEvent:Connect(function(p,cmd,a,b,c,quotedPrice)
+	if stopping or not records[p] or type(cmd)~="string" then return end
 	-- O cliente avisa uma vez que anima a pá localmente pelos atributos DigStart/DigTime.
 	if cmd=="ShovelAnim" then locks[p].ShovelAnim=true return end
 	if cmd=="QTE" then
@@ -506,6 +512,15 @@ remote.OnServerEvent:Connect(function(p,cmd,a,b,c)
 		notice(p,"Conferindo sua Pá de Aço. Aguarde um instante.")
 		return
 	end
+	-- Uma segunda ativação de um cartão antigo não autoriza o novo preço.
+	if cmd=="Craft" and b==0 and E.index(a,#C.Slots) then
+		local plan=C.refinePlan(records[p],C.Slots[a].key)
+		if quotedPrice~=plan.price then
+			sync(p)
+			notice(p,"A receita mudou. Confira o custo antes de refinar.")
+			return
+		end
+	end
 	-- c só vale em Craft: raridade de sucata preferida na refinaria (1 a 5, opcional).
 	local ok,msg,tier=E.act(records[p],cmd,a,b,rng,cmd=="Craft" and c or nil)
 	if ok then
@@ -531,6 +546,8 @@ task.spawn(function()
 	end
 end)
 game:BindToClose(function()
+	stopping=true
+	Fight.shutdown()
 	for p in pairs(records) do task.spawn(leave,p) end
 	Profiles.flush()
 end)

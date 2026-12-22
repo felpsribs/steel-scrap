@@ -177,7 +177,7 @@ function E.act(d,cmd,a,b,rng,c)
 		if b>0 and counts[b]>0 then
 			return false,"Você já tem essa peça. Abra Montagem para equipá-la."
 		end
-		local recipe=b==0 and C.Recipe or C.Plans[b]
+		local recipe=b==0 and C.refinePlan(d,key) or C.Plans[b]
 		if C.count(d)<recipe.cost then return false,"Faltam "..(recipe.cost-C.count(d)).." unidades de sucata." end
 		if d.credits<recipe.price then return false,"Faltam "..(recipe.price-d.credits).." créditos." end
 		local use,weights,total

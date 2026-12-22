@@ -20,6 +20,13 @@ PASS | 100 lutas. Simulação com 6 s entre atividades, vendas integrais e escav
 ## Competitivo
 PASS | Migração v1, ordem livre antiga, bônus, limites do par, Elo, desistência, repetição e ranking
 PASS | Dois lobbies, fila sem bot, mesma sala, reserva de uso único, intruso e expiração
+PASS | Espera interrompida, retorno ao pátio sem bloqueio
+PASS | Proteção do kit inicial por força, inclusive após espera longa
+PASS | Fila 30 um servidor 12 consultas 360 unidades de leitura em 60 s
+PASS | Fila 30 servidores separados 360 consultas 1680 unidades de leitura em 60 s
+PASS | Fila 60 um servidor 12 consultas 720 unidades de leitura em 60 s
+PASS | Fila 60 servidores separados 720 consultas 3376 unidades de leitura em 60 s
+PASS | Última dupla alcançada em todas as filas, sem remover os primeiros
 
 ## Duelo
 PASS | Battle, cancelamento, legendas, bloqueio de comandos, golpe e restauração da câmera
@@ -71,7 +78,7 @@ PASS | Ícones, saldos, custo por receita, falta de material, atualização e mi
 PASS | Estações separadas, receitas, câmera, controle, rascunho e confirmação do nome
 PASS | Fundo em tela cheia nas duas estações, título central, nome único acima do piloto e giro de 30 s
 PASS | Inventário compacto em seis telas, título e saída no próprio painel, seis saldos, capacidade, venda e pás
-PASS | Carreira, Jogar, PvP, tecla 3 e pose equipada por confirmação do servidor
+PASS | Carreira e PvP diretos, botão Y, tecla 3 e pose equipada por confirmação do servidor
 PASS | Giro: zona morta, pausa, ângulo mantido, perfil durante o arraste, setas ≥44 px e texto ≥12 px
 
 ## Nomes
@@ -88,12 +95,14 @@ PASS | Chegada, alcance, 7 setores, retorno ao pátio e volta completa ao redor 
 
 ## Perfis
 PASS | Perfil v1 reaberto com modelo, qualidade, recursos e campanha
+PASS | Duas vitórias durante autosave, uma atualização adicional antes de sair
 PASS | Perfis simulados, isolamento, concorrência, falhas e encerramento
 
 ## Placar
 PASS | Nove telas, dois clientes simulados, nomes, PV, cronômetro, vencedor e limpeza
 
 ## Progresso
+PASS | Refinaria 24 ordens, teto até lendária 378 CR e 62 sucatas
 Caldeira: vitória 88 CR em valor (+150 na 1ª) × coleta com Pá de Aço 20.9 CR
 Quina: vitória 137 CR em valor (+260 na 1ª) × coleta com Pá Reforçada 21.7 CR
 Lastro: vitória 196 CR em valor (+410 na 1ª) × coleta com Pá Hidráulica 22.4 CR
@@ -124,5 +133,9 @@ PASS | Morte e saída invalidam a busca
 PASS | Passe simulado, concorrência no monte e reentrada
 PASS | Lote público, bloqueio inicial, distância, capacidade, coleta única, expiração e falha
 PASS | Escavações no servidor com as cinco pás
+PASS | Preço antigo recusado sem débito, novo preço aceito na confirmação
+PASS | Encerramento durante PvP e campanha sem abandono ou mudança no Elo
 PASS
+[Steel Scrap] Servidor pronto • depósitos: 20
+PASS | Renascimento na chegada, retorno com falha simulada e campanha liberada
 Aprovação local em 17 suítes.

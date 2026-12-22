@@ -235,7 +235,7 @@ local function counterText(key,v)
 end
 local function counter(key,label,target)
 	local c=counters[key]
-	if c.shown==nil then c.shown=target end
+	if c.shown==nil or not HUD.motionEnabled() then c.shown=target end
 	c.label,c.target=label,target
 	label.Text=counterText(key,c.shown)
 end
@@ -301,28 +301,43 @@ Run.RenderStepped:Connect(function(dt)
 		end
 	end
 end)
-drawHUD=function()
-	yardHint=nil
+local hudKey,updateBalance
+local function clearHUD()
+	hudKey,updateBalance,yardHint=nil,nil,nil
 	hud:ClearAllChildren()
 	rail:ClearAllChildren()
 	counters.credits.label,counters.scrap.label=nil,nil
+end
+drawHUD=function()
 	hud.Visible=not starting and not menu and not fighting and not digging
 	rail.Enabled=hud.Visible
-	if not hud.Visible then return end
+	if not hud.Visible then clearHUD() return end
 	local size=ui.AbsoluteSize
 	chatLayout(size)
 	local sw,sh=size.X,size.Y
-	if sw<40 or sh<60 then return end
+	if sw<40 or sh<60 then clearHUD() return end
 	local cap=C.Tools[C.tier(data)].cap
 	local count=C.count(data)
 	local full=count>=cap
-	local hx,hy,hw,bottom=HUD.draw(hud,rail,size,Input.TouchEnabled and jumpRect(size),count,cap,data.credits,counter,request,search)
-	toastY=bottom+29
+	local chapter=C.unlocked(data)
+	local goal=data.firsts[#C.Foes] and "Concluída" or "Cap. "..chapter.."  ·  "..C.Foes[chapter].name
+	-- Atualizar só os valores se os controles e seus alvos não mudaram.
+	local stamp=table.concat({sw,sh,zone,goal,data.elo,cap,tostring(full),tostring(data.dug),
+		Input.TouchEnabled and jumpKey() or "pc"},"|")
+	if hudKey==stamp and updateBalance then
+		updateBalance(count,data.credits)
+		return
+	end
+	clearHUD()
+	local hx,hy,hw,bottom,update=HUD.draw(hud,rail,size,Input.TouchEnabled and jumpRect(size),count,cap,
+		data.credits,counter,request,search,goal,data.elo)
+	hudKey,updateBalance=stamp,update
+	toastY=sw>=720 and 32 or math.min(bottom+29,math.floor(sh*.46))
 	if zone=="Yard" and (full or not data.dug) then
-		local msg=full and "Inventário cheio · Venda sucata" or "Chegue perto da sucata"
-		local hint=F(hud,hx,hy+5,hw,34,ink,5)
+		local msg=full and "Mochila cheia" or "Aproxime-se da sucata"
+		local hint=F(hud,hx,hy,hw,32,ink,6)
 		hint.Name="Dica"
-		L(hint,msg,5,0,hw-10,34,16,full and hot or paper,W.bold,true)
+		L(hint,msg,5,0,hw-10,32,15,full and hot or paper,W.bold,true)
 		yardHint=hint
 		updateHint()
 	end

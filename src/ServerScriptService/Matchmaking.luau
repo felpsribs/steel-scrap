@@ -14,7 +14,7 @@ local Q={}
 local pending,arrivals,returning={},{},{}
 local tickets,rooms
 local function stores()
- tickets=tickets or Memory:GetSortedMap("Steel_Duelos_1")
+ tickets=tickets or Memory:GetSortedMap("Steel_Duelos_2")
  rooms=rooms or Memory:GetHashMap("Steel_Salas_1")
 end
 local function guid() return Http:GenerateGUID(false) end
@@ -83,6 +83,51 @@ local function transfer(p,t,match)
  Teleport:TeleportAsync(game.PlaceId,{p},options)
  task.delay(P.transfer,function() exit(p,t,"O transporte demorou demais. Tente novamente.") end)
 end
+-- Compartilhar uma página por servidor a cada intervalo. Avançar inclusive
+-- quando a página inteira for incompatível. O cursor usa tempo e chave.
+local cursor,nextScan,scanning=nil,0,false
+local function scan()
+ if scanning or os.time()<nextScan then return end
+ scanning=true
+ nextScan=os.time()+P.poll
+ local active={}
+ for p,t in pairs(pending) do
+  if t.searching and current(p,t) and not t.moving then table.insert(active,{p=p,t=t}) end
+ end
+ table.sort(active,function(a,b) return a.t.entry.since<b.t.entry.since end)
+ local limit=math.min(P.pageLimit,math.max(1,#active)*P.rowsPerPlayer)
+ local ok,list=pcall(function()
+  return tickets:GetRangeAsync(Enum.SortDirection.Ascending,limit,cursor)
+ end)
+ scanning=false
+ if not ok then
+  nextScan=os.time()+2*P.poll
+  warn("[PvP] Leitura adiada",list)
+  return
+ end
+ local last=list[limit]
+ cursor=last and {key=last.key,sortKey=last.sortKey} or nil
+ local now,used=os.time(),{}
+ for _,row in ipairs(active) do
+  local p,t=row.p,row.t
+  if not current(p,t) or t.moving or used[t.key] then continue end
+  local best,score
+  for _,item in ipairs(list) do
+   local v=item.value
+   if not used[item.key] and not v.match and not v.owner and t.entry.uid<v.uid then
+    local cost=L.distance(t.entry,v,now)
+    if cost and (not score or cost<score) then best,score=item,cost end
+   end
+  end
+  if best then
+   used[t.key],used[best.key]=true,true
+   task.spawn(function()
+    local success,err=pcall(reserve,p,t,best)
+    if not success then warn("[PvP] Reserva adiada",err) end
+   end)
+  end
+ end
+end
 local function poll(p,t)
  local now=os.time()
  local own=tickets:UpdateAsync(t.key,function(v)
@@ -93,18 +138,8 @@ local function poll(p,t)
  if not current(p,t) then return end
  if not own then exit(p,t,"A busca expirou. Entre na fila novamente.") return end
  if own.match then transfer(p,t,own.match) return end
- if own.owner then return end
- local best,score
- -- Ordem estável para que os dois servidores não disputem o mesmo par em sentidos opostos.
- local list=tickets:GetRangeAsync(Enum.SortDirection.Ascending,30)
- for _,item in ipairs(list) do
-  local v=item.value
-  if not v.match and not v.owner and t.entry.uid<v.uid then
-   local cost=L.distance(t.entry,v,now)
-   if cost and (not score or cost<score) then best,score=item,cost end
-  end
- end
- if best and current(p,t) then reserve(p,t,best) end
+ t.searching=not own.owner
+ if t.searching then scan() end
 end
 function Q.enqueue(p,t,d)
  t.entry=L.ticket(p,d,os.time())
@@ -121,9 +156,14 @@ function Q.enqueue(p,t,d)
    t.key=guid()
    tickets:SetAsync(t.key,t.entry,P.ticketLife,t.entry.since)
    if not current(p,t) then tickets:RemoveAsync(t.key) return end
+   local failures=0
    while current(p,t) and not t.moving do
-    poll(p,t)
-    if not t.moving then task.wait(P.poll) end
+    local polled,err=pcall(poll,p,t)
+    if polled then failures=0 else
+     failures+=1
+     if t.moving or failures>=3 then error(err) end
+    end
+    if not t.moving then task.wait(P.poll*math.max(1,failures)) end
    end
   end)
   if not ok then
@@ -134,10 +174,17 @@ function Q.enqueue(p,t,d)
 end
 function Q.locked(p) return private and not returning[p] end
 local function back(p)
- if not private or p.Parent~=Players then return end
+ if not private or returning[p] or p.Parent~=Players then return end
  returning[p]=true
  local ok=pcall(function() Teleport:TeleportAsync(game.PlaceId,{p}) end)
  if not ok then Q.send(p,"Notice","Falha ao voltar. Você pode continuar no pátio.") end
+end
+function Q.cancelArrival(p)
+ local t=pending[p]
+ if not private or not t or not t.moving then return false end
+ exit(p,t,"Chegada interrompida. Voltando ao pátio sem perda de pontos.")
+ task.spawn(back,p)
+ return true
 end
 function Q.finished(p)
  if private then task.delay(14,back,p) end
@@ -165,7 +212,7 @@ function Q.arrive(p,d)
  for q in pairs(arrivals) do
   local u=pending[q]
   if q==p or not u or q.UserId==p.UserId or (q.UserId~=room.a and q.UserId~=room.b) then continue end
-  if math.abs(t.entry.gear-u.entry.gear)>P.gearGap or math.abs(t.entry.elo-u.entry.elo)>P.maxGap then abort() return end
+  if not L.compatible(t.entry,u.entry) then abort() Q.cancelArrival(q) return end
   local nonce=guid()
   local consumed,res=pcall(function()
    return rooms:UpdateAsync(game.PrivateServerId,function(v)

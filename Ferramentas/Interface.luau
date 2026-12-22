@@ -271,14 +271,18 @@ do
 end
 local function checkHUD(size,label)
 	local w,h=size[1],size[2]
-	local play,bar=element("Jogar"),element("Saldo")
+	local bar=element("Saldo")
+	assert(not latest(function(o)return o.Name=="Jogar" end),"Escolha duplicada de modo")
 	local left,right=element("Carreira"),element("PvP")
 	local bag,gear=element("Inventário"),element("Ajustes")
 	assert(not latest(function(o) return o.Name=="Doca" or o.Name=="AbrirFabricacao" or o.Name=="BuscarDuelo" or o.Name=="Ranking" end))
-	assert(math.abs(play.x+play.w/2-w/2)<1 and play.y>=h*.55,label.." jogar")
+	assert(math.abs((left.x+right.x+right.w)/2-w/2)<1 and left.y>=h*.55,label.." destinos")
+	assert(left.h>=44 and right.h>=44 and bag.h>=44 and gear.h>=44)
+	assert(left.NextSelectionRight==right and right.NextSelectionLeft==left)
+	assert(gear.NextSelectionDown==right and bag.NextSelectionDown==left)
 	assert(rail.Enabled and rail.ScreenInsets==r.Enum.ScreenInsets.DeviceSafeInsets)
 	assert(bar.Parent==rail and bag.Parent==rail and gear.Parent==rail)
-	assert(w-bar.x-bar.w<=12 and bar.y<=8 and bar.w<=136,label.." saldo no topo do dispositivo")
+	assert(w-bar.x-bar.w<=12 and bar.y<=8 and bar.w<=164 and bar.h<=82,label.." saldo no topo do dispositivo")
 	local scrap,coin=element("IconeRecurso6"),element("IconeRecurso0")
 	local track,amount,value=element("Trilho"),element("TotalSucata"),element("TotalCreditos")
 	for _,item in {scrap,coin,track,amount,value} do
@@ -287,10 +291,12 @@ local function checkHUD(size,label)
 	assert(scrap.x==coin.x and amount.x==value.x and amount.x>scrap.x+scrap.w)
 	assert(scrap.y+scrap.h<=track.y and amount.y+amount.h<=track.y)
 	assert(track.y+track.h<coin.y and track.y+track.h<value.y)
-	assert(left.x<play.x and play.x<right.x and left.y>play.y and right.y>play.y)
-	assert(bag.y==bar.y+bar.h+8 and gear.y>=bag.y,label.." ícones abaixo do saldo")
+	assert(left.x+left.w<right.x and left.y==right.y and left.w+right.w<385)
+	assert(bag.y==bar.y+bar.h+6 and gear.y>=bag.y,label.." ícones abaixo do saldo")
 	assert(gear.x+gear.w==bar.x+bar.w and bag.x>=bar.x,label.." ícones à direita")
-	local items={play,left,right,bar,bag,gear}
+	local items={left,right,bar,bag,gear}
+	local hint=latest(function(o) return o.Name=="Dica" end)
+	if hint then table.insert(items,hint) end
 	local dig=latest(function(o) return o.Name=="Cavar" end)
 	assert(not dig,"O botão de cavar deve ser nativo")
 	if input.TouchEnabled then
@@ -400,6 +406,13 @@ env.workspace.GetServerTimeNow=function() return time end
 local d={id=11,period=1,start=0,rounds=3,target=.44,targets={.44,.71,.45},offset=144,window=.3}
 remote.OnClientEvent.fire("Dig",3,d)
 assert(not rail.Enabled)
+assert(element("ComandoEscavacao").Text=="ESPAÇO")
+input.LastInputTypeChanged.fire(r.Enum.UserInputType.Gamepad1)
+assert(element("ComandoEscavacao").Text=="A")
+input.LastInputTypeChanged.fire(r.Enum.UserInputType.Touch)
+assert(element("ComandoEscavacao").Text=="TOQUE")
+input.LastInputTypeChanged.fire(r.Enum.UserInputType.Keyboard)
+assert(element("ComandoEscavacao").Text=="ESPAÇO")
 local before=#created
 key("R")
 assert(not closeRank and latest(function(o) return o.Name=="Aviso" end))
@@ -434,8 +447,10 @@ print("PASS | Relógio, mouse, espaço, toque, repetição, 4 telas e encerramen
 -- 4. Contadores animados.
 gui.AbsoluteSize=r.Vector2.new(1024,768)
 resized.fire()
+local stableButton=element("Carreira")
 data.credits=145
 remote.OnClientEvent.fire("Profile",data,"Yard")
+assert(element("Carreira")==stableButton,"Atualizar créditos recriou os controles")
 local credit=latest(function(o) return o.ClassName=="TextLabel" and o.Text=="45 CR" end)
 assert(credit,"Contador de créditos não começou no valor anterior")
 settle(120)
@@ -452,6 +467,10 @@ do
 		checkHUD(size,"Capacidade máxima")
 		assert(element("TotalSucata").Text=="160 / 160" and element("TotalCreditos").Text=="1234567 CR")
 		assert(element("Carga").w==element("Trilho").w)
+		assert(element("AcaoMochila").Text=="Vender")
+		element("Inventário").activate()
+		assert(element("PainelInventario") and not rail.Enabled)
+		key("X")
 	end
 	data.scrap,data.shovel,data.credits=previous,level,145
 	remote.OnClientEvent.fire("Profile",data,"Yard")
@@ -776,8 +795,7 @@ for _,size in {{375,812},{812,375},{640,320},{1440,900}} do
 	gui.AbsoluteSize=r.Vector2.new(size[1],size[2])
 	resized.fire()
 	checkHUD(size,"Oficina")
-	local duel=element("Jogar")
-	duel.activate()
+	key("ButtonY")
 	local function find(name) return assert(latest(function(o) return o.Name==name end),name) end
 	find("Campaign").activate()
 	find("Capitulo4").activate()
@@ -802,6 +820,6 @@ remote.OnClientEvent.fire("Board",{{name="Piloto",points=1220}})
 latest(function(o) return o.Name=="Enfileirar" end).activate()
 assert(table.concat(remote.request,"/")=="Fight/PvP")
 key("X")
-print("PASS | Carreira, Jogar, PvP, tecla 3 e pose equipada por confirmação do servidor")
+print("PASS | Carreira e PvP diretos, botão Y, tecla 3 e pose equipada por confirmação do servidor")
 key("R") assert(closeRank) key("X")
 print("PASS | Giro: zona morta, pausa, ângulo mantido, perfil durante o arraste, setas ≥44 px e texto ≥12 px")

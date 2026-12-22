@@ -118,13 +118,19 @@ function P.save(p,d,close,status)
 	-- Se o salvamento periódico ainda está esperando, ele fará a última gravação
 	-- ao terminar. Capturar aqui impede que ajustes posteriores alterem a saída.
 	if close then s.final=E.load(d) end
-	if s.writing then return end
+	if s.writing then
+		-- Uma compra ainda precisa de confirmação própria. Não confirmar o recibo
+		-- enquanto a versão que o contém não foi gravada.
+		if not close then s.dirty=true end
+		return
+	end
 	s.writing=true
 	pending+=1
 	local result,final,transient
 	local started=os.clock()
 	repeat
 		final=s.final
+		s.dirty=false
 		local snapshot=final or E.load(d)
 		result,transient=transact(s.key,p.UserId,function(old)
 			if not compatible(old) then return nil end
@@ -134,7 +140,9 @@ function P.save(p,d,close,status)
 			if final then return {data=snapshot,closedBy=s.id} end
 			return {data=snapshot,lock=s.id,expires=os.time()+LEASE}
 		end)
-	until final or not s.final
+		-- Unir as alterações feitas durante a espera. Em caso de erro, o
+		-- agendador aplica o intervalo de recuperação, salvo no fechamento.
+	until final or (not s.final and (not result or not s.dirty or s.blocked))
 	if result and P.confirmed then task.defer(P.confirmed,p.UserId,result.data) end
 	if final then sessions[p]=nil end
 	s.writing=false

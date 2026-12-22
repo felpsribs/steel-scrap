@@ -30,6 +30,7 @@ function Q.close(id)
 	if not q or id and q.id~=id then return false end
 	current=nil
 	q.input:Disconnect()
+	q.device:Disconnect()
 	q.frame:Disconnect()
 	q.resized:Disconnect()
 	Actions:UnbindAction("SteelStrike")
@@ -106,10 +107,21 @@ function Q.show(ui,d,send)
 	local counter=W.label(panel,"",70,89,120,18,13,cyan,W.code,true)
 	W.frame(panel,68,112,124,49,rgb(100,125,139),9)
 	q.button=W.frame(panel,68,108,124,48,white,9)
-	local action=Input.TouchEnabled and not Input.KeyboardEnabled and "TOQUE" or "ESPAÇO"
-	q.key=W.label(q.button,action,5,2,114,44,21,dark,W.bold,true)
-	local hint=W.label(panel,Input.TouchEnabled and "TOQUE NO RELÓGIO" or "OU CLIQUE",52,165,156,17,12,white,W.code,true)
+	q.key=W.label(q.button,"",5,2,114,44,21,dark,W.bold,true)
+	q.key.Name="ComandoEscavacao"
+	local hint=W.label(panel,"",52,165,156,17,12,white,W.code,true)
 	local count=d.rounds
+	local function device(kind)
+		if q.failed or current~=q then return end
+		local pad=kind.Name:match("^Gamepad")
+		local touch=kind==Enum.UserInputType.Touch
+		q.key.Text=pad and "A" or touch and "TOQUE" or "ESPAÇO"
+		if q.sent<count then
+			hint.Text=pad and "NO CONTROLE" or touch and "NO RELÓGIO" or "OU CLIQUE"
+		end
+	end
+	q.device=Input.LastInputTypeChanged:Connect(device)
+	device(Input:GetLastInputType())
 	for i=1,count do
 		q.pips[i]=W.frame(panel,130+(i-(count+1)/2)*16-6,189,12,5,muted,3)
 	end

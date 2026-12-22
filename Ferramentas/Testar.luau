@@ -153,7 +153,23 @@ end)
 local E=run("Economy")
 run("Names") run("Profiles") run("Shovel") run("Ring") run("Fight") run("Ladder")
 studio=true
-run("GlobalBoard") run("Matchmaking")
+run("GlobalBoard")
+local reserved=require("@lune/process").args[1]=="--sala"
+local returns=0
+if reserved then
+ studio=false
+ d.PrivateServerId="sala"
+ sig("TeleportService","TeleportInitFailed")
+ r.implementMethod("TeleportService","TeleportAsync",function()
+  returns+=1
+  error("Falha simulada no transporte de volta")
+ end)
+ r.implementMethod("MemoryStoreService","GetSortedMap",function() return {} end)
+ r.implementMethod("MemoryStoreService","GetHashMap",function()
+  return {GetAsync=function() return {a=123,b=234} end}
+ end)
+end
+run("Matchmaking")
 studio=false
 run("MineLayout") run("Challenge") run("Yard") run("Oficina") run("Estadio")
 local world=run("World")
@@ -201,6 +217,23 @@ local function solve(p)
  advance(.33)
 end
 local p=player(123)
+if reserved then
+ send(p,"Ready")
+ assert(outputs[p.Name].Battle.kind=="Queue" and outputs[p.Name].Battle.transfer)
+ emit(p.Character.Humanoid,"Died")
+ local char=obj("Model","Novo",w)
+ obj("Humanoid","Humanoid",char).Health=100
+ obj("Part","HumanoidRootPart",char)
+ p.Character=char
+ env.task.spawn(function() emit(p,"CharacterAdded",char) end)
+ advance(C.PvP.arrival+10)
+ assert(returns==1 and not modules.Matchmaking.locked(p) and profile[p.Name].elo==1000)
+ send(p,"Fight","Campaign",1)
+ assert(outputs[p.Name].start and outputs[p.Name].Battle.phase=="Intro")
+ signals.close()
+ print("PASS | Renascimento na chegada, retorno com falha simulada e campanha liberada")
+ return
+end
 assert(outputs[p.Name].transfer==false)
 advance(10)
 local services=d
@@ -522,7 +555,38 @@ for level=2,5 do
  assert(C.count(rec)>=5 or w.SteelWorld.Yard:FindFirstChild("Achado",true))
 end
 print("PASS | Escavações no servidor com as cinco pás")
+do
+ local profileId=709
+ local funded=E.load({credits=350,scrap={30,0,0,0,0}})
+ bank.p709={data=funded}
+ local u=player(profileId)
+ local root=u.Character.HumanoidRootPart
+ for door,target in refs.portals do
+  if target=="Shop" then root.Position=door.Position emit(door.ProximityPrompt,"Triggered",u) break end
+ end
+ advance(.5)
+ assert(zone[u.Name]=="Shop")
+ root.Position=refs.forge.Position
+ send(u,"Craft",1,0,nil,12)
+ local view=profile[u.Name]
+ assert(view.credits==338 and view.scrap[1]==25)
+ send(u,"Craft",1,0,nil,12)
+ assert(view.credits==338 and view.scrap[1]==25)
+ send(u,"Craft",1,0,nil,36)
+ assert(view.credits==302 and view.scrap[1]==16)
+ print("PASS | Preço antigo recusado sem débito, novo preço aceito na confirmação")
+end
+local first,second,solo=player(700),player(701),player(702)
+send(first,"Fight","PvP")
+send(second,"Fight","PvP")
+send(solo,"Fight","Campaign",1)
+assert(outputs[first.Name].Battle.phase=="Intro" and outputs[solo.Name].Battle.phase=="Intro")
 signals.close()
+for _,k in {"p700","p701","p702"} do
+ local d=bank[k].data
+ assert(not bank[k].lock and d.elo==1000 and d.pvpLosses+d.pvpWins+d.campaignLosses+d.campaignWins==0)
+end
+print("PASS | Encerramento durante PvP e campanha sem abandono ou mudança no Elo")
 assert(bank.p123.lock==nil and bank.p234.lock==nil)
 print('PASS')
 
