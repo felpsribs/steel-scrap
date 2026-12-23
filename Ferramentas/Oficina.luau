@@ -181,9 +181,27 @@ assert(lights<30 and shadows<=1 and pieces<=3000,"Orçamento do mapa")
 local reserves,extras=0,0
 for _,p in shop:GetDescendants() do
 	if p:GetAttribute("Reserva") then
-		assert(p.CanCollide and g.StarterPlayer.StarterPlayerScripts.Moldes:FindFirstChild(p:GetAttribute("Reserva")),p.Name)
+		assert(p.CanCollide and g.ReplicatedStorage.OficinaModelos:FindFirstChild(p:GetAttribute("Reserva")),p.Name)
 		reserves+=1
 	elseif p:IsA("Light") and p:GetAttribute("Extra") then extras+=1 end
 end
 assert(reserves>=25 and lights-extras<=16,"Orçamento de luz no celular")
 print("PASS | Reservas",reserves,"luzes no celular",lights-extras)
+-- Registro de assets: IDs únicos, arquivo de origem igual ao publicado e ossos existentes.
+local registry=require("@lune/luau").load(fs.readFile("src/ReplicatedStorage/Steel/OficinaAssets.luau"))()
+local ids,total,meshes={},0,0
+for key,data in registry.Modelos do
+	assert(data.asset>0 and not ids[data.asset],"Asset repetido: "..key)
+	ids[data.asset]=true
+	total+=1
+	assert(require("@lune/serde").hash("sha256",fs.readFile(data.arquivo))==data.sha256,"O modelo mudou e precisa ser publicado de novo: "..data.arquivo)
+	assert(#data.mapas==5,key)
+	local names={["-"]=true}
+	for _,b in data.ossos or {} do names[b[1]]=true end
+	for _,p in data.partes do
+		assert(p[1]>0 and names[p[2]] and p[3]~=nil,key)
+		meshes+=1
+	end
+end
+assert(total==24 and registry.Dono.id>0 and registry.Experiencia.universo>0)
+print("PASS | Assets publicados",total,"modelos",meshes,"malhas")

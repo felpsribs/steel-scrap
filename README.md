@@ -106,9 +106,15 @@ A largura do ringue entre lados paralelos é de 33,6 studs. A escala do estádio
 
 ### Cenário da oficina
 
-O mapa (`src/ServerScriptService/Oficina.luau`) guarda colisão, telas, luzes e uma versão simples de cada volume. No cliente, `Equipamentos.client.luau` troca esses volumes pelos 24 modelos e anima braços, anel, auxiliar, bancada e fabricação. Os modelos vêm do pacote `Arte/Oficina/Pacote`, gerado por `pacote2.py` a partir das malhas econômicas de `leve.py`. Se existir `ReplicatedStorage.OficinaModelos.<Nome>`, o asset publicado tem preferência.
+O mapa (`src/ServerScriptService/Oficina.luau`) guarda colisão, telas, luzes e uma versão simples de cada volume. No cliente, `Equipamentos.client.luau` troca esses volumes pelos 24 modelos e anima braços, anel, auxiliar, bancada e fabricação. Se um modelo não carregar, o volume simples continua no lugar.
 
-O Roblox limita a memória de malhas criadas no cliente. O Ferro Velho carrega primeiro e a oficina usa o que sobra, por isso o pacote precisa continuar pequeno. Após mudar `Oficina.luau`, regenere com `Gerar --oficina`. No celular, as luzes caem de 26 para 15 no mapa, sem sombra dinâmica. Para simular, ative o atributo `ModoLeve` em `SteelWorld.Shop` antes do F5.
+Os 24 modelos já estão publicados no Roblox. Depois de clonar ou atualizar o repositório, basta abrir `Steel Scrap.rbxl` no Studio com internet: ninguém precisa reenviar nada. Os IDs dos assets, das malhas e das texturas, o dono e a experiência privada ficam em um só lugar, `src/ReplicatedStorage/Steel/OficinaAssets.luau`. O `Gerar` monta `ReplicatedStorage.OficinaModelos` a partir dessa lista.
+
+Para trocar um modelo, publique o novo GLB na conta dona, atualize os IDs e o `sha256` no registro e rode `Gerar`. O teste `Ferramentas/Oficina` acusa um GLB alterado que ainda não foi publicado.
+
+O Roblox limita a memória de malhas criadas no cliente, usada pelo Ferro Velho e pelos robôs. Os modelos publicados não entram nessa conta. As peças em exposição usam a carenagem de um robô (cerca de 7 MB) e são descartadas quando o jogador sai da oficina.
+
+Após mudar `Oficina.luau`, regenere com `Gerar --oficina`. No celular, as luzes caem de 26 para 15 no mapa, sem sombra dinâmica. Para simular, ative o atributo `ModoLeve` em `SteelWorld.Shop` antes do F5.
 
 ### Controles da oficina
 

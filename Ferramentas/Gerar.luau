@@ -172,12 +172,63 @@ for _,file in fs.readDir(artFolder) do
 	local key=file:match("^(%w+)%.b64$")
 	if key then expected[key]=pack(key,foundry,artFolder) end
 end
--- Malhas e mapas da oficina, gerados por Arte/Oficina/Modelos/Fontes/Cenario/pacote2.py.
-local workshop,workshopKeys="Arte/Oficina/Pacote/",{}
-for _,file in fs.readDir(workshop) do
-	local key=file:match("^(%w+)%.b64$")
-	if key then workshopKeys[key]=pack(key,g.StarterPlayer.StarterPlayerScripts.Moldes,workshop) end
+-- Modelos publicados da oficina, montados a partir do registro versionado de IDs.
+local registry=luau.load(fs.readFile("src/ReplicatedStorage/Steel/OficinaAssets.luau"))()
+local function uri(id) return string.format("rbxassetid://%.0f",id) end
+local V3=r.Vector3.new
+local fields={"ColorMap","NormalMap","RoughnessMap","MetalnessMap","TexturePack"}
+local function workshop(place)
+	local folder=r.Instance.new("Folder")
+	folder.Name="OficinaModelos"
+	for key,data in registry.Modelos do
+		local model=r.Instance.new("Folder")
+		model.Name,model.Parent=key,folder
+		model:SetAttribute("Asset",string.format("%.0f",data.asset))
+		for i,p in data.partes do
+			local part=r.Instance.new("MeshPart")
+			part.Name,part.Parent=key..i,model
+			part.MeshId,part.Size,part.InitialSize=uri(p[1]),V3(table.unpack(p[4])),V3(table.unpack(p[4]))
+			part.CFrame=r.CFrame.new(table.unpack(p[5]))*r.CFrame.Angles(0,math.pi,0)
+			part.Anchored,part.CanCollide,part.CanQuery,part.CanTouch=true,false,false,false
+			part.CollisionFidelity,part.RenderFidelity=r.Enum.CollisionFidelity.Box,r.Enum.RenderFidelity.Automatic
+			part.Material=r.Enum.Material.SmoothPlastic
+			part:SetAttribute("Osso",p[2])
+			if p[3] then part:SetAttribute("Brilho",p[3]) end
+			if not p[3] then
+				local maps=r.Instance.new("SurfaceAppearance")
+				maps.Parent=part
+				for n,field in fields do maps[field]=uri(data.mapas[n]) end
+			end
+		end
+	end
+	folder.Parent=place.ReplicatedStorage
 end
+-- Confere IDs, tamanhos e mapas gravados no place contra o registro.
+local function workshopCheck(place)
+	local folder=assert(place.ReplicatedStorage:FindFirstChild("OficinaModelos"),"Rode lune run Ferramentas/Gerar")
+	local count=0
+	for key,data in registry.Modelos do
+		local model=assert(folder:FindFirstChild(key),key)
+		assert(#model:GetChildren()==#data.partes and model:GetAttribute("Asset")==string.format("%.0f",data.asset),key)
+		for i,p in data.partes do
+			local part=assert(model:FindFirstChild(key..i),key..i)
+			assert(part.MeshId==uri(p[1]) and (part.Size-V3(table.unpack(p[4]))).Magnitude<.001,"Malha divergente: "..part.Name)
+			local maps=part:FindFirstChildOfClass("SurfaceAppearance")
+			assert((maps==nil)==(p[3]~=false),"Mapas divergentes: "..part.Name)
+			for n,field in maps and fields or {} do assert(maps[field]==uri(data.mapas[n]),"Mapa divergente: "..part.Name.."."..field) end
+		end
+		count+=1
+	end
+	assert(count==#folder:GetChildren() and count==24)
+end
+if not verify then
+	-- Moldes era o pacote local simplificado, substituído pelos assets publicados.
+	for _,old in {g.ReplicatedStorage:FindFirstChild("OficinaModelos") or false,g.StarterPlayer.StarterPlayerScripts:FindFirstChild("Moldes") or false} do
+		if old then old:Destroy() end
+	end
+	workshop(g)
+end
+workshopCheck(g)
 local b=r.serializePlace(g)
 local check=r.deserializePlace(b)
 for key in expected do
@@ -188,12 +239,7 @@ for key in expected do
 	for i=1,embedded.Count.Value do packed[i]=embedded[tostring(i)].Value end
 	assert(table.concat(packed)==expected[key],"Arte divergente após serialização: "..key)
 end
-for key,art in workshopKeys do
-	local embedded=check.StarterPlayer.StarterPlayerScripts.Moldes[key]
-	local packed={}
-	for i=1,embedded.Count.Value do packed[i]=embedded[tostring(i)].Value end
-	assert(table.concat(packed)==art,"Malha da oficina divergente: "..key)
-end
+workshopCheck(check)
 local n=0
 for _,v in check:GetDescendants() do
  if v:IsA("LuaSourceContainer") then

@@ -2,20 +2,18 @@
 -- Steel Scrap | Equipamentos da oficina. Instala as malhas esculpidas sobre o mapa e as mantém
 -- em funcionamento. Tudo é local: nada replica, nada altera economia, robôs ou interações.
 --
--- Origem das malhas, nesta ordem:
---   1. ReplicatedStorage.OficinaModelos.<Chave> (assets publicados na conta, quando existirem)
---   2. Moldes.<Chave> (pacote local, mesma técnica de Fundicao.client.luau)
--- Sem memória para uma malha, a reserva do mapa (atributo Reserva) continua visível.
-local Assets=game:GetService("AssetService")
-local Encoding=game:GetService("EncodingService")
+-- As malhas são assets publicados: Ferramentas/Gerar.luau monta ReplicatedStorage.OficinaModelos a
+-- partir de Steel/OficinaAssets.luau. Elas não ocupam a memória de malhas criadas em jogo, que fica
+-- para o Ferro Velho e para os robôs de combate.
+-- Se um asset não carregar, a reserva do mapa (atributo Reserva) continua visível.
+local Loader=game:GetService("ContentProvider")
 local Replicated=game:GetService("ReplicatedStorage")
 local Run=game:GetService("RunService")
 local Input=game:GetService("UserInputService")
 local shop=workspace:WaitForChild("SteelWorld"):WaitForChild("Shop")
-local folder=script.Parent:WaitForChild("Moldes")
-local library=require(folder)
+local library=require(Replicated:WaitForChild("Steel"):WaitForChild("OficinaAssets")).Modelos
 local Robot=require(Replicated:WaitForChild("Steel"):WaitForChild("Robot"))
-local published=Replicated:FindFirstChild("OficinaModelos")
+local models=Replicated:WaitForChild("OficinaModelos")
 local V,F,rgb=Vector3.new,CFrame.new,Color3.fromRGB
 local rad,sin,cos,floor,clamp,abs=math.rad,math.sin,math.cos,math.floor,math.clamp,math.abs
 local function A(x,y,z) return CFrame.Angles(rad(x or 0),rad(y or 0),rad(z or 0)) end
@@ -27,7 +25,7 @@ local function level()
 	local ok,q=pcall(function() return settings.SavedQualityLevel.Value end)
 	return ok and q>0 and q or 6
 end
--- Celular e qualidade baixa usam malhas simplificadas e mapas com metade da resolução.
+-- Celular e qualidade baixa usam menos luzes, efeitos e atualizações por segundo.
 local phone=Input.TouchEnabled and not Input.KeyboardEnabled
 local light=shop:GetAttribute("ModoLeve")
 if light==nil then light=phone or level()<=3 end
@@ -36,59 +34,8 @@ local clock=os.clock()
 local function breathe()
 	if os.clock()-clock>.006 then task.wait() clock=os.clock() end
 end
-local function read(key)
-	local file=assert(folder:WaitForChild(key,15),key)
-	local chunks={}
-	for i=1,file:WaitForChild("Count").Value do chunks[i]=file:WaitForChild(tostring(i)).Value end
-	return Encoding:DecompressBuffer(Encoding:Base64Decode(buffer.fromstring(table.concat(chunks))),Enum.CompressionAlgorithm.Zstd)
-end
--- Tom liso usado enquanto os mapas da malha não chegam.
+-- Tom liso usado enquanto os mapas não chegam.
 local tones={Piso=rgb(36,38,42),Anel=rgb(98,101,105),Teto=rgb(46,49,54),Braco=rgb(78,82,87)}
-local held={} -- mantém vivos os objetos editáveis usados pelas malhas
-
--- Canais em planos separados. fn devolve o pixel RGBA empacotado.
-local function image(n,fn)
-	local out=buffer.create(n*n*4)
-	for row=0,n-1 do
-		for i=row*n,row*n+n-1 do buffer.writeu32(out,i*4,fn(i,row)) end
-		breathe()
-	end
-	local size=Vector2.new(n,n)
-	local img=assert(Assets:CreateEditableImage({Size=size}),"Sem memória de textura")
-	img:WritePixelsBuffer(Vector2.zero,size,out)
-	table.insert(held,img)
-	return Content.fromObject(img)
-end
-local function surface(key,data,small)
-	local get=buffer.readu8
-	local color,n=read(key.."Cor"),data.cor
-	local pbr,k=read(key.."Pbr"),data.pbr
-	local function sampler(buf,size,shrink)
-		local area=size*size
-		if not shrink then return size,function(i,_,c) return get(buf,c*area+i) end end
-		local half=size/2
-		return half,function(i,row,c)
-			local at=c*area+(i-row*half)*2+row*2*size
-			return (get(buf,at)+get(buf,at+1)+get(buf,at+size)+get(buf,at+size+1))//4
-		end
-	end
-	-- O cliente tem um teto de memória para objetos editáveis, dividido com o Ferro Velho.
-	-- Metal e rugosidade usam metade da resolução; cor e relevo também, no modo leve.
-	local cn,c=sampler(color,n,small)
-	local nn,normal=sampler(pbr,k,small)
-	local gn,g=sampler(pbr,k,true)
-	local function grey(channel) return image(gn,function(i,row) return 0xff000000+g(i,row,channel)*65793 end) end
-	local maps={
-		ColorMap=image(cn,function(i,row) return 0xff000000+c(i,row,2)*65536+c(i,row,1)*256+c(i,row,0) end),
-		RoughnessMap=grey(0),MetalnessMap=grey(1),
-		NormalMap=image(nn,function(i,row)
-			local x,y=normal(i,row,2),normal(i,row,3)
-			local u,v=x/127.5-1,y/127.5-1
-			return 0xff000000+floor(math.sqrt(math.max(0,1-u*u-v*v))*127.5+127.5)*65536+y*256+x
-		end),
-	}
-	return Assets:CreateSurfaceAppearanceAsync(maps)
-end
 local glow={ambar=rgb(226,98,14),branco=rgb(255,246,232),ciano=rgb(120,205,235)}
 local function finish(part,shine)
 	part.Anchored,part.CanCollide,part.CanTouch,part.CanQuery=true,false,false,false
@@ -97,72 +44,18 @@ local function finish(part,shine)
 	end
 	return part
 end
--- Teto do pacote local, em MB. O cliente tem cerca de 78 MB para malhas criadas em jogo; Ferro
--- Velho e robôs de combate têm prioridade. Os assets publicados não entram nessa conta.
-local QUOTA,COST,spent=8,.0005,0
 -- Molde: lista de {parte, osso, deslocamento}. As cópias compartilham malha e mapas.
 local function mold(key)
-	local data=library[key]
-	local ready=published and published:FindFirstChild(key)
-	if ready then
-		local list={}
-		for _,p in ready:GetDescendants() do
-			if p:IsA("BasePart") then
-				local shine=p:GetAttribute("Brilho")
-				table.insert(list,{finish(p:Clone(),shine),p:GetAttribute("Osso") or "-",p.CFrame})
-			end
-		end
-		return list
-	end
-	-- O pacote local usa sempre a malha econômica; a malha cheia fica para os assets publicados.
-	local lean=data.leve
-	local weight=0
-	for _,p in lean or data.partes do weight+=p[4]*COST end
-	assert(spent+weight<=QUOTA,"reservado aos robôs")
-	spent+=weight
-	local buf=read(lean and key.."Leve" or key)
-	local u16=buffer.readu16
-	local list={}
-	for _,p in lean or data.partes do
-		local bone,at,nv,nt,shine,nn,nu=p[1],p[2],p[3],p[4],p[7],p[8],p[9]
-		local lo,size=V(p[5][1],p[5][2],p[5][3]),V(p[6][1],p[6][2],p[6][3])
-		local center=lo+size/2
-		local mesh=assert(Assets:CreateEditableMesh(),"Sem memória de malha")
-		-- Posições, normais e coordenadas sem repetição; cada triângulo aponta para as três listas.
-		local n0=at+nv*6
-		local u0=n0+nn*6
-		local t0=u0+nu*4
-		local vs,ns,us={},{},{}
-		for i=0,nv-1 do
-			vs[i]=mesh:AddVertex(size*(V(u16(buf,at+i*2),u16(buf,at+(nv+i)*2),u16(buf,at+(nv*2+i)*2))/65535-V(.5,.5,.5)))
-			if i%400==0 then breathe() end
-		end
-		for i=0,nn-1 do ns[i]=mesh:AddNormal(V(u16(buf,n0+i*2)-128,u16(buf,n0+(nn+i)*2)-128,u16(buf,n0+(nn*2+i)*2)-128).Unit) end
-		breathe()
-		for i=0,nu-1 do
-			us[i]=mesh:AddUV(Vector2.new(u16(buf,u0+i*2),u16(buf,u0+(nu+i)*2))/65535)
-			if i%400==0 then breathe() end
-		end
-		local function corner(block,i)
-			local o=t0+(block*nt*3+i)*2
-			return u16(buf,o),u16(buf,o+nt*2),u16(buf,o+nt*4)
-		end
-		for i=0,nt-1 do
-			local a,b,c=corner(0,i)
-			local f=mesh:AddTriangle(vs[a],vs[b],vs[c])
-			a,b,c=corner(1,i)
-			mesh:SetFaceNormals(f,{ns[a],ns[b],ns[c]})
-			a,b,c=corner(2,i)
-			mesh:SetFaceUVs(f,{us[a],us[b],us[c]})
-			if i%300==0 then breathe() end
-		end
-		local fixed=Assets:CreateEditableMeshAsync(Content.fromObject(mesh),{FixedSize=true})
-		if fixed then mesh:Destroy() mesh=fixed end
-		table.insert(held,mesh)
-		local part=Assets:CreateMeshPartAsync(Content.fromObject(mesh),{CollisionFidelity=Enum.CollisionFidelity.Box})
-		part.Name,part.Size,part.Color,part.Material=key,size,tones[key] or rgb(104,107,111),Enum.Material.SmoothPlastic
-		finish(part,shine)
-		table.insert(list,{part,bone,F(center)})
+	local list,missing={},nil
+	local source=assert(models:WaitForChild(key,15),"modelo ausente")
+	Loader:PreloadAsync({source},function(id,status)
+		if status==Enum.AssetFetchStatus.Failure or status==Enum.AssetFetchStatus.TimedOut then missing=id end
+	end)
+	assert(not missing,"asset não carregou "..tostring(missing))
+	for _,p in source:GetChildren() do
+		local part=p:Clone()
+		part.Name,part.Color=key,tones[key] or rgb(104,107,111)
+		table.insert(list,{finish(part,p:GetAttribute("Brilho")),p:GetAttribute("Osso") or "-",p.CFrame})
 	end
 	return list
 end
@@ -170,7 +63,6 @@ end
 ---------------------------------------------------------------- montagem
 local scene=Instance.new("Folder")
 scene.Name,scene.Parent="Equipamentos",shop
-local bare={} -- chave -> partes que ainda recebem os mapas
 local rigs={} -- chave -> lista de {base, partes={{parte,osso,desl}}, T={}}
 local function place(list,key,cf)
 	local model=Instance.new("Model")
@@ -181,10 +73,6 @@ local function place(list,key,cf)
 		p.CFrame=item.base*m[3]
 		p.Parent=model
 		item.parts[i]={p,m[2],m[3]}
-		if p.Material~=Enum.Material.Neon and not p:FindFirstChildOfClass("SurfaceAppearance") then
-			bare[key]=bare[key] or {}
-			table.insert(bare[key],p)
-		end
 	end
 	model.Parent=scene
 	rigs[key]=rigs[key] or {}
@@ -240,15 +128,18 @@ end
 
 ---------------------------------------------------------------- peças do jogo em exposição
 local slots={"Head","Torso","Core","LeftArm","RightArm","LeftLeg","RightLeg"}
+local stock -- pasta das peças expostas; só existe com o jogador na oficina
 local slow=false -- sem memória para a carenagem: não espera de novo a cada peça
 local function piece(key,tier,style,fit)
 	local parts={}
 	for _,s in slots do parts[s]=tier end
 	-- Cada cor de robô ocupa outra malha inteira no cliente: as peças expostas usam a cor padrão,
 	-- compartilhada, e só são medidas depois que a carenagem chega.
-	local m=Robot.piece(scene,{style=style,number=9,decal=1,parts=parts},key)
+	local box=stock
+	local m=Robot.piece(box,{style=style,number=9,decal=1,parts=parts},key)
 	local limit=os.clock()+8
 	while not m:GetAttribute("Malha") and os.clock()<limit and not slow do task.wait(.1) end
+	assert(stock==box,"saiu da oficina")
 	slow=not m:GetAttribute("Malha")
 	local e=m:GetExtentsSize()
 	m:ScaleTo(math.min(fit.Y/e.Y,fit.X/math.max(e.X,e.Z)))
@@ -272,7 +163,18 @@ local function flush()
 	table.clear(moved) table.clear(frames)
 end
 local holo,cargo,printed={},nil,nil
+-- A carenagem dessas peças ocupa cerca de 7 MB no cliente. Fora da oficina ela é devolvida,
+-- para que o combate tenha sempre a mesma memória que teria sem o cenário.
+local function empty()
+	local box=stock
+	stock=nil
+	table.clear(holo)
+	cargo,printed=nil,nil
+	if box then box:Destroy() end
+end
 local function exhibit()
+	stock,slow=Instance.new("Folder"),false
+	stock.Name,stock.Parent="Estoque",scene
 	local i=0
 	for _,z in {-9.4,-1.1} do for s,y in {2.09,4.4,6.65} do for k=-1,1 do
 		i+=1
@@ -393,7 +295,7 @@ local function curve(rows,t,out)
 end
 local bones={}
 for key,data in library do
-	if #data.ossos>0 then
+	if data.ossos then
 		local list={}
 		for i,b in data.ossos do
 			local at=F(b[3][1],b[3][2],b[3][3])
@@ -669,7 +571,7 @@ for _,o in shop:GetDescendants() do
 	if key then reserves[key]=reserves[key] or {} table.insert(reserves[key],o) end
 end
 local started=os.clock()
-local failures,kept=0,0
+local failures=0
 local function install(key)
 	local ok,err=pcall(function()
 		local list=mold(key)
@@ -686,11 +588,8 @@ local function install(key)
 			end
 		end
 	else
-		if tostring(err):find("reservado aos robôs",1,true) then kept+=1
-		else
-			failures+=1
-			warn("Equipamento indisponível "..key..": "..tostring(err))
-		end
+		failures+=1
+		warn("Equipamento indisponível "..key..": "..tostring(err))
 	end
 	task.wait()
 	clock=os.clock()
@@ -719,7 +618,11 @@ Run.Heartbeat:Connect(function()
 	local rate=light and 1/30 or 1/60
 	if now-last<rate*.92 then return end
 	local cam=workspace.CurrentCamera
-	if not cam or abs(cam.CFrame.Position.X-600)>90 then last=now return end
+	if not cam or abs(cam.CFrame.Position.X-600)>90 then
+		if stock then empty() end
+		last=now
+		return
+	end
 	local dt=math.min(.1,now-last)
 	last=now
 	frame(now,dt)
@@ -732,48 +635,29 @@ Run.Heartbeat:Connect(function()
 		busy,ticks,elapsed=0,0,now
 	end
 end)
--- O cliente tem um teto único para objetos editáveis e o Ferro Velho tem preferência: a oficina
--- só começa depois dele. Cada malha em construção reserva 10 MB e devolve quase tudo ao terminar,
--- por isso todas as malhas vêm antes dos mapas.
-local yard=workspace.SteelWorld:FindFirstChild("Yard")
-local limit=os.clock()+45
-while yard and not yard:GetAttribute("FundicaoPronta") and os.clock()<limit do task.wait(.2) end
 clock=os.clock()
 started=clock
+-- Pede tudo de uma vez; cada modelo entra assim que o seu asset chega.
+task.spawn(Loader.PreloadAsync,Loader,{models})
 local order={"Plataforma","Braco","Auxiliar","Vitrine","Piso","Totem","Cabecote","Empena","Vao","Portico","Teto","Claraboia","Anel",
 	"Bancada","Loja","Fabrica","Anelteto","Ferr1","Ferr2","Ferr3","Porta","Armario","Carrinho","Cabos"}
 for _,key in order do install(key) end
 glasswork()
--- As peças da loja pedem a carenagem de um robô: só entram quando a oficina não disputa memória.
-if published then
-	local ok,err=pcall(exhibit)
-	if not ok then warn("Exposição da oficina: "..tostring(err)) end
-end
-for _,key in order do
-	if not bare[key] then continue end
-	if not published and spent+library[key].cor^2*4e-6>QUOTA then bare[key]=nil continue end
-	spent+=library[key].cor^2*4e-6
-	local mark=#held
-	local done,result=pcall(surface,key,library[key],light)
-	if not done and not light then
-		for i=#held,mark+1,-1 do held[i]:Destroy() held[i]=nil end
-		done,result=pcall(surface,key,library[key],true)
-	end
-	if not done then for i=#held,mark+1,-1 do held[i]:Destroy() held[i]=nil end end
-	if done then
-		for _,p in bare[key] do
-			result:Clone().Parent=p
-		end
-		bare[key]=nil
-	else
-		-- Sem memória para os mapas: a malha fica com o metal liso.
-		failures+=1
-		warn("Acabamento indisponível "..key..": "..tostring(result))
-	end
-end
 scene:SetAttribute("Modo",light and "leve" or "completo")
 scene:SetAttribute("Falhas",failures)
-scene:SetAttribute("Reservas",kept)
-scene:SetAttribute("Origem",published and "publicados" or "pacote local")
 scene:SetAttribute("Segundos",math.floor((os.clock()-started)*10)/10)
 shop:SetAttribute("EquipamentosProntos",true)
+-- As peças em exposição pedem a carenagem de um robô, feita em jogo como as malhas do Ferro Velho.
+-- Esse teto de memória é um só e o Ferro Velho tem preferência: a exposição espera por ele.
+local yard=workspace.SteelWorld:FindFirstChild("Yard")
+local limit=os.clock()+45
+while yard and not yard:GetAttribute("FundicaoPronta") and os.clock()<limit do task.wait(.2) end
+clock=os.clock()
+while true do
+	local cam=workspace.CurrentCamera
+	if not stock and cam and abs(cam.CFrame.Position.X-600)<=90 then
+		local ok,err=pcall(exhibit)
+		if not ok and stock then warn("Exposição da oficina: "..tostring(err)) end
+	end
+	task.wait(.5)
+end
