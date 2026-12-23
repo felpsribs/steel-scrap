@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="pt-BR">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ferro Velho · Comparação no Roblox Studio</title>
+<style>
+*{box-sizing:border-box}
+html{color-scheme:dark;background:#101319;color:#f2f1ec;font:16px/1.55 system-ui,sans-serif}
+body{max-width:2000px;margin:auto;padding:clamp(1rem,3vw,3.6rem)}
+header,nav,figcaption{display:flex;align-items:center;flex-wrap:wrap;gap:.65rem}
+header,figcaption{justify-content:space-between}
+header{padding-bottom:1rem;border-bottom:1px solid #41454c}
+small,button,b{font:600 .78rem/1.6 ui-monospace,monospace;letter-spacing:.075em;text-transform:uppercase}
+small,b{color:#f2b857}
+h1,h2{line-height:1.08;letter-spacing:-.045em;margin:.4em 0}
+h1{font-size:clamp(2.25rem,4vw,4rem)}
+h2{font-size:clamp(1.5rem,2vw,2.25rem);margin:2.2rem 0 1.2rem}
+p{max-width:78ch;color:#bec4ce;margin:.6rem 0 1.2rem}
+nav{margin:1.35rem 0}
+button{background:#1c212a;color:#ccd3df;border:1px solid #404751;border-radius:3px;padding:.55rem .9rem;cursor:pointer;letter-spacing:.03em;text-transform:none;font-size:.9rem}
+button:hover,button:focus-visible{border-color:#95eaf1}
+button[aria-pressed=true]{background:#93e5ea;border-color:transparent;color:#10222b}
+section{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1.35rem 1rem}
+figure{margin:0}a{color:#97e5ea;text-decoration-thickness:1px;text-underline-offset:.2em}
+figure a{display:block;background:#080a0d}
+img{display:block;width:100%;height:auto}
+.pair img{aspect-ratio:1452/772;object-fit:contain}
+figcaption{margin:.6rem 0 0;font-size:.95rem;color:#e2e4ea}
+figcaption span,footer{color:#9da9b9;font-size:.84rem}
+footer{border-top:1px solid #41454c;margin-top:2rem;padding:1rem 0}
+@media(max-width:800px){section{grid-template-columns:1fr}button{padding:.35rem .6rem}nav{gap:.4rem}.pair img{aspect-ratio:auto}header{display:block}}
+</style>
+<header>
+<div><small>Steel Scrap &nbsp; / &nbsp; Doca 09</small><h1>Ferro Velho</h1></div>
+<a href="Chegada.jpg">Abrir a captura de chegada ↗</a>
+</header>
+<nav aria-label="Escolher a vista à direita">
+<button data-file="Chegada.jpg" aria-pressed="true">Chegada sem interface</button>
+<button data-file="Jogo.jpg" aria-pressed="false">Em jogo</button>
+<button data-file="Panorama.jpg" aria-pressed="false">Sem personagem</button>
+<button data-file="Anterior.png" aria-pressed="false">Versão anterior</button>
+<button data-file="Rodada1.jpg" aria-pressed="false">1ª rodada</button>
+<button data-file="Rodada2.jpg" aria-pressed="false">2ª rodada</button>
+</nav>
+<section class="pair" aria-label="Comparação com o conceito aprovado">
+<figure><a href="Conceito.png"><img src="Conceito.png" alt="Arte original com o robô apoiado sobre a mesa de desmonte"></a>
+<figcaption><b>Conceito aprovado</b> <span>Imagem fornecida</span></figcaption></figure>
+<figure><a id="link" href="Chegada.jpg"><img id="right" src="Chegada.jpg" alt="Chegada sem interface"></a>
+<figcaption aria-live="polite"><b id="caption">Chegada sem interface</b> <span id="kind">Roblox Studio</span></figcaption></figure>
+</section>
+<p id="note" aria-live="polite">A câmera de chegada usa 43° de campo de visão vertical. Os lacres amarelos ainda identificam os depósitos ativos mesmo com a interface oculta.</p>
+<h2>Do pátio à oficina</h2>
+<section>
+<figure><a href="QuebraMar.jpg"><img loading="lazy" src="QuebraMar.jpg" alt="Blindagem amarela, dedos articulados e antebraço apoiado na mesa"></a>
+<figcaption>Quebra-Mar <span>23.412 triângulos em duas malhas</span></figcaption></figure>
+<figure><a href="Oficina.jpg"><img loading="lazy" src="Oficina.jpg" alt="Vão chanfrado da oficina com um corredor iluminado e tubulações superiores"></a>
+<figcaption>Oficina <span>Fachada, corredor e portal</span></figcaption></figure>
+<figure><a href="Turbinas.jpg"><img loading="lazy" src="Turbinas.jpg" alt="Turbinas, cabos e engrenagens no lado esquerdo da mesa"></a>
+<figcaption>Pilha oeste <span>Motor, redutor e chicotes</span></figcaption></figure>
+<figure><a href="Carcacas.jpg"><img loading="lazy" src="Carcacas.jpg" alt="Cabeça de robô abandonada com desgaste nas bordas e conexões expostas"></a>
+<figcaption>Pilha leste <span>Pintura, metal e oxidação localizada</span></figcaption></figure>
+</section>
+<h2>Teste de percurso</h2>
+<p>Na terceira rodada, o jogador escavou um depósito e chegou ao portal com 1 de 32 espaços ocupado. O retorno manteve a coleta. As imagens deste teste precedem o último ajuste de materiais.</p>
+<section>
+<figure><a href="Escavacao.jpg"><img loading="lazy" src="Escavacao.jpg" alt="Minijogo de escavação durante uma partida local"></a><figcaption>Escavação <span>Primeira volta</span></figcaption></figure>
+<figure><a href="Travessia.jpg"><img loading="lazy" src="Travessia.jpg" alt="Jogador diante do portal após coletar sucata"></a><figcaption>Entrada da oficina <a href="Volta.jpg">Conferir a volta ao pátio ↗</a></figcaption></figure>
+</section>
+<footer>As imagens preservam o enquadramento e as proporções de cada arquivo. Clique em uma captura para conferir os detalhes em tamanho original.</footer>
+<script>
+const notes=[
+"A câmera de chegada usa 43° de campo de visão vertical. Os lacres amarelos ainda identificam os depósitos ativos mesmo com a interface oculta.",
+"Com a interface ligada, o saldo, a capacidade e o botão Jogar ficam fora da silhueta do robô. A aparência do personagem depende do avatar da conta.",
+"A vista mais aberta permite avaliar o desenho do chão, as duas pilhas laterais e o caminho até a oficina.",
+"A imagem anterior, enviada com o conceito, mostra a distância inicial do robô, o piso escuro e a posição original da oficina.",
+"A primeira rodada revelou o chão claro demais e a necessidade de aproximar a câmera e definir melhor as sombras de contato.",
+"A segunda rodada aproximou o enquadramento. As superfícies das carcaças ainda precisavam de cor e de desgaste nas bordas."
+]
+const byId=id=>document.getElementById(id)
+const buttons=document.querySelectorAll("button")
+buttons.forEach((button,i)=>button.addEventListener("click",()=>{
+  buttons.forEach(b=>b.setAttribute("aria-pressed",String(b===button)))
+  byId("right").src=byId("link").href=button.dataset.file
+  byId("right").alt=byId("caption").textContent=button.textContent
+  byId("kind").textContent=i===3?"Imagem fornecida":"Roblox Studio"
+  byId("note").textContent=notes[i]
+}))
+</script>
+</html>

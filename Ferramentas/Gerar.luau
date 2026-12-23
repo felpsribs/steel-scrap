@@ -57,6 +57,8 @@ env.require=function(module)
 end
 local world=luau.load(fs.readFile("src/ServerScriptService/World.luau"),{environment=env})()
 if require("@lune/process").args[1]=="--yard" then
+	local old=g.ServerStorage:FindFirstChild("PecasFundidas")
+	if old then old:Destroy() end
 	local refs=world.build(true)
 	assert(#refs.nodes==20 and next(refs.portals))
 	-- No Lune, a propriedade legada Font não converte o enum para FontFace.
@@ -69,7 +71,9 @@ for _,name in {"Portal_Shop","Portal_Yard"} do
 	local door=assert(g.Workspace.SteelWorld:FindFirstChild(name,true))
 	if not verify then world.gate(door) end
 	local gate=assert(door:FindFirstChild("Portico"))
-	assert(#gate:GetChildren()>=40 and door.Transparency==1 and door.CanQuery)
+	assert(door.Transparency==1 and door.CanQuery)
+	if name=="Portal_Shop" then assert(door.Parent:FindFirstChild("Doca",true) and #gate:GetChildren()>=6)
+	else assert(#gate:GetChildren()>=40) end
 	for _,part in gate:GetChildren() do assert(part.Anchored and not part.CanCollide) end
 end
 -- --arena reconstrói exclusivamente o estádio. Nos outros modos as edições
@@ -120,10 +124,10 @@ walk("src",g)
 -- Folhas RGBA locais. Verifica todos os blocos inclusive após serializar o place.
 local sheets={"Arena","Forja","Casco"}
 local widgets=g.StarterPlayer.StarterPlayerScripts.Widgets
-local function pack(key)
-	local art=fs.readFile("Arte/"..key..".b64"):gsub("%s","")
-	local atlas=widgets:FindFirstChild(key) or r.Instance.new("Folder")
-	atlas.Name,atlas.Parent=key,widgets
+local function pack(key,container,dir)
+	local art=fs.readFile(dir..key..".b64"):gsub("%s","")
+	local atlas=container:FindFirstChild(key) or r.Instance.new("Folder")
+	atlas.Name,atlas.Parent=key,container
 	local chunk=120000
 	local count=atlas:FindFirstChild("Count") or r.Instance.new("IntValue")
 	if verify then assert(count.Parent==atlas and count.Value==math.ceil(#art/chunk),key) end
@@ -142,11 +146,18 @@ local function pack(key)
 	return art
 end
 local expected={}
-for _,key in sheets do expected[key]=pack(key) end
+local artFolder="Arte/FerroVelho/Fundicao/"
+local foundry=g.StarterPlayer.StarterPlayerScripts.Fundidos
+for _,key in sheets do expected[key]=pack(key,widgets,"Arte/") end
+for _,file in fs.readDir(artFolder) do
+	local key=file:match("^(%w+)%.b64$")
+	if key then expected[key]=pack(key,foundry,artFolder) end
+end
 local b=r.serializePlace(g)
 local check=r.deserializePlace(b)
 for _,key in sheets do
-	local embedded=check.StarterPlayer.StarterPlayerScripts.Widgets[key]
+	local scripts=check.StarterPlayer.StarterPlayerScripts
+	local embedded=(table.find(sheets,key) and scripts.Widgets or scripts.Fundidos)[key]
 	local packed={}
 	for i=1,embedded.Count.Value do packed[i]=embedded[tostring(i)].Value end
 	assert(table.concat(packed)==expected[key],"Arte divergente após serialização: "..key)

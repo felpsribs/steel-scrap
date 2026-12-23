@@ -1,4 +1,4 @@
-47 scripts verificados após serialização. 17588 objetos.
+48 scripts verificados após serialização. 16515 objetos.
 
 ## Armas
 PASS | Emote, interrupção pela guarda, espectador sem comandos ou W.O.
@@ -55,10 +55,11 @@ PASS | Vistas isoladas, sem outros encaixes, nos 19 conjuntos do catálogo
 PASS | Kit original, migração v1, 12 receitas por lado, rejeição de repetição e 64 montagens 3D em oito poses
 
 ## FerroVelho
-PASS | Matrizes 12 instâncias 157 triângulos 19516
+PASS | Malhas do Studio 8 instâncias 382 malhas locais 21 instâncias 546 triângulos locais únicos 69834
+PASS | Eixos da prensa e do compressor, mancais, folga e fase dos dentes
 PASS | 5 campeões, 4 fogueiras, 20 depósitos acessíveis na grade, colisões e efeitos
 PASS | Linhas de visão até a borda interceptadas pelo relevo 9720
-PASS | Posições válidas 5000 fora dos quatro veios 3915 todas as pilhas cruzaram o mapa
+PASS | Posições válidas 5000 fora dos quatro veios 4043 todas as pilhas cruzaram o mapa
 PASS | 3.000 relógios 7200 voltas, erros, prazo, ordem e repetição
 Pá Enferrujada 8070 1850 70 9 1
 Pá de Aço 8070 1850 70 9 1
@@ -70,6 +71,7 @@ PASS | 50.000 resultados, veios e inventário sem crédito antecipado
 ## Interface
 [Steel Scrap] Cliente pronto • sessão local
 PASS | Menu na oficina real com o robô enquadrado em cinco proporções
+PASS | Zoom de chegada, altura do avatar e campo de visão restaurados após caminhar
 PASS | Menu UIverse, controles bloqueados, configurações, créditos, entrada única e renascimento
 PASS | Transferência para PvP dispensa a tela inicial e libera os controles
 PASS | Jogar abre o menu e Assistir solicita a transmissão ao servidor

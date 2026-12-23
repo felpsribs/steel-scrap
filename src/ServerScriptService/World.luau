@@ -1,6 +1,6 @@
 --!nonstrict
 -- Steel Scrap | Cenários. Coordenadas em studs, relativas ao centro de cada área.
--- Todas as peças são nativas. Só o piso, os limites e os volumes grandes têm colisão.
+-- Malhas e estruturas físicas independentes. Só o piso, os limites e os volumes grandes têm colisão.
 local World = {}
 local lighting = game:GetService("Lighting")
 local CF, V, rgb = CFrame.new, Vector3.new, Color3.fromRGB
@@ -19,16 +19,16 @@ local frente, discoY = rot(0,180,0),rot(0,0,90)
 -- Cada cliente troca o preset por zona com Ambiente.apply (StarterPlayerScripts).
 -- Mantenha estes valores iguais a Ambiente.Presets.Yard.
 local function iluminacao()
-	-- TimeOfDay (texto) é o campo gravado no arquivo; 17:21 equivale a ClockTime 17,35.
-	lighting.TimeOfDay = "17:21:00"
+	-- TimeOfDay (texto) é o campo gravado no arquivo; 15:24 equivale a ClockTime 15,4.
+	lighting.TimeOfDay = "15:24:00"
 	lighting.GeographicLatitude = 21
-	lighting.Brightness = 2.4
+	lighting.Brightness = 1.96
 	lighting.GlobalShadows = true
-	lighting.ExposureCompensation = 0.23
+	lighting.ExposureCompensation = -0.06
 	-- Luz rasante e sombras frias para separar os planos da fundição.
-	lighting.Ambient = rgb(94,99,123)
-	lighting.OutdoorAmbient = rgb(152,161,185)
-	lighting.ColorShift_Top = rgb(255,218,181)
+	lighting.Ambient = rgb(106,102,124)
+	lighting.OutdoorAmbient = rgb(158,159,181)
+	lighting.ColorShift_Top = rgb(242,212,182)
 	lighting.ColorShift_Bottom = rgb(75,80,104)
 	lighting.EnvironmentDiffuseScale = 0.42
 	lighting.EnvironmentSpecularScale = 0.55
@@ -45,8 +45,8 @@ local function iluminacao()
 	local brilho = efeito("BloomEffect")
 	brilho.Intensity,brilho.Size,brilho.Threshold = 0.3,24,1.12
 	local filtro = efeito("ColorCorrectionEffect")
-	filtro.Contrast,filtro.Saturation,filtro.Brightness = 0.063,-0.13,0
-	filtro.TintColor = rgb(247,246,255)
+	filtro.Contrast,filtro.Saturation,filtro.Brightness = 0.037,-0.18,0
+	filtro.TintColor = rgb(251,245,255)
 end
 
 local function referencias()
@@ -79,7 +79,21 @@ function World.gate(door)
 	for _,a in door:GetChildren() do
 		if a:IsA("ParticleEmitter") then a.Rate=2 a.Lifetime=NumberRange.new(.75) end
 	end
-	local top=yard and 10.34 or 12.54
+	if yard then
+		-- Luz embutida na garganta do túnel. O volume do prompt permanece livre.
+		for _,s in {-1,1} do
+			part("Guia",s*7.75,3.65,3.47,.19,7.36,.17,color,luz)
+			part("Chanfro",s*6.65,8.37,3.47,.19,3.14,.17,color,luz,rot(0,0,45*s))
+			part("Lâmpada",s*3.56,9.48,3.47,3.8,.18,.17,color,luz)
+			for _,z in {-3.4,-9.6} do
+				local a=part("Calha",s*4.4,8.75,z,3.88,.19,.84,color,luz)
+				local lamp=Instance.new("PointLight")
+				lamp.Color,lamp.Range,lamp.Brightness,lamp.Parent=color,13,1.18,a
+			end
+		end
+		return frame
+	end
+	local top=12.54
 	part("Viga",0,top,0,half*2+4.8,.46,2.1,grafite,chapa)
 	part("Cabo",0,top+.44,0,half*2+3.8,.35,.35,cobre).Shape=Enum.PartType.Cylinder
 	part("Linterna",0,7.49,.5,half*1.7,.17,1.25,papel,luz)
@@ -130,10 +144,10 @@ function World.build(rebuildYard)
 		lighting:SetAttribute("PreviaArena",nil)
 		lighting:SetAttribute("PreviaOficina",nil)
 		local cam=workspace.CurrentCamera
-		cam.CFrame=CFrame.lookAt(V(2,9,86),V(0,16,-4))
-		cam.Focus=CF(0,16,-4)
-		cam.FieldOfView=57
-		lighting.FogStart,lighting.FogEnd,lighting.FogColor=48,348,rgb(119,134,166)
+		cam.CFrame=CFrame.lookAt(V(0,9,94),V(0,11,-6))
+		cam.Focus=CF(0,11,-6)
+		cam.FieldOfView=37
+		lighting.FogStart,lighting.FogEnd,lighting.FogColor=64,308,rgb(119,132,167)
 		-- Ambiente instala a atmosfera das zonas internas ao iniciar o cliente.
 		lighting:FindFirstChildOfClass("Atmosphere"):Destroy()
 	end
@@ -208,6 +222,7 @@ function World.build(rebuildYard)
 		local cor = ({Yard=amarelo,Shop=ciano})[destino]
 		local nome = ({Yard="FERRO VELHO",Shop="OFICINA"})[destino]
 		grupo(cf,function()
+			if destino~="Shop" then
 			p(V(10,0.25,4),CF(0,0.1,0),grafite,chapa,true)
 			for _,s in {-1,1} do
 				p(V(1.3,9,2.4),CF(s*4.5,4.5,0),chumbo,ferro,true)
@@ -221,6 +236,7 @@ function World.build(rebuildYard)
 			p(V(11,2.55,2.6),CF(0,8.85,0),preto,chapa,true)
 			p(V(10.4,0.16,2.7),CF(0,10.08,0),cor,luz)
 			placa(CF(0,8.88,1.34),10,2,nome,cor)
+			end
 			local porta = p(V(7.65,7.5,0.3),CF(0,3.96,0),cor,luz,false,"Portal_"..destino)
 			porta.Transparency,porta.CanQuery = 0.78,true
 			local point=foco(porta,cor,10,1.2)

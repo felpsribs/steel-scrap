@@ -551,16 +551,64 @@ local function finishDig(id)
 	updateCoreUI()
 	drawHUD()
 end
+-- Abre a vista por cima do avatar, devolvendo a altura normal ao sair do ponto de chegada.
+local arrival
+local function finishArrival()
+	if not arrival then return end
+	arrival.link:Disconnect()
+	if arrival.cam.CameraType==Enum.CameraType.Custom and not fighting then arrival.cam.FieldOfView=arrival.field end
+	if arrival.h.Parent then arrival.h.CameraOffset=arrival.old end
+	arrival=nil
+end
+local function frameArrival(char,hrp)
+	local h=char:FindFirstChildOfClass("Humanoid")
+	if not h then return end
+	local old=p.CameraMinZoomDistance
+	local cam=workspace.CurrentCamera
+	local field=cam.FieldOfView
+	p.CameraMinZoomDistance=math.max(old,15)
+	local point=hrp.Position
+	local start=h.CameraOffset
+	local clock=os.clock()
+	local aligned=false
+	local function step()
+		if p.Character~=char or not hrp.Parent or not h.Parent or zone~="Yard" or fighting or cam~=workspace.CurrentCamera then finishArrival() return end
+		local ratio=math.clamp(1-(hrp.Position-point).Magnitude/13,0,1)
+		local camera=workspace.CurrentCamera
+		local zoom=(camera.CFrame.Position-camera.Focus.Position).Magnitude
+		if not aligned and os.clock()-clock>.12 and (hrp.Position-point).Magnitude<1 then
+			-- O controlador nativo escolhe a inclinação padrão no primeiro quadro.
+			if camera.CameraType==Enum.CameraType.Custom then
+				local focus=hrp.Position+Vector3.new(0,4.14,0)
+				camera.CFrame=CFrame.lookAt(focus+Vector3.new(0,-.43,15),focus)
+			end
+			aligned=true
+		end
+		if os.clock()-clock>.4 then ratio*=math.clamp((zoom-6)/8,0,1) end
+		if camera.CameraType==Enum.CameraType.Custom then
+			camera.FieldOfView=field+(43-field)*ratio
+		end
+		h.CameraOffset=start+Vector3.new(0,2.62*ratio,0)
+		if ratio<=0 and os.clock()-clock>.25 then finishArrival() end
+	end
+	arrival={link=Run.RenderStepped:Connect(step),h=h,old=start,cam=cam,field=field}
+	step()
+	task.delay(.22,function()
+		if p.CameraMinZoomDistance==math.max(old,15) then p.CameraMinZoomDistance=old end
+	end)
+end
 local function look()
 	local char=p.Character
 	local hrp=char and char:FindFirstChild("HumanoidRootPart")
 	if starting or fighting or not Camera.follow() or not hrp then return end
 	local cf=hrp.CFrame
 	local cam=workspace.CurrentCamera
+	finishArrival()
 	if zone=="Shop" then
 		cam.CFrame=CFrame.lookAt(cf.Position+Vector3.new(-2.5,6.5,9),cf.Position+Vector3.new(1,1,-6))
 	else
-		cam.CFrame=CFrame.lookAt(cf.Position+Vector3.new(0,5.4,13.5),cf.Position+Vector3.new(0,zone=="Yard" and 7.1 or .8,-4))
+		cam.CFrame=CFrame.lookAt(cf.Position+Vector3.new(0,4,15),cf.Position+Vector3.new(0,zone=="Yard" and 4.38 or .8,-4))
+		if zone=="Yard" and (cf.Position-Vector3.new(0,3.5,76)).Magnitude<7 then frameArrival(char,hrp) end
 	end
 	cam.Focus=CFrame.new(cf.Position)
 end

@@ -122,7 +122,7 @@ local function finder(t) return function(_,k) return t[k] end end
 local frameT={} frameT.FindFirstChild=function(_,k) return k=="JumpButton" and jump or nil end
 local touchGui={Enabled=true,FindFirstChild=function(_,k) return k=="TouchControlFrame" and frameT or nil end}
 local playerGui={FindFirstChild=function(_,k) return k=="TouchGui" and touchGui or nil end}
-local pl={PlayerScripts={WaitForChild=function() return "PlayerModule" end,FindFirstChild=function() return "PlayerModule" end},CharacterAdded=event(),WaitForChild=child,FindFirstChildOfClass=function() return playerGui end}
+local pl={CameraMinZoomDistance=.5,PlayerScripts={WaitForChild=function() return "PlayerModule" end,FindFirstChild=function() return "PlayerModule" end},CharacterAdded=event(),WaitForChild=child,FindFirstChildOfClass=function() return playerGui end}
 local bound
 local controls={
  BindActionAtPriority=function(_,name,fn) assert(name=="SteelStrike") bound=fn end,
@@ -246,13 +246,13 @@ lastInput=r.Enum.UserInputType.Keyboard
 local function avatar()
 	local proxy={ChildAdded=event(),DescendantAdded=event(),GetDescendants=function() return {} end,
 		FindFirstChildOfClass=function(self,name) return self[name] end,FindFirstChild=function(self,name) return self[name] end,
-		HumanoidRootPart={CFrame=r.CFrame.new(0,3,76)}}
+		HumanoidRootPart={CFrame=r.CFrame.new(0,3,76),Position=r.Vector3.new(0,3,76),Parent=true}}
 	pl.Character=proxy
 	pl.CharacterAdded.fire(proxy)
 	return proxy
 end
 local function attach(char)
-	local humanoid={Health=100,IsA=function(_,name) return name=="Humanoid" end}
+	local humanoid={Health=100,CameraOffset=r.Vector3.zero,Parent=char,IsA=function(_,name) return name=="Humanoid" end}
 	char.Humanoid=humanoid
 	char.ChildAdded.fire(humanoid)
 	return humanoid
@@ -265,8 +265,13 @@ element("PlayButton").activate()
 flush()
 assert(services.GuiService.TouchControlsEnabled)
 assert(not frozen and main.destroyed and scene.destroyed and gui.Enabled and prompts.Enabled and remote.entries==1)
-assert(cam.CameraType==r.Enum.CameraType.Custom and cam.FieldOfView==70 and not worldRobot("RoboMenu") and zones[#zones]=="Yard")
-assert(cam.CameraSubject==firstHum)
+assert(cam.CameraType==r.Enum.CameraType.Custom and cam.FieldOfView==43 and not worldRobot("RoboMenu") and zones[#zones]=="Yard")
+assert(cam.CameraSubject==firstHum and firstHum.CameraOffset.Y>2)
+assert(pl.CameraMinZoomDistance==.5)
+first.HumanoidRootPart.Position=r.Vector3.new(0,3,58)
+run.RenderStepped.fire(.016)
+assert(cam.FieldOfView==70 and firstHum.CameraOffset.Magnitude<.01)
+print("PASS | Zoom de chegada, altura do avatar e campo de visão restaurados após caminhar")
 local nextChar=avatar()
 local nextHum=attach(nextChar)
 flush()

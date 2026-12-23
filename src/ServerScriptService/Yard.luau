@@ -3,7 +3,7 @@ local V,F,R=Vector3.new,CFrame.new,CFrame.Angles
 local function A(x,y,z) return R(math.rad(x),math.rad(y),math.rad(z)) end
 local up,front=A(0,0,90),A(0,90,0)
 local M=Enum.Material
-local rust,metal,plate,neon=M.CorrodedMetal,M.Metal,M.DiamondPlate,M.Neon
+local rust,metal,plate,neon=M.Metal,M.Metal,M.DiamondPlate,M.Neon
 local hex=Color3.fromHex
 local tar,iron,steel,edge=hex("171D25"),hex("394352"),hex("76818A"),hex("B7BCC0")
 local oxide,clay,brass,gold=hex("89442F"),hex("50403B"),hex("C47E2C"),hex("F1AF45")
@@ -43,12 +43,6 @@ local function build(yard,data,portal)
 	end
 	local function box(name,x,y,z,w,h,d,c,m,a,solid)
 		return part(name,F(x,y,z)*(a or F()),w,h,d,c,m,nil,solid)
-	end
-	local function hull(id,x,y,z,w,h,d,c,a,m,round)
-		local paint=(c==gold or c==brass or c==blue) and metal or rust
-		local p=part(id,F(x,y,z)*(a or F()),w,h,d,c,m or paint,round and "b" or nil)
-		p:SetAttribute("Molde",id)
-		return p
 	end
 	local function disk(x,y,z,d,h,c,axis,m,name)
 		return part(name or "Disco",F(x,y,z)*(axis or up),h,d,d,c,m,"c")
@@ -97,118 +91,50 @@ local function build(yard,data,portal)
 		p:SetAttribute("Gap",1.36*k)
 		disk(x+1.48,y,z,.38,.5,oxide,F())
 	end
-	local function flange(x,y,z,d,c,axis)
-		disk(x,y,z,d,d*.33,tar,axis or front,plate)
-		disk(x,y,z,d*.82,d*.38,c,axis or front)
-		disk(x,y,z,d*.58,d*.42,iron,axis or front)
-		disk(x,y,z,d*.33,d*.48,steel,axis or front)
-	end
-	local function gear(c,moving)
-		local function tooth(p)
-			if moving then
-				p:SetAttribute("Rotor",base)
-				p:SetAttribute("Giro",moving)
-			end
+	-- O importador do place grava os IDs permanentes gerados pelo Studio.
+	-- Para reconstruir no servidor, clonamos os mesmos protótipos salvos.
+	local definitions={
+		Cranio={"86385286123321","114108581692101",V(6.85883,8,6.65081)},
+		Mao={"133340830673394","134205222239895",V(3.51653,5.05392,4)},
+		Torax={"115302284263569","82074974889663",V(11.80884,9.53345,8)},
+		Motor={"130021530235893","96693696548414",V(7.12092,6.7029,11)},
+		Sentinela={"102302555302546","85703491785030",V(43.09921,38.56079,30)},
+		Braco={"134195545922686","95663675501909",V(3.34537,11,4.76844)},
+		Estrutura={"106035882868828","96931394041455",V(6.96747,7,6.74981)},
+		Reserva={"72891416244012","93062817605427",V(40.90005,36,26.00791)},
+	}
+	local storage=game:GetService("ServerStorage")
+	local bank=storage:FindFirstChild("PecasFundidas") or folder("PecasFundidas",storage)
+	local function mesh(id,cf,scale,color)
+		local template=bank:FindFirstChild(id)
+		local def=definitions[id]
+		if not template then
+			template=Instance.new("MeshPart")
+			template.Name,template.MeshId=id,"rbxassetid://"..def[1]
+			template.TextureID="rbxassetid://"..def[2]
+			template:SetAttribute("PecaDoca",id)
+			template.InitialSize,template.Size=def[3],def[3]
+			template.Anchored,template.CanCollide,template.CanTouch,template.CanQuery=true,false,false,false
+			template.Material=M.SmoothPlastic
+			template.Parent=bank
 		end
-		disk(0,0,0,4.1,.86,c,front,rust)
-		disk(0,0,.04,3,.93,tar,front)
-		disk(0,0,.09,1.24,1.18,steel,front)
-		for i=1,12 do
-			local a=i*math.pi/6
-			tooth(box("Dente",math.sin(a)*2,math.cos(a)*2,0,.61,.79,.81,c,metal,R(0,0,-a)))
-			if i%3==0 then tooth(box("Raio",math.sin(a),math.cos(a),.46,.32,1.48,.23,c,metal,R(0,0,-a))) end
-		end
+		local p=template:Clone()
+		p.CFrame=base*(cf.Rotation+cf.Position*k)*A(0,180,0)
+		p.Size=def[3]*scale*k
+		p.Color=color or hex("B2ABB0")
+		p.Color=p.Color:Lerp(white,(id=="Sentinela" or id=="Reserva" and cf.Y>18) and 0 or .45)
+		if id=="Cranio" then p.Color=p.Color:Lerp(iron,.26) end
+		p.CastShadow=p.Size.Magnitude>4 and p.CFrame.Position.Magnitude<160
+		p.Parent=parent
+		return p
 	end
-	local function turbine(c)
-		disk(0,0,0,4.6,4,iron,front,plate)
-		for i=-1,1 do disk(0,0,i*1.78,4.89,.42,c,front,rust) end
-		for i=1,12 do
-			local r=i*math.pi/6
-			box("Aleta",2.28*math.sin(r),2.28*math.cos(r),0,.19,.48,3.4,steel,metal,R(0,0,-r))
-		end
-		disk(0,0,2,3.92,.2,tar,front)
-		flange(0,0,2.15,2.8,c)
-	end
-	local function fist(c)
-		hull("Punho",0,0,0,6.3,4.7,5.6,c)
-		disk(0,2.66,0,4.6,1.23,iron)
-		for i=1,4 do
-			local x=(i-2.5)*1.49
-			disk(x,-.91,2,2.4,1.4,tar,F())
-			hull("Casco",x,-1.35,2.37,1.39,2.54,1.92,c,A(-12,0,0))
-			box("Falange",x,-2.66,1.31,1.2,1.3,2.49,steel,plate,A(-22,0,0))
-			disk(x,-1.25,3.39,.38,.21,steel,front)
-		end
-		hull("Casco",3.32,-.04,1,1.94,3,2.5,c,A(31,0,21))
-	end
-	local function piston(a,b,d)
-		rod(a,b,d*.54,edge)
-		rod(a,a:Lerp(b,.61),d,iron,plate)
-		rod(a:Lerp(b,.53),a:Lerp(b,.64),d*1.13,brass)
-	end
-	-- Três máscaras. A viseira quebrada e os respiradores seguem a cabeça.
-	local function mask(c,style)
-		if style==2 then
-			part("Cúpula",F(0,.8,0),10,9,9,iron,rust,"b")
-			disk(0,1.8,0,9.7,2.4,c,nil,rust)
-			disk(0,3.12,0,8.6,.42,steel)
-			for _,s in sides do
-				flange(1.93*s,.51,3.96,3.4,c)
-				if s==1 then fx(disk(1.93,.51,4.82,1.22,.22,ember,front,neon),"Fault") end
-			end
-			hull("Queixo",0,-2.14,2.3,6.9,3.42,4.2,steel,A(-6,0,0))
-			for i=-3,3 do box("Dente",i*.77,-2.08,4.45,.43,1.69,.32,tar) end
-		else
-			hull("Elmo",0,.3,0,8,9,7.8,c,nil,rust,true)
-			hull("Queixo",0,-1.69,1.34,6.71,5.47,5.42,iron)
-			for _,s in sides do
-				local roll=s*(style==1 and 16 or -8)
-				flange(s*3.48,.23,.21,4.8,steel,F())
-				box("Rasgo do parafuso",s*4.66,.23,.21,.16,1.44,.24,tar,metal,A(43,0,0))
-				box("Friso",s*1.63,3.44,1.65,.19,1.43,3.92,oxide,metal,A(29,0,0))
-				hull("Casco",s*1.62,.78,3.76,3.8,2.12,1.38,tar,A(0,s*15,roll))
-				box("Sobrancelha",s*1.75,1.61,4.13,3.96,.74,1,steel,metal,A(0,s*18,roll))
-				local eye=box("Viseira",s*1.51,.58,4.51,3.3,.53,.39,style==1 and ice or ember,neon,A(0,s*15,roll))
-				fx(eye,style==1 and s==1 and "Crown" or s==1 and "Fault" or "Live")
-				hull("Casco",s*2.52,-1.56,3.19,1.68,3.54,1.94,c,A(-13,s*22,-s*21))
-				disk(s*2.77,1.89,4.39,.31,.29,tar,front)
-				if style==3 then
-					hull("Manopla",s*3.25,3,0,1.4,5,4.5,steel,A(-23,0,-s*17))
-				end
-			end
-			hull("Queixo",0,-2.44,4,3.55,3.4,1.64,steel,A(9,0,0))
-			for i=-2,2 do box("Filtro",i*.55,-2.37,4.81,.31,2.15,.34,tar,metal,A(9,0,i*5)) end
-			box("Costura",0,3.69,1.4,.41,1.69,4.3,iron,plate,A(26,0,0))
-		end
-	end
-
-	local function breast(c,torn)
-		hull("Peitoral",0,.22,0,18,12.4,10.4,iron)
-		hull("Peitoral",0,1.78,-1.3,19,10.2,9.6,c)
-		for _,s in sides do
-			local broken=torn and s==1
-			disk(s*9,2.5,0,7.6,6.6,tar,F(),plate)
-			flange(s*11,2.4,1.86,7.43,iron)
-			if not broken then
-				hull("Peitoral",s*5,2.48,3.2,8.83,8.46,5.58,c,A(5,s*11,-s*16))
-				for i=-1,1 do
-					box("Respiro",s*6,2.6+i*.83,5.94,2.63,.4,.28,tar,metal,A(0,s*11,s*26))
-				end
-				for _,j in sides do disk(s*(5+j*2.32),.6,5.97,.47,.27,steel,front) end
-			else
-				space(F(5,2.2,3.54),1.38,turbine,oxide)
-				hull("Casco",5,5.89,2.34,7.33,1.54,5.2,c,A(12,6,-21))
-			end
-			for j=1,3 do
-				local y=-1.25*j+.15
-				cable({V(s*1.11,y,5.72),V(s*4,y-.56,5.26),V(s*6.68,y+.45,3.28),V(s*7.22,y+2,1.76)},.64,j==2 and oxide or steel)
-			end
-			piston(V(s*6,-4,1.66),V(s*3.5,-10.5,1.2),1.3)
-			hull("Casco",s*2.93,4.72,4.63,1,8.2,2.2,steel,A(-24,s*12,-s*39))
-		end
-		hull("Queixo",0,-1.32,5.59,3.9,6.19,1.63,iron,A(-9,0,0))
-		sign(F(0,-.71,6.47)*A(-9,0,0),3.1,2.42,torn and "43" or "09",white)
-		for i=0,3 do disk(0,-6.3-i*1.12,0,7-i*.52,.9,i%2==1 and iron or steel,nil,plate) end
+	local function cast(id,cf,scale)
+		local frame=Instance.new("CFrameValue")
+		frame.Name=id
+		frame.Value=base*(cf.Rotation+cf.Position*k)
+		frame:SetAttribute("Escala",k*(scale or 1))
+		frame.Parent=parent
+		return frame
 	end
 	local function champion(name,cf,scale,fn)
 		local old=parent
@@ -217,132 +143,67 @@ local function build(yard,data,portal)
 		space(cf,scale,fn)
 		parent=old
 	end
-	local function shoulder(c,split)
-		for i=0,split and 0 or 2 do
-			local w=9.9-i*1.23
-			hull("Ombreira",0,1.73-i*2.2,0,w,6.1-i*.45,w*1.09,c,A(3,0,-7),rust,true)
-			disk(-.05,-.14-i*2.28,0,w*.99,.56,steel,A(3,0,83))
-			for _,s in sides do disk(s*2,-.52-i*2.18,w*.47,.47,.34,iron,front) end
-		end
-		for j=-1,1 do box("Fenda",j*1.11,3.76,2.36,.55,.41,2.83,tar,metal,A(31,0,0)) end
-	end
-	local function brokenWires(x,y,z)
-		for i=-2,2 do
-			local a=V(x+i*.68,y,z)
-			local b=a+V(i*.82,-3.1,1)
-			local c=b+V(-.43,-1.7+i*.5,1.15)
-			cable({a,b,c},.34,i==-1 and oxide or tar)
-			fx(rod(c,c+V(.22,-.67,.19),.21,brass),"Wire")
-		end
-		arc(x-.21,y-5.47,z+2.34)
-	end
-	local function knee(s,c)
-		-- Joelho assentado à frente. A canela volta sob a coxa.
-		hull("Manopla",s*7.2,3.04,-3.13,6.52,14.5,5.2,iron,A(87,s*9,0))
-		hull("Casco",s*8.5,2.53,-10.52,7.53,5.26,6.81,c,A(-16,0,0))
-		disk(s*7,4.22,5.94,7.87,7.9,tar,F(),plate)
-		flange(s*10.83,4.22,5.94,6.65,steel,F())
-		for j=-1,1 do
-			piston(V(s*7+j*1.68,11.8,3.9),V(s*7+j*1.68,5.82,7.52),1.24)
-			disk(s*7+j*2.23,4.22,5.94,8.12,.87,steel,F())
-		end
-		hull("Manopla",s*6.14,10.61,1.71,7.57,10.4,6.98,c,A(-34,0,s*12))
-		for _,t in sides do
-			disk(s*7+t*3.15,4.22,5.94,8.17,.38,oxide,F(),rust)
-			disk(s*7+t*1.21,4.22,5.94,8.16,.25,brass,F())
-		end
-		space(F(s*6.14,10.61,1.71)*A(-34,0,s*12),1,function()
-			box("Emenda",0,-2.62,3.38,5.46,.48,.24,iron,plate)
-			for _,t in sides do disk(2.28*t,-1.83,3.36,.51,.43,steel,front) end
-		end)
-		hull("Casco",s*7,1.51,9.46,7.8,2.1,3.66,c,A(-24,0,0))
-	end
-	local function heavyweight()
-		for _,s in sides do knee(s,gold) end
-		hull("Peitoral",0,13.54,-1.76,12,6.42,7.87,brass)
-		space(F(-1,24.72,.5)*A(11,-5,9),1.13,function()
-			breast(gold,false)
-			for _,s in sides do
-				disk(s*5.3,6.52,-3,2.71,4.3,steel,A(-23,0,0)*up,plate)
-				disk(s*5.3,8.56,-3.87,2.02,.21,tar,A(-23,0,0)*up)
-			end
-			space(F(-.54,7.19,4.66)*A(11,12,-17),1.21,mask,brass,1)
-			space(F(-12.8,3.7,0)*A(0,0,-22),1.08,shoulder,gold,false)
-			space(F(12.72,3.3,0)*A(-6,0,16),1,shoulder,brass,true)
-			brokenWires(16,2,-.31)
-			for j=1,3 do
-				cable({V(-9,2,-j),V(-17-j,1,-j),V(-20-j,-5,-j),V(-19,-13,1),V(-16,-12,2)},.33)
-			end
-		end)
-		-- O peso recai sobre os nós dos dedos esquerdos. O outro punho foi cortado.
-		piston(V(-15,23,-1),V(-19,15,3),4.8)
-		hull("Manopla",-17,20,1,5.92,8.1,6.79,brass,A(-18,0,-24))
-		flange(-19,15,3,7.62,steel,F())
-		hull("Manopla",-19.32,10.6,6.41,7.31,10.9,7.63,gold,A(-31,0,-4))
-		space(F(-19.32,10.6,6.41)*A(-31,0,-4),1,function()
-			for _,s in sides do
-				box("Tala",s*3.34,.1,0,.64,7.5,3.55,brass,rust,A(0,0,s*4))
-				for j=-1,1 do disk(s*3.67,j*2.71,0,.64,.58,steel,F()) end
-			end
-			disk(0,-3.1,0,8.12,.73,iron)
-			disk(0,-3.58,0,8.16,.23,edge)
-		end)
-		for i=1,3 do box("Ranhura",-19.5,10+i,10.8-i*.55,4.1,.38,.32,iron,metal,A(-31,0,-4)) end
-		space(F(-19.56,4.06,10)*A(0,24,0),1.26,fist,brass)
-		piston(V(13,29,1),V(17.1,17.8,4),4.88)
-		hull("Manopla",15.58,23.2,2,6.1,8.41,6,brass,A(-16,0,21))
-		flange(17,17,4,6.47,steel)
-		brokenWires(17,15,4)
-		space(F(17,3.92,8)*A(8,-48,89),1.08,fist,brass)
-		space(F(16,3.48,-.9)*A(-9,14,7),1.55,turbine,brass)
-		solid(0,9,0,22.4,19,17.5)
-		solid(-19,6,7.7,8.1,12,11.22)
-		solid(16,3,4,8,6,15)
-	end
-
-	local function drum(fire,c)
-		disk(0,1.68,0,2.43,3.3,c,nil,rust)
-		for _,y in {.18,1.02,2.43,3.32} do disk(0,y,0,2.54,.13,iron) end
-		local cap=disk(0,3.4,0,2.25,.12,fire and ember or tar,nil,fire and neon or metal)
-		if fire then fx(cap,"Fire") end
-	end
+	local patina={hex("ACA29D"),hex("807879"),hex("B5B7BB"),hex("877C77"),hex("8E919F"),hex("665E5F")}
 	local function pile(x,z,r,h,n)
-		-- Núcleo facetado em camadas, encimado por painéis e peças reconhecíveis.
-		hull("Sucata",x,h*.32,z,r*1.79,h*1.25,r*1.76,pick(scrap),A(0,rnd(-24,24),9),M.Slate)
-		for j=1,n do
-			local angle=j*2.4
-			local f=math.sqrt(j/n)
-			local yaw=j*137.51
-			local cf=F(x+r*.84*f*math.sin(angle),h*(1-.84*f),z+r*.84*f*math.cos(angle))
-			local size=r*rnd(.21,.42)
-			local a=A(rnd(-34,37),yaw,rnd(-36,46))
-			if j%7==1 then
-				disk(cf.X,cf.Y,cf.Z,size*1.4,size*1.28,pick(scrap),a,rust)
-				disk(cf.X,cf.Y,cf.Z,size*1.57,size*.64,iron,a,plate)
-			elseif j%4==0 then
-				part("Chapa torcida",cf*a,size*1.55,size*.24,size*1.61,pick(scrap),plate,"w")
-			else
-				part("Fardo",cf*a,size*1.4,size*.79,size*1.21,pick(scrap),rust,j%3==0 and "w" or nil)
-			end
+		-- A base é uma carcaça aberta com tubos atravessados, e não um volume pétreo.
+		local far=n<20
+		local core=mesh("Estrutura",F(x,h*.24,z)*A(rnd(-17,18),rnd(-180,180),rnd(-12,12)),
+			V(r*.203,h*.163,r*.195),pick(patina))
+		core.CastShadow=not far
+		local ids={"Motor","Torax","Braco","Cranio","Mao","Estrutura"}
+		local pieces={"Cilindro","Cabina","Sapata","Bracal","Ombro","Garra","Coletor","Chicote","Couraca","Bacia","Canela","Redutor","Inversor"}
+		local offset=rng:NextInteger(0,30)
+		local count=far and 3 or 8
+		for j=1,count do
+			local a=j*2.4+offset
+			local f=math.sqrt((j-.35)/count)
+			local id=ids[1+(j+offset)%#ids]
+			local d=definitions[id][3]
+			local size=r*rnd(.43,.83)*(far and 1.1 or 1)
+			local cf=F(x+math.sin(a)*r*.8*f,h*(.96-.84*f),z+math.cos(a)*r*.78*f)
+			local yaw=math.deg(a)+rnd(-47,49)
+			local pose=A(rnd(-62,43),yaw,rnd(-78,77))
+			mesh(id,cf*pose,size/math.max(d.X,d.Y,d.Z),pick(patina))
 		end
-		if math.abs(x)<100 and math.abs(z)<92 then solid(x,h*.31,z,r*1.46,h*.81,r*1.39) end
+		if far then return end
+		for j=1,22 do
+			local a=2.4*j+offset+.8
+			local f=math.sqrt(j/22)
+			local px,pz=math.sin(a)*r*f,math.cos(a)*r*f
+			local cf=F(x+px*.93,math.max(.28,h*(.92-.99*f)),z+pz*.93)*A(rnd(-83,81),math.deg(a),rnd(-64,87))
+			local id=pieces[1+(j+offset)%#pieces]
+			cast(id,cf,rnd(.53,1.33)*r/14)
+		end
+		solid(x,h*.31,z,r*1.45,h*.81,r*1.39)
+	end
+	local function gear(speed,scale)
+		-- A coroa é usinada no plano XZ. Seu eixo Y deve coincidir com
+		-- o eixo Z do mancal, inclusive antes do primeiro passo da animação.
+		local frame=cast("Redutor",A(90,0,0),scale)
+		frame:SetAttribute("Rotor",base)
+		frame:SetAttribute("Giro",speed)
+	end
+	local function piston(a,b)
+		cast("Cilindro",F(a),(b-a).Magnitude/8.4)
 	end
 	local function track(x,z,length,yaw,width)
 		space(F(x,0,z)*A(0,yaw,0),1,function()
-			box("Lastro",0,.022,0,width,.043,length,hex("665F5A"),M.Asphalt)
+			box("Lastro",0,.022,0,width,.043,length,hex("938679"),M.Concrete)
 			for _,s in sides do
-				box("Trilho",s*width*.32,.094,0,.35,.16,length,steel)
+				box("Trilho",s*width*.32,.093,0,.28,.15,length,hex("554E4A"))
 				for j=1,math.floor(length/7) do
 					if j%5~=0 then box("Pintura",s*(width*.5-.45),.065,j*7-length/2-3,.24,.038,4.65,brass,rust) end
 				end
 			end
 			for i=1,math.floor(length/5) do
-				box("Dormente",0,.067,i*5-length*.5-2.5,width*.77,.06,1.02,iron,plate)
+				box("Dormente",0,.067,i*5-length*.5-2.5,width*.77,.06,.63,hex("645A55"),metal)
 			end
 		end)
 	end
 	parent=folder("F_Horizonte")
-	box("Pátio",0,-1,0,200,2,184,hex("766A60"),M.Ground,nil,true)
+	cast("Ceu",F())
+	cast("Terreiro",F())
+	box("Pátio",0,-1,0,200,2,184,hex("8C7D70"),M.Ground,nil,true)
 	box("Planície",0,-6.16,0,1044,12,1044,clay,M.Rock)
 	-- Fecha a vista acima dos telhados em zoom alto sem levantar o perfil próximo.
 	for i=1,16 do
@@ -354,7 +215,7 @@ local function build(yard,data,portal)
 		part("Escória",A(0,i*12+7,0)*F(0,1,-232)*A(8,6,rnd(-38,46)),93,rnd(37,97),97,hex("596171"),M.Rock,"w")
 	end
 	local function crane(height,length)
-		local c=hex("AB6829")
+		local c=hex("695D55")
 		for _,s in sides do
 			for _,t in sides do box("Montante",s*3,height/2,t*3,.95,height,.95,c,rust) end
 			for i=1,math.floor(height/8) do
@@ -383,7 +244,7 @@ local function build(yard,data,portal)
 		end
 		box("Talha",x,height-23,0,5,4,3,brass,plate)
 		for i=-1,1 do box("Perigo",x+i*1.35,height-23,1.52,.66,3.6,.14,tar,metal,A(0,0,-24)) end
-		box("Projetor",x,height-.6,0,4,.68,2,hot,neon)
+		box("Projetor",x,height-.6,0,4,.68,2,iron,metal)
 		local p=box("Baliza",0,height+17.6,0,1.2,1.2,1.2,ember,neon)
 		p:SetAttribute("Pisca",2.6)
 	end
@@ -423,14 +284,34 @@ local function build(yard,data,portal)
 			end
 		end)
 	end
-	space(F(-89,0,-81)*A(0,-23,0),1,crane,61,87)
-	space(F(78,0,-80)*A(0,192,0),1,crane,72,72)
+	space(F(-93,0,-59)*A(0,20,0),1.17,crane,57,54)
+	space(F(42,0,-90)*A(0,215,0),1.14,crane,58,61)
 	space(F(-129,0,65)*A(0,14,0),1,crane,49,58)
 	space(F(109,0,104)*A(0,162,0),1,crane,56,83)
 
+	-- Passarelas, suportes e chaminés mais próximos que as silhuetas.
+	for i,p in {{55,-64,53},{78,-72,62},{-63,-73,39},{95,-43,51}} do
+		local x,z,h=table.unpack(p)
+		disk(x,h*.5,z,5.3,h,iron,nil,metal)
+		for _,s in sides do
+			for _,t in sides do
+				box("Treliça",x+s*3.6,h*.41,z+t*3.6,.59,h*.82,.59,iron)
+			end
+			for k=0,math.floor(h*.082)-1 do
+				local a=k%2==1 and 3.6 or -3.6
+				rod(V(x+a,10*k,z+s*3.6),V(x-a,10*k+10,z+s*3.6),.5,steel)
+				rod(V(x+s*3.6,10*k,z+a),V(x+s*3.6,10*k+10,z-a),.48,steel)
+			end
+		end
+		for _,y in {h*.8,h*.92,h-.43} do disk(x,y,z,5.91,.65,iron) end
+		fx(disk(x,h,z,5.71,.51,tar),"Stack")
+	end
+	mill(67,-65,57,27)
+	cable({V(54,19,-35),V(54,28,-42),V(51,30,-45),V(45,29,-44),V(44,17,-36)},1.54,iron)
+
 	parent=folder("Trilhos")
-	track(1,47,82,8,13)
-	track(24,52,54,-55,9)
+	track(-18,49,71,4,8)
+	track(23,26,61,-17,7)
 	track(-2,-61,153,84,8.4)
 	for i=1,164 do
 		local x,z=rnd(-96,96),rnd(-88,88)
@@ -441,7 +322,7 @@ local function build(yard,data,portal)
 			disk(x+d*.36,.04,z+1,d*.64,.06,iron,up,metal,"Mancha")
 		else
 			local w,d=rnd(1.74,6),rnd(2.42,8)
-			box("Remendo",x,rnd(.094,.129),z,w,.14,d,pick(scrap),i%3==0 and rust or plate,a)
+			box("Remendo",x,rnd(.067,.095),z,w,.094,d,pick({hex("988D82"),hex("8A8380"),hex("787377"),hex("A09B92")}),i%3==0 and plate or M.Concrete,a)
 			if i%3==0 then
 				for _,s in sides do
 					local v=a*V((w*.5-.23)*s,0,d*.5-.23)
@@ -450,116 +331,150 @@ local function build(yard,data,portal)
 			end
 		end
 	end
+	for i=1,76 do
+		local x,z=rnd(-89,89),rnd(-78,77)
+		if (x+8)^2+(z+9)^2>720 then
+			cast("Limalha",F(x,.072,z)*A(0,rnd(0,360),0),rnd(.41,1.33))
+		end
+	end
+	for i,p in {{-6,59},{5,43},{-1,26},{10,49},{-9,44},{-14,63},{-4,35},{2,58},{11,61},{8,25},{-1,51},
+		{13,39},{8,65},{-19,52},{-10,58},{9,54},{4,29},{-8,64},{-21,48},{-14,31}} do
+		local w,d=rnd(2,5.2),rnd(3.4,8)
+		local a=A(rnd(-.7,.7),rnd(-26,23),rnd(-1,1))
+		box("Junta",p[1],.096,p[2],w,.13,d,pick({hex("7D7168"),hex("877E7A"),hex("716F72")}),i%3==0 and plate or M.Concrete,a)
+		if i%3==2 then cast("Limalha",F(p[1]+1,.12,p[2]-1)*a,.71) end
+	end
+	for i,p in {{-13,69},{13,66},{-19,64},{17,61},{-19,50},{29,32},{24,8},{-33,12}} do
+		space(F(p[1],0,p[2])*A(0,i*107,0),1,function()
+			cast("Redutor",F(0,.35,0)*A(-6,0,8),.64)
+			cast("Limalha",F(1,.12,1),.92)
+			cast("Couraca",F(1,.46,1)*A(-18,14,-4),.61)
+			mesh(i%2==0 and "Braco" or "Motor",F(.23,.42,-1.31)*A(-13,47,77),.31,hex("817772"))
+		end)
+	end
 	-- A mesa continua transitável fora dos apoios. O anel externo guia a circulação.
-	space(F(-6,0,-9),1,function()
+	space(F(-8,0,-9),1,function()
 		disk(0,.1,0,54,.36,iron,nil,plate)
 		disk(0,.24,0,49,.18,steel)
-		disk(0,.31,0,48,.17,tar,nil,plate)
-		disk(0,.36,0,44,.16,hex("554D4B"),nil,rust)
+		disk(0,.31,0,48,.17,iron,nil,plate)
+		disk(0,.36,0,44,.16,hex("6C6361"),nil,metal)
+		cast("Mesa",F(0,.465,0))
 		for i=1,40 do
 			local a=i*math.pi/20
-			part("Segmento",R(0,a,0)*F(0,.37,25.5),3.55,.18,1.8,i%5==0 and brass or iron,plate)
+			part("Segmento",R(0,a,0)*F(0,.37,25.5),3.55,.18,1.8,i%5==0 and steel or iron,plate)
 			if i%2==1 then disk(23*math.sin(a),.44,23*math.cos(a),.51,.13,steel) end
 		end
 	end)
 
 	parent=folder("Lutadores")
-	champion("09 Quebra-Mar",F(-6,.47,-9)*A(0,18,0),1,heavyweight)
-	champion("16 Escafandro",F(-66,3,18)*A(0,41,0),1,function()
-		-- Crânio com duas vigias de mergulho, tombado no acostamento.
-		space(F(0,4,0)*A(-23,0,-47),2.26,mask,red,2)
-		space(F(-11,2,-8)*A(71,-16,45),1.21,turbine,oxide)
-		space(F(11,-1,10)*A(12,19,54),1.25,fist,red)
-		solid(0,.81,0,17,13,17)
-		solid(11,0,10,6.4,7,7)
-		arc(4.8,2.2,10)
+	champion("09 Quebra-Mar",F(-8,.46,-9),1.11,function()
+		local preview=mesh("Reserva",F(-1,17.97,0)*A(0,-8,9),1,hex("F1C596"))
+		preview:SetAttribute("Previa","Apoios09")
+		cast("Cabine09",F())
+		cast("Apoios09",F())
+		solid(-1,7,-.5,17,14,12)
+		solid(-13.4,3.2,9.4,16.3,6.7,6.9,A(0,-17,0))
+		solid(-5,2.88,-10,6.52,6.4,13)
+		solid(15.7,2.95,4.6,8.7,6.84,10.3,A(0,28,0))
+		fx(disk(12.26,15,6,.18,.22,ember,F(),neon),"Crown")
 	end)
-	champion("43 Viúva",F(66,8,-27)*A(0,-46,-26),1.04,function()
-		space(F(),1.48,breast,blue,true)
-		space(F(-1,11,6)*A(-24,-16,25),1.47,mask,blue,3)
-		space(F(-18,6,0)*A(0,0,-46),1.62,shoulder,blue,false)
-		brokenWires(16,4,3)
-		solid(0,-1,0,29,18,15)
+	champion("16 Escafandro",F(-56,0,11)*A(0,24,0),1,function()
+		mesh("Cranio",F(0,6.4,0)*A(-22,10,-46),2.6)
+		mesh("Mao",F(10,2.3,6)*A(58,12,20),1.92)
+		cast("Chicote",F(4,1,5)*A(11,20,0),1.45)
+		solid(0,5,0,16,13,16)
+		solid(10,1,6,6,5,6)
+		arc(5,1.92,9.4)
 	end)
-	champion("71 Sentinela",F(-83,2,-114)*A(0,33,-9),1.96,function()
-		-- Silhueta sustentada por uma coluna de pistões atrás da cerca.
-		disk(0,7,0,8,21,iron,nil,plate)
-		space(F(0,18,0),1,breast,hex("6E7476"),false)
-		space(F(0,25,4)*A(16,5,19),.94,mask,steel,3)
-		for _,s in sides do
-			space(F(s*12,21,0)*A(0,0,s*22),1,shoulder,steel,s==1)
-			piston(V(s*12,21,0),V(s*17,4,1),4.6)
-		end
+	champion("43 Viúva",F(61,0,-31)*A(0,-42,0),1,function()
+		mesh("Torax",F(0,7,0)*A(22,11,-28),2.42)
+		mesh("Braco",F(-12,6,0)*A(12,0,-17),1.8)
+		mesh("Cranio",F(8,13,3)*A(-8,-24,-29),1.35)
+		cast("Chicote",F(7,8,6)*A(170,0,7),1.8)
+		fx(rod(V(11,4,5),V(11.21,3.3,5),.18,brass),"Wire")
+		solid(0,6,0,26,16,16)
 	end)
-	champion("35 Fornalha",F(53,0,75)*A(0,206,0),1,function()
-		-- Meio corpo de um pugilista com caldeira no peito e exaustores dorsais.
-		space(F(0,6,0)*A(-8,0,17),1.15,function()
-			disk(0,0,0,15,11,oxide,up,rust)
-			space(F(0,0,6),2.41,turbine,red)
-			fx(disk(0,0,12.95,2.6,.24,ember,front,neon),"Fault")
-			space(F(0,7.24,2)*A(23,-15,-11),1.04,mask,iron,2)
-			for _,s in sides do
-				disk(s*6,6,-2,3.5,16,iron)
-				fx(disk(s*6,14,-2,4,.8,steel),"Steam")
-				flange(s*9,1,0,9.4,oxide,F())
-			end
-		end)
+	champion("71 Sentinela",F(-85,22,-111)*A(0,35,-9),1,function()
+		mesh("Sentinela",F(),V(1.52,2.36,1.7),hex("393F51"))
+	end)
+	mesh("Reserva",F(21,19,-130)*A(1,-24,-8),1.54,hex("3F4251"))
+	mesh("Sentinela",F(117,24,-111)*A(-17,-41,-10),V(2,2.46,1.9),hex("414357"))
+	champion("35 Fornalha",F(55,0,75)*A(0,202,0),1,function()
+		mesh("Torax",F(0,5,0)*A(-12,9,15),1.69,hex("AD8069"))
+		mesh("Motor",F(1,6,6),1.08)
+		mesh("Cranio",F(-2,13,1)*A(12,8,18),1.35)
+		fx(disk(1,6,11.97,.71,.12,ember,front,neon),"Fault")
+		cast("Cilindro",F(7,2,3),1.2)
 		solid(0,6,2,17,13,17)
 	end)
 
 	parent=folder("Triagem")
-	for _,p in {{-83,4,15,13},{-68,39,12,10},{-44,65,14,9},{-82,75,15,18},
-		{-77,-56,18,16},{-53,-34,11,10},{-20,-74,12,12},{29,-77,15,15},
-		{70,-63,12,16},{85,-18,14,18},{64,4,12,9},{84,59,17,16},{29,77,10,8}} do
+	for _,p in {{-84,4,15,18},{-65,41,17,14},{-44,62,15,12},{-82,75,15,18},
+		{-77,-56,18,16},{-54,-31,13,11},{-20,-74,12,12},{29,-77,15,15},
+		{70,-63,12,16},{86,-18,14,18},{66,2,16,17},{84,59,17,16},{31,74,10,9},
+		{-45,8,12,15},{-39,26,15,20},{-31,46,11,8},{51,34,16,18},{38,45,12,11}} do
 		pile(p[1],p[2],p[3],p[4],28)
 	end
-	for i,t in {{-34,58,28},{-73,-39,62},{-28,-66,12},{68,56,-129},{64,12,-45},{-75,60,89},{33,-67,-19},{79,-47,-36}} do
+	mesh("Motor",F(-35,16,27)*A(-22,21,-18),1.3)
+	mesh("Motor",F(-42,14,27)*A(-25,18,26),1.16)
+	mesh("Cranio",F(31.1,9.81,43)*A(-10,-32,-18),1.21)
+	mesh("Braco",F(-29,2.47,38)*A(69,21,-34),1.39)
+	mesh("Mao",F(-25,1.25,43)*A(65,25,-75),1.35)
+	cast("Redutor",F(-30,9.42,34)*A(54,6,-17),1.42)
+	cast("Cilindro",F(-33,2,41)*A(17,3,-69),1.13)
+	for i,t in {{-34,58,28},{-73,-39,62},{-28,-66,12},{68,56,-129},{64,22,-45},{-75,60,89},{33,-67,-19},{79,-47,-36}} do
 		space(F(t[1],0,t[2])*A(0,t[3],0),1,function()
-			space(F(0,2.42,0)*A(-27,13,31),1.24,turbine,i%2==0 and blue or oxide)
-			hull("Pneu",3,1.51,1,5.52,1.72,5.52,tar,A(-27,0,12))
-			hull("Coroa",4.96,2.2,2.72,4.2,.73,4.2,steel,A(69,0,0))
-			hull("Flange",-3,1.38,2.12,3.15,4.76,3.15,oxide,A(85,28,0))
-			space(F(-2,.02,4.5),.8,drum,false,blue)
-			piston(V(1,.38,4.74),V(5,.63,6.8),.78)
-			solid(0,1,0,5,4,4)
+			mesh(i%2==0 and "Motor" or "Mao",F(0,1.62,0)*A(-20,25,61),i%2==0 and .52 or .86)
+			cast("Redutor",F(3,.35,1)*A(7,0,-6),.67)
+			cast("Coletor",F(-3,.62,2)*A(-8,20,21),.65)
+			solid(0,1,0,4.9,3.8,4)
 		end)
 	end
-	for i,t in {{-18,57},{22,55},{-50,-24},{49,-44}} do
-		space(F(t[1],0,t[2]),1,function()
-			space(F(),1,drum,true,oxide)
-			space(F(-2.5,1.12,-2)*A(90,12,0),.92,drum,false,iron)
-			solid(0,1.52,0,2.1,3,2.1)
-			hull("Bobina",2.31,.78,1,2.21,1,2.21,steel,A(-14,0,12))
+	for i,t in {{-15,60},{15,56},{-29,23},{45,14}} do
+		space(F(t[1],0,t[2])*A(0,i*71,0),1,function()
+			fx(disk(0,.53,0,1.55,.18,ember,nil,neon),"Fire")
+			cast("Coletor",F(-1,.14,1)*A(3,24,5),.42)
+			cast("Couraca",F(.82,.24,-1)*A(8,0,9),.64)
+			mesh("Braco",F(1.12,.46,.52)*A(83,5,52),.31,hex("575262"))
+			solid(0,.56,0,2.15,1.15,2.16)
 		end)
 	end
 	-- Área de corte. Eixos, garras e um braço preso no cavalete.
 	space(F(-47,0,-65)*A(0,16,0),1,function()
 		for _,s in sides do
 			box("Prensa",s*12,12,0,3,24,4,oxide,rust,nil,true)
-			piston(V(s*12,5,2.3),V(s*12,23,2.3),1.76)
+			piston(V(s*12,5,2.3),V(s*12,23,2.3))
 			rod(V(s*12,14,0),V(s*5,23,0),1.5,iron)
-			rod(V(0,24,s),V(0,16,s),.46,tar)
+			rod(V(0,24,s),V(0,15,s),.46,tar)
 		end
+		disk(0,15,0,.86,2.54,steel,front,metal,"Eixo")
 		box("Ponte",0,24,0,31,3,5,brass,rust)
 		fx(sign(F(0,24,2.7),14,2.48,"CORTE   03",white),"Sheet")
-		space(F(0,15,0)*A(0,0,15),1,gear,steel,.38)
-		hull("Manopla",0,10,0,5.2,8.4,6.3,red,A(4,0,-7))
-		space(F(-.5,5.41,.42)*A(-14,0,-7),1,fist,red)
+		space(F(0,15,0)*A(0,0,15),1,gear,.38,.79)
+		mesh("Braco",F(0,9.76,0)*A(2,6,-8),1.05)
+		mesh("Mao",F(-.51,4,0)*A(2,11,0),1.38)
 		solid(0,4,0,6,9,6)
 		arc(-1,5,3.92)
 		fx(box("Luminária",4,21.8,2.63,4,.42,.78,hot,neon),"Lamp")
 	end)
-	space(F(20,0,-38)*A(0,-13,0),1,function()
-		box("Redutor",0,3,0,10,6,6,blue,rust,nil,true)
-		space(F(-1.9,3.64,3.5),1.31,gear,brass,.79)
-		space(F(2.68,2.57,3.51)*A(0,0,15),.91,gear,steel,-.79)
-		for i=0,2 do
-			local x=3.45*i-3.5
-			piston(V(x,5,0),V(x,10+i,0),1.81)
-			fx(disk(x,10+i,0,1.6,.71,steel),"Steam")
+	local triagem=parent
+	parent=folder("Compressor09",triagem,"Model")
+	-- Recuado para deixar livre o corredor entre a face do compressor e a doca.
+	space(F(16,0,-42)*A(0,-13,0),1,function()
+		solid(0,3,.46,10,6,6.92)
+		local preview=mesh("Motor",F(0,3.06,0)*A(0,90,0),V(.81,.92,.90))
+		preview:SetAttribute("Previa","Compressor")
+		cast("Compressor",F())
+		-- Duas coroas de 18 dentes. A defasagem leva o centro do dente
+		-- esquerdo (7,5°) ao centro do vão direito quando os eixos se alinham.
+		space(F(-2.35,3.07,3.51),1,gear,.79,.83)
+		space(F(2.35,3.07,3.51)*A(0,0,-5),1,gear,-.79,.83)
+		for _,x in {-2.92,0,2.92} do
+			fx(disk(x,x==0 and 11 or 9.8,0,.16,.16,steel),"Steam").Transparency=1
 		end
-		fx(disk(-2,4.62,4.35,.38,.37,tar),"Drip")
+		fx(disk(-4.66,.92,3.38,.16,.16,tar),"Drip").Transparency=1
 	end)
+	parent=triagem
 	for _,p in {{-84,25,84},{-74,-78,19},{56,-81,-8},{87,26,-94},{-29,84,180}} do
 		space(F(p[1],0,p[2])*A(0,p[3],0),1,function()
 			box("Contêiner",0,4,0,21,8,9,pick({blue,red,oxide}),rust,nil,true)
@@ -568,36 +483,32 @@ local function build(yard,data,portal)
 			sign(F(-5,5,4.85),7,2.8,"SS   /   09",white)
 		end)
 	end
-	-- Portal de serviço recuado num galpão de manutenção.
-	local door=F(39,0,35)*A(0,-46,0)
+	-- Parede posterior sólida. Escavações não surgem atrás do portal.
+	local door=F(35,0,-13)*A(0,-19,0)
 	portal(door,"Shop")
 	space(door,1,function()
-		box("Recuo",0,6,-3.82,25,12,4,tar,plate,nil,true)
-		box("Marquise",0,13,-.53,28,2.5,10,blue,plate,nil,true)
-		for _,s in sides do
-			for i=1,6 do box("Zebrado",s*(6+i*1.08),13,4.51,.71,2.24,.09,brass,metal,A(0,0,-31*s)) end
-			rod(V(11*s,12,4.62),V(11*s,15.62,4.62),.23,iron)
-			fx(box("Luz da doca",11*s,15.65,4.62,2,.58,.67,hot,neon),"Lamp")
+		cast("Doca",F())
+		local function backing(name,x,y,z,w,h,d,c,a)
+			local p=box(name,x,y,z,w,h,d,c,metal,a,true)
+			p:SetAttribute("Previa","Doca")
 		end
-		sign(F(0,13,4.56),11.14,1.88,"DOCA    09",white)
-		box("Luz de teto",0,11.68,3.62,12,.31,.63,ice,neon)
+		backing("Recuo",0,7,-15,32,14,1,iron)
+		backing("Fachada",0,13.17,-5.5,32,6.9,16,iron)
 		for _,s in sides do
-			box("Ombreira da doca",s*9,6,0,5.81,12,7.5,iron,plate,nil,true)
-			for i=1,5 do box("Grelha",s*9,4+i,3.89,4.5,.42,.24,tar) end
-			box("Coluna",s*6.33,5,4,.84,10,1,blue)
-			box("Baliza",s*6.33,5,4.62,.29,8.8,.13,ice,neon)
-			piston(V(s*11,0,4.26),V(s*11,11,4.26),1.04)
-			box("Acesso",s*4,.21,8,.24,.08,9,ice,neon)
+			backing("Ombreira",s*13.21,5,-5,10.54,10,16,iron)
+			backing("Chanfro",s*7.56,9,-5,3.36,2.14,16,steel,A(0,0,-s*45))
+			for i=1,3 do
+				cable({V(15*s,12+i,0),V(19*s,11+i,-2),V(21*s,7+i,-3),V(23*s,4,-4),V(22*s,0,-11)},.22,tar)
+			end
+			cast("Inversor",F(5.91*s,3.53,-7)*A(0,90,0),.78)
+			fx(box("Sinal",s*5.45,3.57,-4.05,.31,.16,.13,ice,neon),"Live")
+			disk(5.03*s,.56,-1,1.32,1.23,iron,nil,plate)
 		end
-		space(F(-9,14,0),.61,turbine,iron)
-		fx(disk(9,14.4,0,3,.42,steel),"Steam")
+		fx(disk(5,17.68,-4,1.43,.38,steel),"Steam")
+		cast("Cabina",F(6,4.83,-11)*A(0,148,0),.73)
+		cast("Chicote",F(-11,12,3)*A(180,0,35),.74)
+		arc(-11.78,9.52,4.29)
 	end)
-	for i=1,3 do
-		local z=3.2*i
-		cable({V(38,14,34),V(51,13,27+z),V(69,15,18+z),V(88,21,23)},.17)
-	end
-	rod(V(88,0,23),V(88,22,23),.84,iron)
-
 	-- Faixas de minério no chão. São referências geográficas, sem vínculo com o sorteio.
 	local pits=folder("C_Cavas")
 	for i,p in {{-31,31},{24,16},{-27,-43},{43,-22}} do
@@ -614,28 +525,19 @@ local function build(yard,data,portal)
 	for i=1,20 do
 		parent=folder("Pilha"..i,deposits,"Model")
 		disk(0,.21,0,6.24,.15,tar,up,plate)
-		local node=fx(disk(0,.94,0,3.16,1.58,brass,up,rust,"Node"..i),"Ore")
+		local node=fx(disk(0,.94,0,3.16,1.58,steel,up,plate,"Node"..i),"Ore")
 		node.CanQuery=true
 		parent.PrimaryPart=node
 		data.nodes[i]=node
-		for j=1,7 do
-			local a=j*math.pi*2/7
-			local x,z=2*math.sin(a),2*math.cos(a)
-			part("Entulho",F(x,.77,z)*A(-18,math.deg(a),rnd(-26,26)),1.34,1.12,1.79,pick(scrap),rust,j%2==0 and "w" or nil)
-			if j%2==0 then part("Lacre",F(x,.47,z)*R(0,a,0),1.14,.18,2.02,gold,neon) end
+		for j=1,4 do
+			local a=j*math.pi*.5
+			local x,z=1.79*math.sin(a),1.79*math.cos(a)
+			local piece=mesh(({"Braco","Estrutura","Motor","Mao"})[j],F(x,.61,z)*A(69,j*90,rnd(-32,36)),j%2==0 and .336 or .236,pick(patina))
+			piece.Name="Entulho"
+			part("Lacre",F(x*1.23,.54,z*1.23)*R(0,a,0),.72,.13,1.24,gold,neon)
 		end
-		disk(0,1.55,0,3.36,.19,gold,nil,neon)
-		disk(0,1.78,0,3.47,.32,iron,nil,plate)
-		if i%3==0 then
-			for j=-1,1 do disk(j,2.19,0,.87,2.54,brass,front,rust) end
-		elseif i%3==1 then
-			disk(0,2.03,0,2.24,.83,steel)
-			disk(0,2.37,0,1.54,.24,tar)
-			for j=1,8 do part("Dente",R(0,j*math.pi/4,0)*F(0,2.16,1.21),.51,.64,.61,brass) end
-		else
-			for j=-1,1 do disk(j*.8,2.19,0,1.76,.6,oxide,F(),plate) end
-			disk(0,2.19,0,.72,3.42,steel,F())
-		end
+		disk(0,1.46,0,3.37,.086,brass,nil,neon)
+		mesh(({"Motor","Cranio","Mao","Estrutura"})[i%4+1],F(0,1.61,0)*A(-41,4,-12),.346,hex("BDB2A7"))
 	end
 	local layout=require(script.Parent.MineLayout).new(data.nodes,rng,game:GetService("ServerStorage"))
 	for _,node in data.nodes do assert(layout.place(node,{}),"Sem espaço para "..node.Name) end

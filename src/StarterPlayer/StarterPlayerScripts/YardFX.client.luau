@@ -9,7 +9,7 @@ local V,F=Vector3.new,CFrame.new
 local hex=Color3.fromHex
 local amber,blue,gold=hex("FF972F"),hex("8BEFFF"),hex("FFE289")
 local catalog={}
-local radius={Stack=226,Crown=174,Live=62,Fault=52,Arc=50,Steam=61,Fire=76,Lamp=78,
+local radius={Stack=226,Crown=174,Live=62,Fault=52,Arc=50,Steam=61,Fire=104,Lamp=78,
 	Wire=46,Sheet=54,Drip=38,Ore=34,Prize=220,Portal=72,Shop=48}
 local function watch(p)
 	if not p:IsA("BasePart") or catalog[p] then return end
@@ -82,11 +82,14 @@ local function setup(o,small)
 		e.Acceleration=V(1.1,.31,.14)
 	elseif t=="Fire" then
 		light(o,amber,17,1.9)
-		local e=emitter(o,"fire_main.dds",16*rate,1.09,3.6,3.1,.4,amber)
-		e.LightEmission=1
+		local e=emitter(o,"fire_main.dds",16*rate,1.42,3.46,3.35,.25,amber)
+		e.LightEmission=.91
 		e.Rotation=NumberRange.new(-14,14)
+		e.Color=ColorSequence.new(hex("FFB036"),hex("EC4F09"))
+		e.Transparency=NumberSequence.new(.14,1)
+		e.Acceleration=V(.58,.28,-.23)
 		emitter(o,"smoke_main.dds",rate*1.7,3,3,1,3.3,hex("716A62"))
-		emitter(o,"fire_sparks_main.dds",2*rate,1,5,.44,0,gold).LightEmission=1
+		emitter(o,"fire_sparks_main.dds",4*rate,1.39,5.2,.47,0,gold).LightEmission=1
 	elseif t=="Drip" then
 		local e=emitter(o,"SquareParticle.png",.72,1.18,.17,.13,.08,hex("18141B"))
 		e.Acceleration=V(0,-14,0)

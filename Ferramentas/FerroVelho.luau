@@ -14,18 +14,46 @@ local rng={
 	NextInteger=function(_,a,b) return math.random(a,b) end,
 }
 local nodes,heroes,fires,solids,fx={},0,0,{},{}
-local dies=luau.load(game.StarterPlayer.StarterPlayerScripts.Matrizes.Source)()
-local used,casts,triangles={},0,0
+local serde=require("@lune/serde")
+local source=game.StarterPlayer.StarterPlayerScripts.Fundidos
+local dies=luau.load(source.Source,{environment=env})()
+local used,casts,triangles,assets={},0,0,{}
+local meshes=0
+local alphabet="ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
+local lookup={}
+for i=1,#alphabet do lookup[string.byte(alphabet,i)]=i-1 end
+local function decode(file)
+	local codes={}
+	for i=1,file.Count.Value do table.insert(codes,file[tostring(i)].Value) end
+	local data=table.concat(codes)
+	local buf=buffer.create(#data/4*3)
+	local n=0
+	for i=1,#data,4 do
+		local a,b,c,d=string.byte(data,i,i+3)
+		local bits=lookup[a]*262144+lookup[b]*4096+(lookup[c] or 0)*64+(lookup[d] or 0)
+		for j=2,0,-1 do
+			if j==1 and c==61 or j==0 and d==61 then break end
+			buffer.writeu8(buf,n,bit32.rshift(bits,j*8))
+			n+=1
+		end
+	end
+	return buffer.fromstring(serde.decompress("zstd",buffer.readstring(buf,0,n)))
+end
 for _,p in yard:GetDescendants() do
 	if p:GetAttribute("Champion") then heroes+=1 end
-	if p:IsA("BasePart") then
+	if p:IsA("CFrameValue") then
+		local id=p.Name
+		assert(dies[id] and p:GetAttribute("Escala")>0,id)
+		assert(not p:IsDescendantOf(yard.Depositos))
+		used[id]=true
+		casts+=1
+	elseif p:IsA("BasePart") then
 		assert(p.Anchored and not p.CanTouch)
-		local id=p:GetAttribute("Molde")
-		if id then
-			assert(dies[id] and not p.CanCollide and not p.CanQuery and not p:IsDescendantOf(yard.Depositos),id)
-			used[id]=true
-			casts+=1
-			triangles+=#dies[id].f/4
+		if p:IsA("MeshPart") then
+			assert(not p.CanQuery and not p.CanCollide and string.match(p.MeshId,"^rbxassetid://%d+$"))
+			assert(p.TextureID:match("^rbxassetid://%d+$") and source:FindFirstChild("Sucata"..p:GetAttribute("PecaDoca")))
+			assets[p.MeshId]=true
+			meshes+=1
 		end
 		local t=p:GetAttribute("YardFX")
 		if t then fx[t]=(fx[t] or 0)+1 end
@@ -39,21 +67,70 @@ for _,p in yard:GetDescendants() do
 		end
 	end
 end
-local countDies=0
+local countDies,unique=0,0
+for _ in assets do unique+=1 end
 for name,m in dies do
 	countDies+=1
-	assert(used[name] and #m.v%3==0 and #m.f%4==0,name)
-	local function vertex(i)
-		local index=m.f[i]*3
-		return r.Vector3.new(m.v[index-2],m.v[index-1],m.v[index])
+	assert(used[name],name)
+	local buf=decode(source[name])
+	local function word(i) return buffer.readu16(buf,i) end
+	local count,n=word(0),word(2)
+	assert(n==m.faces and n<=20000 and word(4)>0 and buffer.len(buf)==6+6*count+18*n,name)
+	local points={}
+	for i=1,count do
+		local k=i*6
+		points[i]=r.Vector3.new(buffer.readi16(buf,k),buffer.readi16(buf,k+2),buffer.readi16(buf,k+4))
 	end
-	for i=1,#m.f,4 do
-		local a,b,c=vertex(i),vertex(i+1),vertex(i+2)
-		assert((b-a):Cross(c-a).Magnitude>0 and m.f[i+3]>=1 and m.f[i+3]<=5,name)
+	for j=1,n do
+		local pos=6*(count+1)+(j-1)*18
+		local a,b,c=points[word(pos)+1],points[word(pos+6)+1],points[word(pos+12)+1]
+		assert((b-a):Cross(c-a).Magnitude>0,name)
+	end
+	triangles+=n
+end
+for _,name in {"Carga","Aco","Solo"} do
+	for _,kind in {"Base","Normal","RM"} do
+		local px=kind=="Base" and 512 or 256
+		assert(buffer.len(decode(source[name..kind]))==4*px*px,name..kind)
 	end
 end
-assert(casts>=150 and triangles<30000)
-print("PASS | Matrizes",countDies,"instâncias",casts,"triângulos",triangles)
+for name,size in {Cranio=512,Mao=384,Braco=384,Torax=384,Motor=384,Estrutura=384,Reserva=256,Sentinela=256} do
+	assert(buffer.len(decode(source["Sucata"..name]))==4*size*size,name)
+end
+for _,key in {"CranioMetal","CranioRough"} do assert(buffer.len(decode(source[key]))==4*256*256) end
+assert(buffer.len(decode(source.MesaBase))==4*256*256)
+assert(countDies==21 and casts>=500 and triangles<85000 and meshes>=300 and unique==8)
+assert(dies.Cabine09.faces+dies.Apoios09.faces>22000 and dies.Doca.faces>9000)
+print("PASS | Malhas do Studio",unique,"instâncias",meshes,"malhas locais",countDies,"instâncias",casts,"triângulos locais únicos",triangles)
+-- O plano de cada coroa deve permanecer perpendicular ao eixo de animação.
+local compressor=yard.Triagem.Compressor09
+local mount=compressor.Compressor.Value
+local pair={}
+local gears=0
+for _,p in yard:GetDescendants() do
+	if not p:IsA("CFrameValue") or not p:GetAttribute("Rotor") then continue end
+	local pivot=p:GetAttribute("Rotor")
+	assert(p.Name=="Redutor" and (p.Value.YVector-pivot.ZVector).Magnitude<.0001,"Engrenagem fora do eixo")
+	assert((p.Value.Position-pivot.Position).Magnitude<.001)
+	gears+=1
+	if p.Parent==compressor then
+		table.insert(pair,{cf=mount:ToObjectSpace(pivot),speed=p:GetAttribute("Giro"),scale=p:GetAttribute("Escala")})
+	end
+end
+assert(#pair==2 and gears==3 and compressor["Colisão"].Transparency==1)
+table.sort(pair,function(a,b) return a.cf.X<b.cf.X end)
+local left,right=pair[1],pair[2]
+assert(left.speed>0 and left.speed==-right.speed and left.scale==right.scale)
+for i,w in pair do
+	assert((w.cf.Position-r.Vector3.new(i==1 and -2.35 or 2.35,3.07,3.51)).Magnitude<.001)
+	assert(w.cf.ZVector.Z>.99999)
+end
+-- Raio de raiz 2,57 e raio de ponta 2,99 na malha. A folga é menor
+-- que a altura do dente. Fase combinada de -5° nos dois eixos opostos.
+local distance=(right.cf.X-left.cf.X)/left.scale
+assert(distance>5.61 and distance<5.73)
+assert(((left.cf.Rotation*right.cf.Rotation).XVector-r.CFrame.Angles(0,0,math.rad(-5)).XVector).Magnitude<.0001)
+print("PASS | Eixos da prensa e do compressor, mancais, folga e fase dos dentes")
 assert(heroes==5 and #nodes==20 and fx.Fire==4 and fx.Crown==1)
 for _,k in {"Arc","Drip","Steam","Wire","Sheet","Stack","Fault","Live","Lamp"} do assert(fx[k],k) end
 -- Grade de navegação conservadora. Dilata obstáculos para simular a largura do avatar.
@@ -228,4 +305,3 @@ for i,tool in C.Tools do
 	print(tool.name,table.unpack(counts))
 end
 print("PASS | 50.000 resultados, veios e inventário sem crédito antecipado")
-

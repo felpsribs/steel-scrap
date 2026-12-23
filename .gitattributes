@@ -3,3 +3,5 @@
 *.rbxm binary
 *.b64 binary
 *.png binary
+*.glb binary
+*.jpg binary

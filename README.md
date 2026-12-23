@@ -4,9 +4,11 @@ Abra **Steel Scrap.rbxl** no Roblox Studio e inicie com **F5**. Esta revisão da
 
 ## Ferro Velho • Doca 09
 
-Ao entrar, siga os trilhos até o Quebra-Mar ajoelhado na mesa de desmonte. O ramal da direita leva ao pórtico ciano da Oficina. O Escafandro marca o corredor oeste, a prensa fica ao fundo e a Viúva está tombada a leste. Procure os lacres amarelos nos montes de sucata. A escavação, a bolsa e a entrega dos achados continuam sob controle do servidor.
+Em **F5 → Jogar**, o Quebra-Mar aparece apoiado no antebraço sobre a mesa de desmonte. Passe pela direita para alcançar a oficina de luzes ciano. Os lacres amarelos identificam as pilhas que aceitam escavação. O servidor continua validando distância, reserva, capacidade e entrega da coleta.
 
-Veja as [capturas no Studio e os arquivos de modelagem](Arte/FerroVelho/README.md). A câmera do editor abre no pátio. As malhas de acabamento, o movimento e os efeitos de proximidade aparecem durante a partida.
+[Comparar com o conceito](Arte/FerroVelho/Revisao/Comparacao.html) · [Modelos, materiais e testes no Studio](Arte/FerroVelho/README.md)
+
+O editor exibe uma prévia parcial. Na partida, o cliente monta as malhas e os materiais incorporados ao place. Veja as condições de carregamento e as limitações de publicação na documentação do pátio.
 
 ## Arte da interface
 
