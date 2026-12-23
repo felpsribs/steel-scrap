@@ -104,6 +104,20 @@ Use **Jogar → Assistir** para acompanhar uma luta do mesmo servidor. O jogo d�
 
 A largura do ringue entre lados paralelos é de 33,6 studs. A escala do estádio, a área de combate e os tempos de recuperação ficam em `Config.Ring` e `Config.Combat`. Para reconstruir o estádio depois de editar a geometria, use `lune run Ferramentas/Gerar --arena`. Esse modo substitui o conteúdo da pasta Arena e atualiza a câmera do editor. O comando normal mantém as edições do mapa.
 
+### Cenário da oficina
+
+O mapa (`src/ServerScriptService/Oficina.luau`) guarda colisão, telas, luzes e uma versão simples de cada volume. No cliente, `Equipamentos.client.luau` troca esses volumes pelos 24 modelos e anima braços, anel, auxiliar, bancada e fabricação. Se um modelo não carregar, o volume simples continua no lugar.
+
+Os 24 modelos já estão publicados no Roblox. Depois de clonar ou atualizar o repositório, basta abrir `Steel Scrap.rbxl` no Studio com internet: ninguém precisa reenviar nada. Os IDs dos assets, das malhas e das texturas, o dono e a experiência privada ficam em um só lugar, `src/ReplicatedStorage/Steel/OficinaAssets.luau`. O `Gerar` monta `ReplicatedStorage.OficinaModelos` a partir dessa lista.
+
+A experiência privada precisa de duas opções em **Experience Settings → Security**: **Allow Mesh / Image APIs**, usada pelos robôs, pelo Ferro Velho e pelos ícones (sem ela aparecem as versões simples), e **Enable Studio Access to API Services**, para testar o salvamento no Studio. O arquivo local não depende da primeira.
+
+Para trocar um modelo, publique o novo GLB na conta dona, atualize os IDs e o `sha256` no registro e rode `Gerar`. O teste `Ferramentas/Oficina` acusa um GLB alterado que ainda não foi publicado.
+
+O Roblox limita a memória de malhas criadas no cliente, usada pelo Ferro Velho e pelos robôs. Os modelos publicados não entram nessa conta. As peças em exposição usam a carenagem de um robô (cerca de 7 MB) e são descartadas quando o jogador sai da oficina.
+
+Após mudar `Oficina.luau`, regenere com `Gerar --oficina`. No celular, as luzes caem de 26 para 15 no mapa, sem sombra dinâmica. Para simular, ative o atributo `ModoLeve` em `SteelWorld.Shop` antes do F5.
+
 ### Controles da oficina
 
 No controle, LB e RB giram o robô, LT e RT ajustam o zoom na Montagem. Use A para selecionar e B para sair. No teclado, X fecha a estação. No celular em paisagem, arraste o robô e deslize a lista da lateral para ver as opções abaixo.

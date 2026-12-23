@@ -1,0 +1,44 @@
+{
+ "bones": {
+  "Bench": {
+   "parent": null,
+   "joint": [
+    0.0,
+    0.0,
+    2.0
+   ]
+  },
+  "ArmBase": {
+   "parent": "Bench",
+   "joint": [
+    5.1,
+    0.4,
+    3.78
+   ]
+  },
+  "ArmShoulder": {
+   "parent": "ArmBase",
+   "joint": [
+    5.1,
+    0.4,
+    4.5367
+   ]
+  },
+  "ArmElbow": {
+   "parent": "ArmShoulder",
+   "joint": [
+    5.8121,
+    0.7321,
+    5.9652
+   ]
+  },
+  "ArmWrist": {
+   "parent": "ArmElbow",
+   "joint": [
+    3.7837,
+    -0.2138,
+    6.4414
+   ]
+  }
+ }
+}

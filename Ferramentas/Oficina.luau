@@ -154,27 +154,54 @@ local function check(name,x,z,target,limit)
 	assert(reachable[x.."/"..z],name)
 	if target then assert((v(600+x,3.5,z)-objects[target].CFrame.Position).Magnitude<limit,name) end
 end
-check("Bancada",3,9,"Bancada",13)
-check("Ferro Velho",-24,21,"Portal_Yard",9)
+check("Bancada",-18,2,"Bancada",13)
+check("Ferro Velho",-19,18,"Portal_Yard",9)
 assert(not objects.Portal_Arena)
-check("Almoxarifado",24,21)
-check("Engenharia",-24,-10)
-check("Manutenção",-16,-22)
-check("Fabricação",16,-22,"BancadaFabricacao",13)
+check("Fabricação",20,16,"BancadaFabricacao",13)
+check("Componentes",19,-10)
+check("Estruturas",19,-1)
+check("Vitrine do lutador",-8,-19)
+check("Vitrine leste",14,-18)
+check("Armário norte",-22,-10)
+check("Entrada",0,23)
+check("Canto leste",18,22)
 for _,id in {"Bancada","BancadaFabricacao"} do
- local at=objects[id].CFrame.Position
- assert(free(at.X-600,at.Z+5,1.68),"Ponto de acesso bloqueado "..id)
+ -- As estações olham para o centro da sala: o acesso é medido à frente da tela.
+ local front=objects[id].CFrame
+ local at=front.Position-front.LookVector*7
+ assert(free(at.X-600,at.Z,1.68),"Ponto de acesso bloqueado "..id)
 end
-check("Energia",24,-10)
-check("Componentes",-24,11)
-check("Protótipos",24,11)
-check("Controle",0,23)
 for i=0,71 do
 	local t=math.rad(i*5)
 	assert(free(15*math.cos(t),-3+15*math.sin(t),1.68),"Órbita "..i)
 end
-print("PASS | Chegada, alcance, 7 setores, retorno ao pátio e volta completa ao redor da célula",#queue)
+print("PASS | Chegada, alcance, 10 pontos, retorno ao pátio e volta completa ao redor da célula",#queue)
 assert(lights<30 and shadows<=1 and pieces<=3000,"Orçamento do mapa")
-
-
-
+-- Cada volume do mapa tem a malha que o substitui, e nenhuma malha perde a reserva.
+local reserves,extras=0,0
+for _,p in shop:GetDescendants() do
+	if p:GetAttribute("Reserva") then
+		assert(p.CanCollide and g.ReplicatedStorage.OficinaModelos:FindFirstChild(p:GetAttribute("Reserva")),p.Name)
+		reserves+=1
+	elseif p:IsA("Light") and p:GetAttribute("Extra") then extras+=1 end
+end
+assert(reserves>=25 and lights-extras<=16,"Orçamento de luz no celular")
+print("PASS | Reservas",reserves,"luzes no celular",lights-extras)
+-- Registro de assets: IDs únicos, arquivo de origem igual ao publicado e ossos existentes.
+local registry=require("@lune/luau").load(fs.readFile("src/ReplicatedStorage/Steel/OficinaAssets.luau"))()
+local ids,total,meshes={},0,0
+for key,data in registry.Modelos do
+	assert(data.asset>0 and not ids[data.asset],"Asset repetido: "..key)
+	ids[data.asset]=true
+	total+=1
+	assert(require("@lune/serde").hash("sha256",fs.readFile(data.arquivo))==data.sha256,"O modelo mudou e precisa ser publicado de novo: "..data.arquivo)
+	assert(#data.mapas==5,key)
+	local names={["-"]=true}
+	for _,b in data.ossos or {} do names[b[1]]=true end
+	for _,p in data.partes do
+		assert(p[1]>0 and names[p[2]] and p[3]~=nil,key)
+		meshes+=1
+	end
+end
+assert(total==24 and registry.Dono.id>0 and registry.Experiencia.universo>0)
+print("PASS | Assets publicados",total,"modelos",meshes,"malhas")

@@ -1,0 +1,124 @@
+{
+ "bones": {
+  "Base": {
+   "parent": null,
+   "joint": [
+    0.0,
+    0.0,
+    0.5
+   ]
+  },
+  "Torso": {
+   "parent": "Base",
+   "joint": [
+    0.0,
+    0.03,
+    1.06
+   ]
+  },
+  "Head": {
+   "parent": "Torso",
+   "joint": [
+    0.0,
+    0.035,
+    2.4
+   ]
+  },
+  "Wheel1_L": {
+   "parent": "Base",
+   "joint": [
+    0.665,
+    -0.462,
+    0.347
+   ]
+  },
+  "Wheel2_L": {
+   "parent": "Base",
+   "joint": [
+    0.665,
+    0.462,
+    0.347
+   ]
+  },
+  "Wheel1_R": {
+   "parent": "Base",
+   "joint": [
+    -0.665,
+    -0.462,
+    0.347
+   ]
+  },
+  "Wheel2_R": {
+   "parent": "Base",
+   "joint": [
+    -0.665,
+    0.462,
+    0.347
+   ]
+  },
+  "ClawFinger1_L": {
+   "parent": "ArmLower_L",
+   "joint": [
+    1.0154,
+    -0.2309,
+    1.007
+   ]
+  },
+  "ClawFinger2_L": {
+   "parent": "ArmLower_L",
+   "joint": [
+    0.8774,
+    -0.2444,
+    0.9878
+   ]
+  },
+  "ArmUpper_L": {
+   "parent": "Torso",
+   "joint": [
+    0.6,
+    0.045,
+    1.985
+   ]
+  },
+  "ArmLower_L": {
+   "parent": "ArmUpper_L",
+   "joint": [
+    0.85,
+    0.09,
+    1.46
+   ]
+  },
+  "ClawFinger1_R": {
+   "parent": "ArmLower_R",
+   "joint": [
+    -0.8774,
+    -0.2444,
+    0.9878
+   ]
+  },
+  "ClawFinger2_R": {
+   "parent": "ArmLower_R",
+   "joint": [
+    -1.0154,
+    -0.2309,
+    1.007
+   ]
+  },
+  "ArmUpper_R": {
+   "parent": "Torso",
+   "joint": [
+    -0.6,
+    0.045,
+    1.985
+   ]
+  },
+  "ArmLower_R": {
+   "parent": "ArmUpper_R",
+   "joint": [
+    -0.85,
+    0.09,
+    1.46
+   ]
+  }
+ }
+}

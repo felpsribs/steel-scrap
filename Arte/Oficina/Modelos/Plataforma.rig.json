@@ -1,0 +1,84 @@
+{
+ "bones": {
+  "Base": {
+   "parent": null,
+   "joint": [
+    0.0,
+    0.0,
+    0.2
+   ]
+  },
+  "Turntable": {
+   "parent": "Base",
+   "joint": [
+    0.0,
+    0.0,
+    0.9
+   ]
+  },
+  "Clamp1": {
+   "parent": "Base",
+   "joint": [
+    0.0,
+    6.35,
+    0.86
+   ]
+  },
+  "Clamp2": {
+   "parent": "Base",
+   "joint": [
+    -4.4901,
+    4.4901,
+    0.86
+   ]
+  },
+  "Clamp3": {
+   "parent": "Base",
+   "joint": [
+    -6.35,
+    0.0,
+    0.86
+   ]
+  },
+  "Clamp4": {
+   "parent": "Base",
+   "joint": [
+    -4.4901,
+    -4.4901,
+    0.86
+   ]
+  },
+  "Clamp5": {
+   "parent": "Base",
+   "joint": [
+    -0.0,
+    -6.35,
+    0.86
+   ]
+  },
+  "Clamp6": {
+   "parent": "Base",
+   "joint": [
+    4.4901,
+    -4.4901,
+    0.86
+   ]
+  },
+  "Clamp7": {
+   "parent": "Base",
+   "joint": [
+    6.35,
+    0.0,
+    0.86
+   ]
+  },
+  "Clamp8": {
+   "parent": "Base",
+   "joint": [
+    4.4901,
+    4.4901,
+    0.86
+   ]
+  }
+ }
+}

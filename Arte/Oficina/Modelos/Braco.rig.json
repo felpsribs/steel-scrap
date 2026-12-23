@@ -1,0 +1,84 @@
+{
+ "bones": {
+  "Base": {
+   "parent": null,
+   "joint": [
+    0.0,
+    0.8909,
+    0.0
+   ]
+  },
+  "Turret": {
+   "parent": "Base",
+   "joint": [
+    0.0,
+    0.8909,
+    1.05
+   ]
+  },
+  "Shoulder": {
+   "parent": "Turret",
+   "joint": [
+    0.0,
+    0.8909,
+    2.7689
+   ]
+  },
+  "LowerArm": {
+   "parent": "Shoulder",
+   "joint": [
+    0.0,
+    0.8909,
+    2.7689
+   ]
+  },
+  "Elbow": {
+   "parent": "LowerArm",
+   "joint": [
+    0.0,
+    4.7111,
+    7.3515
+   ]
+  },
+  "Forearm": {
+   "parent": "Elbow",
+   "joint": [
+    0.0,
+    0.1124,
+    10.2729
+   ]
+  },
+  "Wrist": {
+   "parent": "Forearm",
+   "joint": [
+    0.0,
+    -3.7239,
+    7.9856
+   ]
+  },
+  "GripperPalm": {
+   "parent": "Wrist",
+   "joint": [
+    0.0,
+    -4.3283,
+    7.1639
+   ]
+  },
+  "GripperFinger_L": {
+   "parent": "GripperPalm",
+   "joint": [
+    0.0,
+    -5.0401,
+    6.8459
+   ]
+  },
+  "GripperFinger_R": {
+   "parent": "GripperPalm",
+   "joint": [
+    0.0,
+    -4.4382,
+    6.4446
+   ]
+  }
+ }
+}
