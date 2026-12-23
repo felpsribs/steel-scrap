@@ -3,12 +3,15 @@ local r,fs,luau=require("@lune/roblox"),require("@lune/fs"),require("@lune/luau"
 local env=table.clone(r)
 local time,active,render,action,command=0,false
 local bindings={}
+local now=0
+env.os={clock=function() return now end}
 local function signal(cls,event)
 	r.implementProperty(cls,event,function(o)
 		return {Connect=function(_,fn) bindings[o:GetDebugId()..event]=fn return {Disconnect=function() end} end}
 	end)
 end
-for _,name in {"Activated","MouseLeave","InputBegan","InputEnded"} do signal("TextButton",name) end
+for _,name in {"Activated","MouseEnter","MouseLeave","InputBegan","InputEnded"} do signal("TextButton",name) end
+signal("Frame","InputBegan")
 env.Instance={new=function(name)
 	local obj=r.Instance.new(name)
 	if name=="Frame" then obj.AbsoluteSize=r.Vector2.new(812,375) end
@@ -62,6 +65,7 @@ local C=load("Config",true)
 load("Robot",true)
 load("Metal")
 load("Widgets")
+load("CombatHUD")
 load("Entrada")
 load("Controls")
 modules.Ring=luau.load(fs.readFile("src/ReplicatedStorage/Steel/Ring.luau"),{environment=env})()
@@ -69,7 +73,8 @@ load("PlayerCamera")
 load("BoxingView")
 local B=load("Battle")
 local gui=r.Instance.new("ScreenGui")
-local remote={FireServer=function(_,...) local a,b,c=... command=a.."/"..b..(type(c)=="string" and "/"..c or "") end}
+local lastMove,lastPose
+local remote={FireServer=function(_,...) local a,b,c=... if b=="Move" then lastMove=c elseif b=="Emote" then lastPose=c.id end command=a.."/"..b..(type(c)=="string" and "/"..c or "") end}
 B.init(gui,remote,function(on) active=on end)
 local function text(pattern)
 	for _,o in gui:GetDescendants() do
@@ -108,7 +113,7 @@ command=nil
 press("J")
 assert(not command)
 time=8.56 update("Count",10.86)
-assert(not text("Guarda de aço") and text("PRIMEIRO A 3") and text("0%%"))
+assert(not gui:FindFirstChild("RodaEmotes",true).Visible and text("PRIMEIRO A 3") and text("0%%"))
 time=11 update("Fight",56)
 -- O placar por quedas mantém o retorno visual do dano e da carga da suprema.
 local meter=text("^0%%$").Parent
@@ -122,6 +127,57 @@ for _,obj in gui:GetDescendants() do
 end
 assert(hits==2,"Cada barra de vida deve sinalizar o próprio dano")
 print("PASS | Barras espelhadas, dano e carga da suprema no placar por quedas")
+local emote=text("^EMOTES$")
+local menu=gui:FindFirstChild("RodaEmotes",true)
+local exit=gui:FindFirstChild("Sair",true)
+local fightHUD=exit.Parent
+local scale=menu.Disco:FindFirstChildOfClass("UIScale")
+local card=gui:FindFirstChild("Levantar",true)
+for _,wh in {{320,568},{390,844},{568,260},{812,375},{1280,720},{1920,1080}} do
+ local w,h=wh[1],wh[2]
+ fightHUD.AbsoluteSize=r.Vector2.new(w,h)
+ render(.016)
+ assert(360*scale.Scale<math.min(w,h))
+ local ratio=card:FindFirstChildOfClass("UIScale").Scale
+ assert(448*ratio<w and h-16-134*ratio>exit.Position.Y.Offset+exit.Size.Y.Offset)
+end
+fightHUD.AbsoluteSize=r.Vector2.new(812,375)
+render(.016)
+assert(exit.Position.X.Scale==.5 and exit.AnchorPoint.X==.5 and exit.Position.Y.Offset>=62)
+assert(emote and #C.Emotes==4 and not menu.Visible)
+local function activate(b) bindings[b:GetDebugId().."Activated"]() end
+activate(emote.Parent)
+assert(menu.Visible and menu.Disco and menu:FindFirstChild("Emote4",true))
+press("DPadDown") press("ButtonA")
+assert(command=="Fight/Emote" and lastPose==2 and not menu.Visible)
+command=nil
+press("X")
+assert(menu.Visible and not command)
+press("Q")
+assert(not command)
+press("Four")
+assert(lastPose==4 and not menu.Visible)
+press("X")
+activate(menu:FindFirstChild("Emote3",true))
+assert(lastPose==3 and not menu.Visible)
+press("X") press("X")
+press("X") press("One")
+assert(lastPose==1)
+assert(not menu.Visible)
+press("DPadUp") press("ButtonB")
+assert(not menu.Visible and not text("ABANDONAR"))
+activate(exit)
+assert(text("ABANDONAR"))
+press("ButtonB")
+assert(not text("ABANDONAR"))
+local rails=0
+for _,part in world.LutadoresLocais:GetChildren() do
+ if part.Name=="Corda" then
+  rails+=1
+  assert(part.Transparency<=.53)
+ end
+end
+assert(rails==24)
 command=nil
 press("J")
 assert(not command)
@@ -139,12 +195,92 @@ press("Space")
 assert(command=="Fight/Move/Dodge")
 press("F")
 assert(command=="Fight/Guard")
+local function release(key) action(nil,r.Enum.UserInputState.End,{KeyCode=r.Enum.KeyCode[key]}) end
+release("F")
+release("Space")
+local fighter,other=table.clone(state),table.clone(state)
+fighter.pos,other.pos=modules.Ring.origin(1),modules.Ring.origin(2)
+fighter.dir,other.dir=r.Vector3.zero,r.Vector3.zero
+fighter.action,fighter.guard,fighter.finish="Block",100,time+1
+local pkt={kind="State",match=1,round=1,at=time,phase="Fight",untilTime=time+210,a=fighter,b=other}
+B.receive(table.clone(pkt))
+render(.016)
+local function guardAt(x)
+ for _,o in world:GetDescendants() do
+  if o:IsA("BillboardGui") and o.Name=="Guarda" and o.Enabled then
+   local layer=o.Frame:GetChildren()
+   local fill=layer[#layer]
+   local gradient=fill:FindFirstChildOfClass("UIGradient")
+   if gradient then assert(math.abs(gradient.Offset.Y-(.5-x))<.001)
+   else assert(math.abs(fill.Size.Y.Scale-.55*x)<.001) end
+   return
+  end
+ end
+ error("Faltou o escudo")
+end
+guardAt(1)
+press("Space")
+assert(command=="Fight/Move/Dodge")
+release("Space")
+fighter.guard=63
+B.receive(table.clone(pkt))
+guardAt(.63)
+fighter.recovery,fighter.hp,fighter.action,fighter.start,fighter.finish=0,0,"KO",time,time+C.Combat.fallTime
+pkt.phase,pkt.riseAt,pkt.decision="End",fighter.finish,"DOWN!"
+pkt.untilTime=pkt.riseAt+C.Combat.riseWindow
+B.receive(table.clone(pkt))
+render(.016)
+local rise=gui:FindFirstChild("Levantar",true)
+assert(not rise.Visible)
+command=nil
+press("Space")
+assert(not command)
+release("Space")
+time=pkt.riseAt+.05
+render(.016)
+assert(rise.Visible and text("^LEVANTAR$") and text("%d%.%d s") and not text("/ 12") and not gui:FindFirstChild("Contagem",true).Visible)
+press("Space")
+assert(command=="Fight/Rise")
+command=nil
+press("Space")
+assert(not command)
+release("Space")
+press("ButtonA")
+assert(command=="Fight/Rise")
+release("ButtonA")
+command=nil
+bindings[rise:GetDebugId().."Activated"]()
+assert(command=="Fight/Rise")
+fighter.recovery=.25
+time=pkt.riseAt+5
+B.receive(table.clone(pkt))
+render(.016)
+assert(text("MAIS RÁPIDO!"))
+fighter.recovery=.5
+time=pkt.riseAt+8.2
+B.receive(table.clone(pkt))
+render(.016)
+assert(rise:FindFirstChild("Energia",true).Size.X.Scale==.5 and text("ÚLTIMA CHANCE"))
+assert(math.abs(rise:FindFirstChild("TempoRestante",true).Size.X.Scale-.18)<.001)
+fighter.rising,fighter.recovery=time,1
+pkt.at=time
+B.receive(table.clone(pkt))
+render(.016)
+assert(text("DE PÉ!") and not text("/ 12"))
+command=nil
+press("Space")
+assert(not command)
+time+=C.Combat.riseTime
+render(.016)
+assert(cam.CFrame.LookVector.Y>-.9)
+print("PASS | Saída central, quatro emotes por X, toque e controle, recuperação confirmada e alerta final")
+print("PASS | Guarda em 100% e 63%, esquiva durante a defesa, recuperação por teclado, controle e botão")
 local View=modules.BoxingView
 local origin=r.Vector3.new(1200,3,0)
 local n=0
 for _,size in {r.Vector2.new(1280,720),r.Vector2.new(812,375),r.Vector2.new(390,844)} do
  for side=1,2 do
-  for _,dist in {5.55,6.8,16.5} do
+  for _,dist in {5.55,6.8,19,28.4} do
    for angle=0,315,45 do
     local u=r.CFrame.Angles(0,math.rad(angle),0).LookVector
     local scene={side=side,pos={-u*dist/2,u*dist/2},state={phase="Fight"}}
@@ -156,7 +292,7 @@ for _,size in {r.Vector2.new(1280,720),r.Vector2.new(812,375),r.Vector2.new(390,
      local x=.5-p.X/p.Z*.5*size.Y/size.X/math.tan(math.rad(fov/2))
      assert(p.Z<0 and (i==side and x<.5 or i~=side and x>.5) and x>.07 and x<.93,tostring(x))
     end
-    scene.pos[1],scene.pos[2]=9.5*u,3.6*u
+    scene.pos[1],scene.pos[2]=C.Ring.limit*u,(C.Ring.limit-6)*u
     scene.state={phase="End",a={hp=0},b={hp=10}}
     for t=0,10,.25 do
      view=View.shot(scene,origin,size,1/60,t)
@@ -177,4 +313,48 @@ B.receive({kind="Exit"})
 assert(not active and not render and not action and prompts.Enabled)
 assert(not world:FindFirstChild("LutadoresLocais") and #gui:GetChildren()==0)
 assert(cam.CameraSubject==body and cam.CameraType==r.Enum.CameraType.Custom and cam.FieldOfView==70 and cam.CFrame==r.CFrame.new(1,3,7))
+fighter.rising,fighter.recovery=nil,0
+for _,watching in {false,true} do
+ B.receive({kind="Start",a=a,b=b,side=watching and 1 or 2,pvp=true,watching=watching})
+ pkt.at=time
+ B.receive(table.clone(pkt))
+ for i=1,10 do
+  time=pkt.riseAt+i-.5
+  render(.016)
+  assert(gui:FindFirstChild("Contagem",true).Text==tostring(i))
+  assert(not gui:FindFirstChild("Levantar",true).Visible)
+ end
+ command=nil
+ press("Space")
+ assert(not command)
+ if watching then press("ButtonB") assert(command=="Fight/Cancel") end
+ B.receive({kind="Exit"})
+end
+print("PASS | 24 cordas visíveis, emotes, contagem pública de 1 a 10 e cronômetro privado")
+B.receive({kind="Start",a=a,b=b,side=1,pvp=true,watching=true})
+update("Intro",time+8.55)
+assert(text("01   /   AZUL") and not text("VOCÊ"))
+B.receive({kind="Exit"})
+input.TouchEnabled=true
+input.KeyboardEnabled=false
+B.receive({kind="Start",a=a,b=b,side=1,pvp=false})
+update("Fight",time+100)
+activate(gui:FindFirstChild("AbrirEmotes",true))
+activate(gui:FindFirstChild("Emote4",true))
+assert(lastPose==4)
+for label,id in {LEVE="Left",FORTE="Right"} do
+ local button=text("^"..label.."$").Parent
+ local touch={UserInputType=r.Enum.UserInputType.Touch}
+ local start=bindings[button:GetDebugId().."InputBegan"]
+ start(touch)
+ keys.InputEnded(touch)
+ assert(lastMove==id)
+ start(touch)
+ now+=C.Ring.hold+.05
+ render(.016)
+ keys.InputEnded(touch)
+ assert(lastMove==id.."Skill")
+end
+B.receive({kind="Exit"})
+print("PASS | Toque curto e longo para os dois braços sem botões de habilidade")
 print("PASS | Battle, cancelamento, legendas, bloqueio de comandos, golpe e restauração da câmera")

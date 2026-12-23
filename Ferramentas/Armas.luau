@@ -23,8 +23,13 @@ local C=mod("Config")
 mod("Ring")
 local E,F=mod("Economy"),mod("Fight")
 local a,b={Parent=players},{Parent=players}
+local viewer,watchPacket,watched={Parent=players}
 local impacts={}
 F.init({FireClient=function(_,p,cmd,msg)
+ if p==viewer then
+  if msg.kind=="Start" then assert(msg.watching) watched=msg.match end
+  watchPacket=msg
+ end
  if p~=a then return end
  if msg.kind=="State" then
   state=msg
@@ -50,6 +55,28 @@ local function begin(x,y)
 end
 local spawn=C.Ring.spawn
 C.Ring.spawn=3.25
+begin("Base","Base")
+F.handle(viewer,"Watch")
+assert(watched==state.match and F.busy(viewer) and watchPacket==state)
+local pose={match=state.match,round=state.round,id=5}
+F.handle(a,"Emote",pose)
+assert(not state.a.emote)
+pose.id=4
+F.handle(viewer,"Emote",pose)
+F.handle(viewer,"Move","Left")
+assert(not state.a.emote and state.a.action=="Idle")
+F.handle(a,"Emote",pose)
+assert(watchPacket.a.emote==4 and state.a.emoteAt==clock)
+pose.id=1
+F.handle(a,"Emote",pose)
+assert(state.a.emote==4)
+F.handle(a,"Guard",true)
+assert(not watchPacket.a.emote and state.a.action=="Block")
+F.handle(viewer,"Cancel")
+assert(watchPacket.kind=="Exit" and not F.busy(viewer) and F.busy(a))
+F.remove(a)
+print("PASS | Emote, interrupção pela guarda, espectador sem comandos ou W.O.")
+
 for _,side in {"Left","Right"} do
  for _,id in {"Marreta","Broca","Pistao"} do
   begin(id,"Base")
@@ -96,6 +123,8 @@ F.remove(a)
 begin("Base","Base")
 F.handle(a,"Move","Right")
 frame(.32)
+F.handle(b,"Guard",true)
+assert(state.b.action=="Block")
 F.handle(b,"Move","Dodge")
 frame(.08)
 assert(impacts[1].perfect and state.b.opening>clock and state.b.hp==120)
@@ -153,7 +182,23 @@ for round=1,3 do
  local meter=state.a.meter
  if round<3 then
   assert(not state.final and state.decision=="DOWN!")
-  frame(C.Combat.down+.1)
+  local token={match=state.match,round=round}
+  local required=round==1 and 12 or 20
+  assert(state.b.required==nil and state.b.taps==nil and state.untilTime-state.riseAt==10)
+  F.handle(b,"Rise",token)
+  assert(state.b.recovery==0)
+  frame(C.Combat.fallTime+.01)
+  F.handle(b,"Rise",{match=state.match,round=round-1})
+  F.handle(a,"Rise",token)
+  assert(state.b.recovery==0 and not state.a.recovery)
+  for i=1,required do
+   F.handle(b,"Rise",token)
+   F.handle(b,"Rise",token)
+   assert(state.b.recovery==i/required)
+   frame(.18)
+  end
+  assert(state.phase=="End" and state.b.rising)
+  frame(C.Combat.riseTime)
   assert(state.phase=="Fight" and state.a.meter==meter and state.b.hp==120 and state.a.hp==health)
  else
   assert(state.final)
@@ -162,6 +207,28 @@ for round=1,3 do
  end
 end
 assert(super and burned)
+-- Perder a primeira contagem encerra a partida antes da terceira queda.
+begin("Base","Base")
+for i=1,500 do
+ if state.phase=="End" then break end
+ drive()
+ if state.a.finish<=clock then F.handle(a,"Move","Left") end
+ frame(.06)
+end
+assert(state.b.recovery==0)
+F.handle(viewer,"Watch")
+assert(watchPacket.riseAt==state.riseAt and watchPacket.b.recovery==0)
+for i=1,10 do
+ local t=state.riseAt+i-.99
+ assert(C.knockdownCount(watchPacket,2,true,t)==tostring(i))
+ assert(C.knockdownCount(state,1,false,t)==tostring(i))
+ assert(C.knockdownCount(state,2,false,t)=="")
+end
+frame(C.Combat.fallTime+C.Combat.riseWindow+.1)
+assert(state.final and state.winner==1 and state.decision=="K.O.!")
+frame(C.Combat.finish+.1)
+assert(result.won and watchPacket.kind=="Exit" and not F.busy(viewer))
+print("PASS | Levantar com 12 e 20 toques, limites por tempo, partida e queda, derrota por contagem")
 print("PASS | Jab alternado, contra-ataque, esquiva perfeita, quebra, exaustão, suprema e três quedas")
 -- Os dois pilotos usam a mesma estratégia. Inverter os lados reduz o viés da ordem.
 C.Ring.spawn=spawn
@@ -203,6 +270,9 @@ for i,x in ipairs(ids) do
    while not result do
     frame(.1)
     assert(clock-start<C.Combat.limit+90)
+    if state.phase=="End" and not state.final then
+     for _,p in {a,b} do F.handle(p,"Rise",{match=state.match,round=state.round}) end
+    end
     if result or state.phase~="Fight" then a.charge,b.charge=nil,nil continue end
     process(a,state.a,state.b)
     process(b,state.b,state.a)

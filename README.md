@@ -56,7 +56,9 @@ O Inventário traz o título e o botão **Sair** no próprio painel, acima dos m
 
 ### Combate
 
-A câmera acompanha o adversário por cima do ombro direito. Use W e S para controlar a distância e A e D para circular. O primeiro a derrubar o adversário três vezes vence. Após a contagem, só quem caiu recupera toda a vida. Ambos conservam a carga da suprema. Aos 210 segundos de combate ativo, o desempate considera quedas e depois a porcentagem de vida.
+A câmera acompanha o adversário por cima do ombro direito. Use W e S para controlar a distância e A e D para circular. Quando seu robô cair, aperte **Espaço** repetidamente, pressione **A** no controle ou toque no painel **Levantar**. Você tem 10 segundos para encher a barra. O painel mostra o tempo restante e a segunda queda exige mais esforço. Segurar o botão conta uma vez. O adversário e os espectadores veem a contagem de 1 a 10, interrompida assim que o robô começa a levantar. Se o tempo acabar ou se você cair pela terceira vez, a luta termina por nocaute.
+
+Quem se levanta recupera toda a vida. O adversário mantém a vida restante. Ambos conservam a carga da suprema. Aos 210 segundos de combate ativo, o desempate considera quedas e depois a porcentagem de vida.
 
 | Ação | PC | Controle |
 |---|---|---|
@@ -64,10 +66,21 @@ A câmera acompanha o adversário por cima do ombro direito. Use W e S para cont
 | Cruzado forte | Clique direito | RT |
 | Guarda | Segure F | LB |
 | Esquiva | Espaço com direção ou sem direção para recuar | A |
-| Suprema com carga cheia | Q ou X | Y |
+| Suprema com carga cheia | Q | Y |
+| Emotes | X abre e fecha a roda. Clique ou use 1 a 4 | ↑ abre, direcional escolhe, A confirma, B fecha |
 | Habilidades de cada braço | Segure 1 ou 2 por 0,45 s | Segure X ou RB |
 
-No celular, use o direcional e os botões da luta. Toque no círculo com a carga completa para usar a suprema. O primeiro soco precisa acertar sem bloqueio para iniciar a sequência. A guarda branca se esgota ao bloquear e recupera resistência quando você a solta. Ataque durante a preparação de um golpe ou após uma esquiva perfeita para contra-atacar. A parte branca da barra de vida pode se recuperar após uma pausa. Um golpe forte anula essa recuperação.
+**Sair** fica abaixo do placar. A roda de emotes inclui Guarda de aço, Punho ao alto, Sobrecarga e Pode vir. Toque no centro da roda para fechar. Enquanto ela estiver aberta, os atalhos de golpe ficam suspensos.
+
+Durante a recuperação, a barra azul mostra o progresso e a faixa de tempo encurta. O núcleo volta a acender à medida que o robô se apoia nas manoplas. Os sons ficam mais agudos conforme a barra enche. Nos últimos três segundos, o painel avisa que o tempo está acabando.
+
+No celular, toque em **Leve** ou **Forte** para socar. Segure para carregar a habilidade do braço correspondente. Toque no círculo com a carga completa para usar a suprema. O primeiro soco precisa acertar sem bloqueio para iniciar a sequência. O preenchimento branco do escudo diminui com cada golpe bloqueado. Solte a guarda para recuperar resistência. Você pode esquivar segurando a guarda. Ataque durante a preparação de um golpe ou após uma esquiva perfeita para contra-atacar. A parte branca da barra de vida pode se recuperar após uma pausa. Um golpe forte anula essa recuperação.
+
+### Arena
+
+Use **Jogar → Assistir** para acompanhar uma luta do mesmo servidor. O jogo dá preferência ao PvP e, entre partidas do mesmo tipo, à mais antiga. Sair como espectador não afeta o placar. Cada jogador vê na primeira fila até oito avatares de amigos, ou quatro em dispositivos com toque. Os lugares continuam com personagens clássicos quando a lista ou os avatares estão indisponíveis.
+
+A largura do ringue entre lados paralelos é de 33,6 studs. A escala do estádio, a área de combate e os tempos de recuperação ficam em `Config.Ring` e `Config.Combat`. Para reconstruir o estádio depois de editar a geometria, use `lune run Ferramentas/Gerar --arena`. Esse modo substitui o conteúdo da pasta Arena e atualiza a câmera do editor. O comando normal mantém as edições do mapa.
 
 ### Controles da oficina
 

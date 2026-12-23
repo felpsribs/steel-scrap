@@ -447,7 +447,7 @@ remote.OnServerEvent:Connect(function(p,cmd,a,b,c)
 		return
 	end
 	-- Direção, guarda e ataques têm limites independentes em Fight.
-	if cmd=="Fight" and (a=="Drive" or a=="Guard" or a=="Move" or a=="Wind") then
+	if cmd=="Fight" and (a=="Drive" or a=="Guard" or a=="Move" or a=="Wind" or a=="Rise") then
 		Fight.handle(p,a,b)
 		return
 	end

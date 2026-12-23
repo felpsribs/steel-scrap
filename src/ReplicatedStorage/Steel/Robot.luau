@@ -184,19 +184,24 @@ function Robot.pose(model,action,t,clock,hitAge,gait)
 		wind=window(t,0,.16,.24,.43)
 		punch=strike(t,.26,.50,.61)
 	end
-	local guard = action == "Block" and window(t,0,.15,.83,1) or 0
-	local dodge = 0
+	local guard = gait and gait.brace or (action=="Block" and window(t,0,.15,.83,1) or 0)
+	local dodge = gait and gait.evade or 0
 	if action == "Dodge" then
-		dodge = t < .2 and backOut(t/.2) or 1-smooth(.72,1,t)
+		dodge = t < .31 and backOut(t/.31) or 1-smooth(.39,1,t)
 	end
 	local hit = action == "Hit" and window(t,0,.12,.19,1) or 0
 	-- A pancada pode chegar enquanto o outro braço ainda soca. O recuo
 	-- independente não reinicia nem encurta a ação em andamento.
-	local jolt, wobble = 0, 0
-	if action ~= "KO" and hitAge and hitAge >= 0 and hitAge < .6 then
-		local scale = (hand ~= 0 or action == "Special") and .5 or 1
-		jolt = impulse(hitAge)*scale
-		wobble = exp(-hitAge/.13)*sin(hitAge*42)*scale
+	local jolt,wobble,turn,stumble=0,0,0,0
+	if action~="KO" and hitAge and hitAge>=0 and hitAge<.65 then
+		local weight=gait and gait.impact or 1
+		local side=gait and gait.hitSide or 1
+		local dt=hitAge/(weight>1.1 and 1.22 or 1)
+		-- O pescoço reage antes da transferência de peso para o pé de trás.
+		jolt=impulse(dt)*weight
+		wobble=exp(-dt/.14)*sin(dt*38)*weight
+		stumble=window(dt,0,.096,.115,.36)*math.min(1.35,weight)
+		turn=side*(.62*jolt+.38*stumble)
 	end
 	-- Nocaute: os joelhos cedem primeiro, depois a queda acelera como
 	-- gravidade e termina com um assentamento curto, sem quicar.
@@ -207,6 +212,8 @@ function Robot.pose(model,action,t,clock,hitAge,gait)
 		fall = u*u
 		settle = window(t,.76,.81,.83,.96)
 	end
+	-- O núcleo reacende e as manoplas buscam apoio antes de levantar.
+	local restart=fall*(gait and gait.restart or 0)
 	local slump = buckle*(1-fall)
 	local busy = max(punch,power,guard,dodge,hit,charge,buckle,wind*.7)
 	local idle = 1-math.clamp(busy,0,1)
@@ -228,12 +235,21 @@ function Robot.pose(model,action,t,clock,hitAge,gait)
 	local fallAngle = (style==2 or style==4) and 1.49 or 1.57
 	local pitch = -.06 - .19*punch - .06*over - .28*power - .09*surge + .16*charge
 		- .17*guard + .29*hit - .24*dodge + .22*jolt + fallAngle*fall - .20*slump - .06*settle
-	local roll = .10*dodge + .025*sway
+	pitch-=.27*restart
+	y+=.16*restart
+	local roll = .10*dodge + .025*sway-.095*turn
+	x+=.34*turn
+	z+=.39*stumble
+	y-=.22*stumble
+	twist+=.29*turn
+	pitch+=.16*stumble
 	if gait then
 		local slip=gait.slip or 0
-		x+=(.73+slip*.86)*dodge
+		x+=(.73+slip*1.02)*dodge
+		z+=.19*dodge*(1-math.abs(slip))
 		roll-=(.1+.32*slip)*dodge
 		pitch-=.09*idle
+		if hand~=0 then z-=.14*punch end
 		y-=.17*idle
 		if action=="Broken" or action=="Stunned" then
 			pitch+=.41*(1-t)
@@ -245,6 +261,8 @@ function Robot.pose(model,action,t,clock,hitAge,gait)
 	local swing = sin(math.pi*advance)
 	local weight = smooth(0,.36,t)
 	local salute = action=="Salute" and weight or 0
+	local beckon = action=="Beckon" and weight or 0
+	local curl = .5+.5*sin(clock*12)
 	local steelGuard = action=="SteelGuard" and weight or 0
 	local overload = action=="Overdrive" and smooth(.2,.56,t) or 0
 	local prime = action=="Overdrive" and window(t,0,.17,.23,.48) or 0
@@ -255,7 +273,7 @@ function Robot.pose(model,action,t,clock,hitAge,gait)
 		twist += .16*sin(math.pi*(advance-.5))*gait
 		pitch -= .085*gait
 	end
-	twist += .32*salute-.32*steelGuard
+	twist += .32*salute-.32*steelGuard+beckon*(.31-.09*curl)
 	pitch += .14*overload-.14*prime-.08*steelGuard
 	y -= .33*prime+.14*steelGuard
 	local footWeight=gait and gait.weight*(1-fall)*(1-.65*dodge) or 0
@@ -266,14 +284,14 @@ function Robot.pose(model,action,t,clock,hitAge,gait)
 		roll-=.07*gait.dir.X*footWeight
 	end
 	local pelvis = C(x,y,z)*A(pitch*.46,twist*.60,roll)
-	local chest = C(x,y,z)*A(pitch-.025*breath+.05*wobble,twist,.27*dodge-.17*hit+.03*sway-.06*jolt+tremor)
+	local chest = C(x,y,z)*A(pitch-.025*breath+.05*wobble,twist,.27*dodge-.17*hit+.03*sway-.16*turn+tremor)
 		*C(0,2.03+.02*breath,0)
 	drive(r.pelvis,CFrame.identity,pelvis)
 	drive(r.chest,pelvis,chest)
 	local nk = neck[style]
 	r.head.C0 = C(0,nk[1],nk[2])*A(-pitch*.63+.32*hit-.28*guard+.30*jolt+.12*wobble
 		+.77*fall-.38*slump+.06*charge+.02*breath,
-		-twist*.82+.05*sway,-.1*hit-.08*jolt+.10*slump)
+		-twist*.82+.05*sway+.33*turn,-.1*hit-.19*turn+.10*slump)
 	local head = chest*r.head.C0
 	for i=1,2 do
 		local s = i==1 and -1 or 1
@@ -293,6 +311,10 @@ function Robot.pose(model,action,t,clock,hitAge,gait)
 		if walking then
 			local dz, lift = footfall(s,stride[style],t)
 			base = C(s*(dims[2]+.30),.47+.58*lift,dz)*A(-.16*lift,-s*.16,0)
+		end
+		if stumble>0 then
+			local back=s==1 and 1 or .34
+			base=C(.08*turn,.22*back*bump(hitAge,0,.2),.64*back*stumble)*base
 		end
 		if footWeight>0 then
 			local phase=gait.phase+(i==1 and math.pi or 0)
@@ -331,8 +353,9 @@ function Robot.pose(model,action,t,clock,hitAge,gait)
 				:Lerp(pos,smooth(.8,1,t))
 		end
 		local raised = s==1 and V(2.44,8.87,-.92) or V(-1.67,4.12,-1.64)
+		local invite = s==1 and V(1.84,5.5+1.48*curl,-4.6+2.36*curl) or V(-2.56,4.11,-.86)
 		local brace = s==1 and V(1.04,6.51,-2.05) or V(-1.12,5.67,-2.85)
-		pos = pos:Lerp(raised,salute):Lerp(brace,steelGuard)
+		pos = pos:Lerp(raised,salute):Lerp(brace,steelGuard):Lerp(invite,beckon)
 			:Lerp(V(s*.92,5.24,-2.36),prime)
 			:Lerp(V(s*4.18,6.84+.13*breath,-1.03),overload)
 		-- O alvo do soco fica exatamente no alcance do braço: a extensão
@@ -363,9 +386,9 @@ function Robot.pose(model,action,t,clock,hitAge,gait)
 			:Lerp(aim,strikeW)
 			:Lerp(smash,power)
 			:Lerp(V(s*2.25,4.59,-.78),hit)
-			:Lerp(pos+V(s*.30,.28,.62),jolt*.45)
+			:Lerp(pos+V(s*.49,-.24,.85),math.min(.8,stumble*.56)*(1-guard*.8))
 			:Lerp(V(x+s*1.72,y+.92,z-.42),slump)
-			:Lerp(V(s*3.24,1.08,1.40),fall)
+			:Lerp(V(s*(3.24-.61*restart),1.08,1.40+.49*restart),fall)
 		pos += V(tremor*s,tremor*.7,0)
 		local pole = V(s*(.53+.72*pull+.85*charge+.69*fall),-1+.78*fall,.32)
 		local elbow,palm,bend = chain(shoulder,pos,pole,1.68,2.13)
@@ -402,18 +425,19 @@ function Robot.pose(model,action,t,clock,hitAge,gait)
 
 	-- Luzes: núcleo carrega no especial, apaga no nocaute; LEDs de estado
 	-- nas costas piscam em sequência e acendem em alerta ao receber golpe.
+	local dimmed=fall-.9*restart
 	local surgeGlow = math.clamp(.7*overload+.12+.08*bob+.85*power+.63*charge+.4*jolt,0,1)
-	if r.lens then r.lens.Color = r.glow:Lerp(white,surgeGlow):Lerp(dark,fall) end
+	if r.lens then r.lens.Color = r.glow:Lerp(white,surgeGlow):Lerp(dark,dimmed) end
 	if r.light then
-		r.light.Brightness = r.lightBase*(1+2*overload+1.4*charge+2*power+.25*sin(clock*2.4))*(1-fall)
+		r.light.Brightness = r.lightBase*(1+2*overload+1.4*charge+2*power+.25*sin(clock*2.4))*(1-dimmed)
 	end
 	for k,led in ipairs(r.leds) do
 		local on = ((clock*1.9+k*.33)%1) < .5
 		local alarm = jolt > .25 and RGB(255,70,40) or nil
-		led.Color = (alarm or (on and r.ledColor or r.ledColor:Lerp(dark,.72))):Lerp(dark,fall)
+		led.Color = (alarm or (on and r.ledColor or r.ledColor:Lerp(dark,.72))):Lerp(dark,dimmed)
 	end
 	for _,eye in ipairs(r.eyes) do
-		eye.Color = r.eyeColor:Lerp(dark,max(fall*.85,slump*.35))
+		eye.Color = r.eyeColor:Lerp(dark,max(dimmed*.85,slump*.35))
 	end
 end
 

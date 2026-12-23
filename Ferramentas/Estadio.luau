@@ -4,6 +4,8 @@ local g=r.deserializePlace(fs.readFile("Steel Scrap.rbxl"))
 local w=g.Workspace
 local map=w.SteelWorld
 local arena=map.Arena
+local scale=arena:GetAttribute("Escala")
+assert(scale==1.4)
 local v=r.Vector3.new
 local function bounds(p)
 	local cf,d=p.CFrame,p.Size*.5
@@ -18,7 +20,7 @@ local function intersect(a,b,c,d)
 end
 local solids,blocks,refs={},{},{}
 local parts,lights,shadows,plateia,bots,faces,front=0,0,0,0,0,0,0
-local arms={}
+local arms,slots={},{}
 local maxX=-math.huge
 for _,o in map:GetDescendants() do
  if o:IsA("BasePart") and not o:IsDescendantOf(arena) then
@@ -30,6 +32,17 @@ for _,p in arena:GetDescendants() do
  assert(not p:IsA("Humanoid") and not p:IsA("LuaSourceContainer"))
  if p:IsA("SurfaceGui") and p.Name=="Transmissao" then faces+=1 end
  if p:IsA("Light") then lights+=1 if p.Shadows then shadows+=1 end end
+ if p.Name=="Torcedor" then
+  assert(p:IsA("Model") and p.Head.face.Texture=="rbxasset://textures/face.png")
+  for _,name in {"Torso","Head","Left Arm","Right Arm","Left Leg","Right Leg"} do assert(p:FindFirstChild(name)) end
+  plateia+=1
+  local slot=p:GetAttribute("LugarAmigo")
+  if slot then
+   assert(not slots[slot] and p:GetAttribute("BaseAvatar"))
+   slots[slot]=true
+  end
+ end
+ if p.Name=="Difusor" and p:FindFirstChild("Luz") then assert(p.Luz.Brightness>1) end
  if not p:IsA("BasePart") then continue end
  parts+=1
  local a,b=bounds(p)
@@ -39,7 +52,6 @@ for _,p in arena:GetDescendants() do
  end
  if p:GetAttribute("FrontRope") then front+=1 end
  if p.Name=="Autômato" then bots+=1 end
- if p.Name=="Torcedor" then plateia+=1 end
  if p:GetAttribute("Ombro") then arms[p:GetAttribute("FaseTorcida")]=true end
  assert(p.Anchored and not p.CanTouch)
  if p.Name:match("^Portal_") or p.Name=="Fila" then
@@ -54,10 +66,11 @@ end
 local animated=0
 for _ in arms do animated+=1 end
 assert(plateia+bots==arena:GetAttribute("Público") and animated==arena:GetAttribute("Animados"))
-assert(bots/(bots+plateia)>.28 and bots/(bots+plateia)<.32)
-assert(parts<=6500 and shadows==1 and lights<30 and faces==9 and front>10)
+assert(bots==0 and plateia>300 and animated>0)
+for _,i in {2,3,5,6,8,9,11,12} do assert(slots[i]) end
+assert(parts<=6500 and shadows==1 and lights<30 and faces==4 and front>10)
 print("PASS | Estádio",parts,"peças",#solids,"sólidos",lights,"luzes",shadows,"com sombra",faces,"telas")
-print("PASS | Público",plateia,"humanos",bots,"robôs",animated,"com animação local")
+print("PASS | Público",plateia,"avatares clássicos, 8 lugares para amigos",animated,"com animação local")
 print("PASS | Área externa a partir de X",maxX,"sem invasão de outros setores ou rochas no estádio")
 -- Eixos separadores das caixas. Para uma cunha, só 6 dos 8 vértices fazem parte do prisma.
 local function vertices(p)
@@ -113,6 +126,12 @@ end
 print("PASS | Sólidos separados com tolerância de 0,025 stud")
 assert(not next(refs) and not map:FindFirstChild("Portal_Arena",true))
 local mat=arena:FindFirstChild("Ringue",true)
+assert(math.abs(mat.Size.X-24*scale)<.001)
+assert(arena:FindFirstChild("LuzPrincipal",true).CFrame.Position.Y>24)
+for _,o in arena:GetDescendants() do
+ if o.Name=="Transmissao" then assert(o.Parent:GetAttribute("Central")) end
+ if o.Name:match("^Bancada ") then assert(not o:FindFirstChildWhichIsA("SurfaceGui",true)) end
+end
 local lo,hi=bounds(mat)
 assert(math.abs(hi.Y-3)<.001 and mat.CanCollide)
 for _,id in {"Azul","Vermelho"} do
@@ -146,8 +165,8 @@ local function free(x,z,radius)
 	return true
 end
 
-assert(free(0,25,2))
-local seen,q={},{{0,25}}
+assert(free(0,35,2))
+local seen,q={},{{0,35}}
 local k=1
 while k<=#q do
  local x,z=unpack(q[k]) k+=1
@@ -157,12 +176,12 @@ while k<=#q do
   if seen[key]~=nil then continue end
   seen[key]=free(u,t,1.57)
   if seen[key] then
-   assert(math.abs(u)<51 and math.abs(t)<51 and u*u+t*t>=144,"Abertura no perímetro")
+   assert(math.abs(u)<51*scale and math.abs(t)<51*scale and u*u+t*t>=(12*scale)^2,"Abertura no perímetro")
    table.insert(q,{u,t})
   end
  end
 end
 for _,pair in {{0,21},{-19,15},{19,15},{0,-18},{-19,0},{19,0},{0,43}} do
- assert(seen[pair[1]*1000+pair[2]],table.concat(pair,"/"))
+ assert(seen[math.round(pair[1]*scale)*1000+math.round(pair[2]*scale)],table.concat(pair,"/"))
 end
 print("PASS | Sem portal da arena ou terminal, circulação nos quatro lados",#q,"pontos de grade")

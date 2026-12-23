@@ -57,15 +57,21 @@ function View.shot(s,center,size,dt,elapsed)
 		end
 		return CFrame.lookAt(eye,focus)*CFrame.Angles(0,0,roll),focus,fov+narrow*28
 	elseif data.phase=="End" and (data.a.hp<=0 or data.b.hp<=0) then
-		local i=data.a.hp<=0 and 1 or 2
+		local mine=s.side==1 and data.a or data.b
+		local i=mine.hp<=0 and s.side or 3-s.side
 		local back=(s.pos[i]-s.pos[3-i]).Unit
 		local point=center+s.pos[i]+back*1.38+V(0,1,0)
 		local up=CFrame.Angles(0,elapsed*.078-.46,0):VectorToWorldSpace(back)
 		local high=point+V(0,12.65-.13*math.min(elapsed,10),0)-up*1.45
-		local k=ease((elapsed-.48)/.96)
+		local k=ease((elapsed-.34)/.82)
+		local down=i==1 and data.a or data.b
+		if down.rising then
+			local rise=down.rising-down.start
+			k*=1-ease((elapsed-rise)/math.max(.1,down.finish-down.start))
+		end
 		view=view:Lerp(CFrame.lookAt(high,point,up),k)
 		focus=focus:Lerp(point,k)
-		-- O projetor mais baixo do telão está em Y=17,97. A câmera fica abaixo dele.
+		-- A câmera permanece abaixo dos projetores, inclusive nos cantos.
 		fov+=k*(4+12*narrow)
 	end
 	return view,focus,fov

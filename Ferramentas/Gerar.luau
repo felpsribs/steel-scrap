@@ -53,6 +53,31 @@ for _,name in {"Portal_Shop","Portal_Yard"} do
 	assert(#gate:GetChildren()>=40 and door.Transparency==1 and door.CanQuery)
 	for _,part in gate:GetChildren() do assert(part.Anchored and not part.CanCollide) end
 end
+-- --arena reconstrói exclusivamente o estádio. Nos outros modos as edições
+-- manuais do mapa são preservadas, tal como as da oficina e do pátio.
+local cfg=luau.load(fs.readFile("src/ReplicatedStorage/Steel/Config.luau"),{environment=table.clone(r)})()
+local arena=g.Workspace.SteelWorld.Arena
+if require("@lune/process").args[1]=="--arena" then
+	local buildEnv=table.clone(r)
+	buildEnv.Random={new=function(seed)
+		math.randomseed(seed)
+		return {NextInteger=function(_,a,b) return math.random(a,b) end}
+	end}
+	local stadium=luau.load(fs.readFile("src/ServerScriptService/Estadio.luau"),{environment=buildEnv,debugName="Estadio"})()
+	local font=arena:FindFirstChildWhichIsA("TextLabel",true).FontFace
+	arena:ClearAllChildren()
+	stadium.build(arena,{},cfg.Ring.scale)
+	-- Lune grava a propriedade legada Font como enum. Preserve a fonte do mapa.
+	for _,label in arena:GetDescendants() do
+		if label:IsA("TextLabel") then label.FontFace=font end
+	end
+	-- Prévia do editor enquadra as cordas e o placar central.
+	local origin=r.Vector3.new(1200,0,0)
+	local eye=origin+r.Vector3.new(2.8,15.45,30.5)*cfg.Ring.scale
+	local focus=origin+r.Vector3.new(0,12.5,0)*cfg.Ring.scale
+	camera.CFrame,camera.Focus=r.CFrame.lookAt(eye,focus),r.CFrame.new(focus)
+end
+assert(arena:GetAttribute("Escala")==cfg.Ring.scale,"Atualize o estádio com lune run Ferramentas/Gerar --arena")
 local sources={}
 local function walk(folder,obj)
  for _,name in fs.readDir(folder) do

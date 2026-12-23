@@ -13,7 +13,12 @@ local paint={[-1]=H("1363B2"),[1]=H("AC2630")}
 local pale={[-1]=H("7AD6FF"),[1]=H("FF8471")}
 local sides={-1,1}
 local oct,dodec=math.tan(math.pi/8),math.tan(math.pi/12)
-local function build(root,data)
+local function build(root,data,scale)
+	root:SetAttribute("Escala",scale)
+	local origin=V(1200,0,0)
+	local function scaled(cf)
+		return cf+(cf.Position-origin)*(scale-1)
+	end
 	local base,parent=F(1200,0,0),root
 	local rng=Random.new(29171)
 	local function int(a,b) return rng:NextInteger(a,b) end
@@ -38,7 +43,23 @@ local function build(root,data)
 	local function part(n,cf,w,h,d,c,m,col,shape)
 		local p=Instance.new(shape=="wedge" and "WedgePart" or "Part")
 		if shape=="round" then p.Shape=Enum.PartType.Cylinder end
-		p.Name,p.Size,p.CFrame=n,V(w,h,d),base*cf
+		local world=base*cf
+		local size=V(w,h,d)
+		-- O limite do terreno com o ferro-velho continua em X=1024.
+		if n~="Terraplenagem" and n~="Encosta" and n~="Talude" then
+			local nextFrame=scaled(world)
+			if parent.Name=="02 • Octógono" then
+				-- Preserva a cota do tatame e as alturas das cordas. Nas cunhas
+				-- e nos cilindros, a vertical pode ser o eixo X local.
+				nextFrame+=V(0,world.Position.Y-nextFrame.Position.Y,0)
+				local function factor(axis) return math.abs(axis.Y)>.99 and 1 or scale end
+				size*=V(factor(world.RightVector),factor(world.UpVector),factor(world.LookVector))
+			else
+				size*=scale
+			end
+			world=nextFrame
+		end
+		p.Name,p.Size,p.CFrame=n,size,world
 		p.Material,p.Color=m or steel,c
 		p.Anchored,p.CanCollide,p.CanTouch=true,col==true,false
 		p.CanQuery=col==true
@@ -62,7 +83,7 @@ local function build(root,data)
 	local function lamp(p,color,r,power,face,angle,shadow)
 		local o=new(face and "SpotLight" or "PointLight","Luz",p)
 		if face then o.Face,o.Angle=face,angle or 100 end
-		o.Color,o.Range,o.Brightness,o.Shadows=color,r,power,shadow==true
+		o.Color,o.Range,o.Brightness,o.Shadows=color,math.min(60,r*scale),power,shadow==true
 		return o
 	end
 	local down,front,back=Enum.NormalId.Bottom,Enum.NormalId.Front,Enum.NormalId.Back
@@ -91,7 +112,7 @@ local function build(root,data)
 		mark(pane(p,dist),"Texto",.04,.10,.92,.8,c,txt)
 		return p
 	end
-	local function board(cf,w,h,main)
+	local function board(cf,w,h)
 		-- O estado neutro serve como cartaz da liga. Pontuações só aparecem com dados da luta.
 		part("Caixa blindada",cf*F(0,0,-.34),w+.48,h+.48,.63,graph,tread)
 		local p=part("Placar",cf,w,h,.12,black,matte)
@@ -114,7 +135,7 @@ local function build(root,data)
 		mark(g,"Titulo",.343,.112,.314,.15,gold,"LIGA DE AÇO")
 		mark(g,"Tempo",.343,.267,.314,.405,white,"X1")
 		mark(g,"Rodape",.335,.724,.33,.14,ice,"CÚPULA DA FORJA")
-		if main then p:SetAttribute("Central",true) end
+		p:SetAttribute("Central",true)
 		return p
 	end
 	-- Lajes sem cantos por baixo das diagonais. A hipotenusa de cada cunha é a borda.
@@ -177,7 +198,6 @@ local function build(root,data)
 					end
 				end
 				part("Cubo",F(0,1.3,-12.29),3.1,.7,.1,black,rubber)
-				if i%2==0 then sign(F(0,1.3,-12.394)*R(0,180,0),3,.63,"S  /  S",white) end
 				local near=i==3 or i==4 or i==5
 				local win=b("Escudo laminado",0,4.48,-12.16,9.63,2.92,.105,H("90C6DB"),glass,true)
 				win.Transparency=.855
@@ -204,7 +224,7 @@ local function build(root,data)
 				end
 			end)
 		end
-		-- Escudo pintado S/S, delimitado por dois colchetes nas posições exatas de Battle.
+		-- Emblema central, sem anúncios no piso.
 		cyl("Medalhão",F(0,3.015,0),4.9,.025,graph,matte)
 		cyl("Orla",F(0,3.032,0),4.53,.016,white,matte)
 		cyl("Miolo",F(0,3.047,0),4.32,.015,coal,matte)
@@ -214,10 +234,6 @@ local function build(root,data)
 				part("Marca • dobra",F(-1.01,3.066,-.5)*R(0,29,0),.52,.018,1.1,white,matte)
 				part("Marca • corte",F(1.3,3.065,-1)*R(0,29,0),.32,.017,.46,orange,matte)
 			end)
-			for _,t in sides do
-				b("Posição",s*3.25,3.039,t*1.87,1.58,.025,.19,paint[s],matte)
-				b("Posição",s*3.965,3.039,t*1.47,.15,.025,.62,paint[s],matte)
-			end
 			b("Canto",s*10.99,3.029,0,.54,.018,4.1,paint[s],matte)
 			for j=-1,1 do
 				part("Seta",F(s*(8+j*.72),3.045,0)*R(0,-24,0),.4,.02,1.55,paint[s],matte)
@@ -228,15 +244,15 @@ local function build(root,data)
 			part("Risco",R(0,int(0,360),0)*F(0,3.027,-int(64,99)/10)*R(0,int(0,90),0),int(12,47)/100,.012,.026,chrome,matte)
 		end
 	end)
-	-- Silhuetas de bancada. Assento e pernas ficam sob o tronco, mesmo nas fileiras altas.
+	-- Corpos clássicos de seis peças, sem simular centenas de Humanoids.
 	local skin={"E9AB74","B9754B","844C36","FFD7A2","D49970","733B2A","F3C493"}
-	local hair={"2F2324","161A22","5C3827","944125","CC9054","2C232B","C9C6BF"}
-	local jackets={"193947","2F4E62","912D39","B59568","CC6D32","5D6973","394564","798F83","BAC1AD","3F3B56","206870","5F353B"}
-	local count,bots,moving,seats=0,0,0,0
-	local function fan(x,y,z,s,near,index)
+	local hair={"2F2324","161A22","5C3827","944125","CC9054","2C232B"}
+	local shirts={"27A3AF","2379DB","D74339","F59239","EBEFF8","525E7C","423376","219969"}
+	local count,moving,seats=0,0,0
+	local function fan(x,y,z,s,near,index,slot)
 		seats+=1
-		local empty=int(1,100)<=8
-		local standing=not empty and int(1,6)==1
+		local empty=not slot and int(1,100)<=8
+		local standing=slot or int(1,6)==1
 		if empty or standing or near then
 			b("Poltrona",x,y+1.23,z-.85,1.97,1.98,.26,paint[s],rubber)
 			if empty then
@@ -246,88 +262,48 @@ local function build(root,data)
 			end
 		end
 		count+=1
-		local robot=(count*7)%10<3
-		if robot then bots+=1 end
-		local suit=int(1,4)==1 and paint[s] or H(pick(jackets))
-		local face=robot and pick({blue,alloy,chrome,graph,gold}) or H(pick(skin))
-		local h=int(90,104)/100
-		local raised=standing or int(1,5)==1
-		local live=near and index%3==1
-		local y0=standing and 1.55 or 1.12
-		local yaw=int(-11,11)-x*1.15
-		place(F(x,y,z)*R(0,yaw,0),function()
-			if standing then
-				for _,k in sides do b("Perna",k*.38,y0/2,0,.66,y0,.76,coal,matte) end
-			else
-				b("Pernas",0,y0*.5,.56,1.46,y0,1.03,coal,matte)
+		local classic=count%4==0
+		local face=classic and H("F5CD30") or H(pick(skin))
+		local shirt=classic and H("0D69AC") or (index%3==0 and paint[s] or H(pick(shirts)))
+		local pants=classic and H("A4BD47") or pick({blue,graph,black})
+		local raised=standing or int(1,4)==1
+		local h=.625
+		local hip=standing and 2*h or 1.33
+		place(F(x,y,z)*R(0,180-math.deg(math.atan(x/-z)),0),function()
+			local prev=parent
+			parent=new("Model","Torcedor",prev)
+			if slot then
+				parent:SetAttribute("LugarAmigo",slot)
+				parent:SetAttribute("BaseAvatar",scaled(base))
 			end
-			local body=b(robot and "Autômato" or "Torcedor",0,y0+.78*h,0,robot and 1.71 or 1.51,1.56*h,.93,suit,robot and steel or matte)
-			local neck=y0+1.56*h
-			local head
-			if robot then
-				local typeId=int(1,3)
-				head=b("Capacete",0,neck+.52,0,typeId==3 and 1.37 or 1.17,1.04,1.02,face,steel)
-				b("Óptica",0,neck+.54,.532,typeId==1 and .42 or 1.04,typeId==1 and .39 or .16,.073,pick({ice,team[s],gold}),lit)
-				if near then
-					b("Mandíbula",0,neck+.18,.535,.73,.25,.14,coal,tread)
-					b("Reator",0,y0+.82,.49,.57,.195,.06,pale[s],lit)
-					if typeId==2 then b("Antena",.4,neck+1.22,0,.105,.43,.12,chrome,steel) end
-				end
-			else
-				head=b("Rosto",0,neck+.56,0,1.11,1.12,1.06,face,matte)
-				local cap=int(1,5)
-				local color=cap==1 and paint[s] or H(pick(hair))
-				if cap~=5 then
-					part("Cabelo",F(0,neck+1.09,-.04)*R(0,0,cap==3 and 7 or 0),1.19,cap==2 and .54 or .33,1.16,color,matte)
-					if cap==1 then b("Aba",0,neck+.963,.71,1.22,.11,.51,color,matte)
-					elseif near then b("Nuca",0,neck+.62,-.45,1.18,cap==2 and 1.35 or .71,.4,color,matte) end
-				end
-				if not near then
-					local faceDecal=new("Decal","Expressão",head)
-					faceDecal.Face,faceDecal.Texture=back,"rbxasset://textures/face.png"
-				else
-					local f=int(1,4)
-					if f<3 then
-						local decal=new("Decal","Sorriso",head)
-						decal.Face,decal.Texture=back,"rbxasset://textures/face.png"
-					else
-						for _,k in sides do b("Olho",.232*k,neck+.59,.54,.094,.154,.04,black,matte) end
-						b("Boca",0,neck+.284,.541,f==3 and .23 or .44,f==3 and .237 or .105,.04,f==3 and black or white,matte)
-					end
-					if int(1,3)==1 then b("Faixa",0,y0+1.3*h,.48,1.53,.16,.06,pale[s],matte) end
+			b("Torso",0,hip+h,0,2*h,2*h,h,shirt,matte)
+			local head=b("Head",0,hip+2.5*h,0,2*h,h,h,face,matte)
+			local mesh=new("SpecialMesh","Mesh",head)
+			mesh.MeshType,mesh.Scale=Enum.MeshType.Head,V(1.25,1.25,1.25)
+			local smile=new("Decal","face",head)
+			smile.Face,smile.Texture=Enum.NormalId.Front,"rbxasset://textures/face.png"
+			if not classic then
+				b("Cabelo",0,hip+3*h,0,1.31*h,.38*h,1.31*h,H(pick(hair)),matte)
+			end
+			for _,side in sides do
+				local name=side==1 and "Right" or "Left"
+				local leg=F(side*.5*h,hip,0)*R(standing and 0 or 90,0,0)*F(0,-h,0)
+				part(name.." Leg",leg,h,2*h,h,pants,matte)
+				local shoulder=F(side*1.5*h,hip+1.65*h,0)
+				local arm=part(name.." Arm",shoulder*R(raised and 150 or 22,0,side*5)*F(0,-.65*h,0),h,2*h,h,face,matte)
+				if near and not slot and index%3==1 and side==1 then
+					moving+=1
+					arm:SetAttribute("Ombro",scaled(base*shoulder))
+					arm:SetAttribute("FaseTorcida",count)
 				end
 			end
-			local side=pick(sides)
-			local flag=raised and int(1,5)==1
-			for _,k in sides do
-				local up=raised and (k==side or count%3==0)
-				local shoulder=F(k*(robot and 1.05 or .955),neck-.26,0)
-				local cf=shoulder*R(up and -141 or (standing and -9 or -33),0,k*(up and -17 or 5))
-				local arm=part("Braço",cf*F(0,-.5,0),.49,1.44,.57,robot and face or suit,robot and steel or matte)
-				local function animate(p)
-					if live and k==side then
-						p:SetAttribute("Ombro",base*shoulder)
-						p:SetAttribute("FaseTorcida",count)
-					end
-				end
-				animate(arm)
-				if live and k==side then moving+=1 end
-				local hand=cf*F(0,-1.34,0)
-				if near or up then animate(part("Punho",hand,.42,.46,.48,robot and graph or face,matte)) end
-				if flag and k==side then
-					local v=hand.Position
-					animate(part("Mastro",F(v+V(0,.79,0)),.07,2.05,.07,alloy,steel))
-					animate(part("Bandeira",F(v+V(-k*.72,1.35,0)),1.46,.86,.087,team[s],matte))
-					animate(part("Flâmula",F(v+V(-k*.71,1.37,.052))*R(0,0,-20),.26,.6,.051,white,matte))
-				end
-			end
+			parent=prev
 		end)
 	end
 	local function rail(w,y,z)
 		for _,k in {-1,0,1} do b("Montante",k*(w/2-.11),y+1.17,z,.14,2.34,.17,alloy,steel) end
 		for _,h in {1.1,2.32} do b("Corrimão",0,y+h,z,w,.105,.14,chrome,steel) end
 	end
-	local sponsors={"FORJA  /  09","AXIAL    MOTORS","REVITE","STEEL   SCRAP","EIXO    NORTE","CARGA   88"}
 	local function stand(i,s,near)
 		local radius=near and 30.8 or 41.5
 		local floor=near and 3.5 or 13.86
@@ -335,7 +311,6 @@ local function build(root,data)
 		local n=near and 5 or 7
 		local start=radius-1.6
 		local width=start*dodec*2
-		local section=string.format("%s%02d",near and "A" or "B",i+1)
 		for j=0,2 do
 			local r,y=radius+j*3.2,floor+height*j
 			local w=(r-1.6)*2*dodec
@@ -346,7 +321,7 @@ local function build(root,data)
 			b("Degrau",1.21,y-depth/2,-r,w-2.46,depth,3.2,graph,M.Concrete)
 			b("Base da escada",-w/2+1.23,y-(depth+1.55)/2,-r,2.4,depth-1.55,3.2,coal,steel)
 			b("Banco corrido",1.12,y+.91,-r-.60,w-3.05,.27,.62,blue,rubber)
-			for k=1,num do fan(1.13+(k-(num+1)/2)*pitch,y,-r,s,near,k+j) end
+			for k=1,num do fan(1.13+(k-(num+1)/2)*pitch,y,-r,s,near,k+j,near and j==0 and k==math.ceil(num/2) and i+1 or nil) end
 			for k=0,2 do
 				local h=y-(2-k)*height/3
 				local z=-r+(1-k)*3.2/3
@@ -362,22 +337,16 @@ local function build(root,data)
 			guard.Transparency=1
 			-- Contrapassos do acesso da pista à primeira fileira.
 			for k=1,2 do b("Acesso",-width/2+1.26,k*.347,-start+2.86-k,2.16,.694*k,1,blue,tread) end
-			sign(F(.65,1.86,-start+.418),width-5,1.71,sponsors[1+i%6],chrome,black,79)
 			b("Proteção",0,3.5,-start+.25,width-.08,.19,.43,alloy,steel)
 		else
 			b("Balcão",0,12.4,-start+.85,width-.53,2.9,1.77,coal,tread)
 			b("Fita de transmissão",0,11.24,-start+1.78,width-.58,.15,.14,team[s],lit)
 			b("Passarela",0,13.7,-start+1.81,width-1.13,.32,2.1,blue,tread)
-			if i%3==0 then
-				sign(F(.4,12.56,-start+1.8),width-6,1.53,"LIGA  DE  AÇO    /    X1",ice)
-			else
-				sign(F(.4,12.56,-start+1.8),width-6,1.53,sponsors[(i+2)%6+1],pale[s])
-			end
+
 		end
 		local edge=near and start-.38 or start-2.75
 		local widthRail=2*edge*dodec-.3
 		rail(widthRail,floor,-edge)
-		sign(F(-widthRail/2+1.58,floor+.68,-edge+.123),2.95,1.26,section,white,paint[s])
 		span("Guarda da escada",V(-width/2+2.5,floor+1.52,-start),V(-width/2+.12,floor+height*2+2.3,-start-9.21),.13,nil,chrome,steel)
 		b("Apoio",-width/2+.12,floor+height*2+1.13,-start-9.21,.145,2.29,.145,chrome,steel)
 	end
@@ -389,7 +358,6 @@ local function build(root,data)
 		end)
 	end
 	root:SetAttribute("Público",count)
-	root:SetAttribute("Robôs",bots)
 	root:SetAttribute("Assentos",seats)
 	root:SetAttribute("Animados",moving)
 	-- As duas oficinas de box abrem para a pista por eclusas espelhadas.
@@ -413,11 +381,8 @@ local function build(root,data)
 			b("Porta",k*2.94,4.87,-36,5.88,9.74,.6,blue,tread,true)
 			b("Corte",k*.19,4.91,-35.68,.18,9.53,.06,c,lit)
 			for j=1,3 do b("Blindagem",k*3.02,1.65+j*1.87,-35.59,5.3,1.52,.2,graph,steel) end
-			sign(F(k*2.81,5.57,-35.43),3.34,1.25,k<0 and "BOX" or (s<0 and "01" or "02"),pale[s])
 			b("Ferramental",k*4.85,1.34,-32.73,1.92,2.68,3.54,paint[s],steel,true)
 			for j=1,3 do b("Gaveta",k*4.86,.7*j,-30.92,1.71,.46,.11,graph,tread) end
-			sign(F(k*4.88,3.31,-31.74),1.87,1.26,"DIAG",ice)
-			b("Suporte",k*4.89,3.11,-31.87,.18,1.17,.15,alloy,steel)
 			local nozzle=cyl("Vapor",F(k*4.16,.27,-27.32),.74,.49,blue,tread)
 			local vapor=new("ParticleEmitter","Partida",nozzle)
 			vapor.Texture="rbxasset://textures/particles/smoke_main.dds"
@@ -427,7 +392,7 @@ local function build(root,data)
 			vapor.Color,vapor.Size=ColorSequence.new(pale[s]),NumberSequence.new(.7,3)
 		end
 		b("Lintel",0,10.71,-28.07,14.51,2.52,2.51,paint[s],steel)
-		sign(F(0,10.73,-26.739),13.85,2.24,s<0 and "01   /   AZUL" or "02   /   VERMELHO",white)
+		b("Luz do box",0,10.02,-26.74,10.6,.11,.1,c,lit)
 		b("Teto",0,10.57,-33,12.3,1.26,7.45,coal,tread)
 		for j=0,2 do b("Aro",0,9.38,-28.5-j*2.58,9.16,.21,.36,c,lit) end
 		local led=lamp(b("Partida",0,9.41,-29.1,6,.13,.49,white,lit),c,19,1.84,down,123)
@@ -443,13 +408,10 @@ local function build(root,data)
 		b("Janela",0,4.52,-27.31,14,2.63,.08,H("5D8997"),glass).Transparency=.56
 		for j=-2,2 do
 			b("Divisor",j*3.48,4.52,-27.23,.118,2.56,.17,chrome,steel)
-			if j~=0 then
-				b("Base de monitor",j*2.68,3.63,-28.02,.17,.66,.2,black,steel)
-				sign(F(j*2.68,4.16,-27.97),2.01,1.08,math.abs(j)==1 and "X1" or "SS",pale[j<0 and -1 or 1])
-			end
+
 		end
 		lamp(b("Ilha de luz",0,5.76,-28.05,12,.15,.25,warm,lit),warm,9,.77,down,120)
-		board(F(0,8.64,-27.61),14.4,5.35)
+		b("Marquise da cabine",0,6.1,-27.1,15.1,.24,2,graph,tread)
 		for _,s in sides do
 			b("Coluna",s*7.45,6.42,-28.24,.85,9.37,.96,graph,steel)
 			b("Linha",s*7.45,6.42,-27.69,.14,9.37,.16,team[s],lit)
@@ -470,7 +432,7 @@ local function build(root,data)
 	-- A arena fica 176 studs a leste do fim da planície do pátio.
 	-- Este recorte encosta no limite X=1024 sem tocar o mapa antigo nem criar colisões sobre a pista.
 	group("10 • Esplanada da liga",F(),function()
-		b("Terraplenagem",-12,-11,0,328,14.2,312,H("695249"),M.Ground,true)
+		b("Terraplenagem",-12,-11*scale,0,328,14.2*scale,312,H("695249"),M.Ground,true)
 		cyl("Esplanada",F(0,-3.55,0),174,.7,blue,M.Concrete,true)
 		ring("Meio-fio",77,-3,.24,1.34,alloy,M.Concrete,16)
 		for i=0,23 do
@@ -557,10 +519,8 @@ local function build(root,data)
 				if i%3==0 then
 					b("Duto",0,29.64,-49.57,19,4.36,1.43,black,rubber)
 					for j=-2,2 do b("Veneziana",0,29.64+.77*j,-48.78,18.65,.28,.35,blue,steel) end
-					sign(F(0,23.94,-49.7),13.8,2.99,"LIGA   DE   AÇO",warm)
 				elseif i%3==1 then
-					board(F(0,26.25,-47.48)*R(9,0,0),16.45,6.29)
-					for _,k in sides do b("Suporte",k*5.29,29.46,-48.44,.46,11.87,.48,alloy,steel) end
+					b("Painel acústico",0,26.25,-48.5,16.45,6.29,.65,coal,rubber)
 				else
 					b("Camarote",0,26,-48.58,18.82,5.57,2.34,black,steel)
 					b("Vidraça",0,26,-47.3,18.25,4.77,.11,H("44647A"),glass).Transparency=.38
@@ -568,7 +528,6 @@ local function build(root,data)
 						b("Caixilho",4.5*j,26,-47.17,.21,5,.25,alloy,steel)
 					end
 					b("Sanca",0,28.12,-47.35,17.76,.14,.2,warm,lit)
-					sign(F(0,23.15,-47.15),12.42,1.53,"TRIBUNA    /    VIP",gold)
 				end
 				rail(17.93,30.14,-33.46)
 				b("Luz de bancada",0,29.63,-35,9.38,.13,1.05,ice,lit)
@@ -592,7 +551,6 @@ local function build(root,data)
 					b("Baliza do setor",0,24.84,-49.87,.26,4.17,.27,team[s],lit)
 					if i%3==0 then
 						b("Estandarte",0,23.67,-39.8,3.31,10.48,.22,paint[s],M.Fabric)
-						sign(F(0,24.96,-39.62),3.28,3.34,"X1",white,paint[s])
 						b("Barra",0,18.78,-39.62,3.33,.29,.14,gold,matte)
 						span("Haste",V(0,28.88,-40),V(0,30.03,-37.38),.22,nil,chrome,steel)
 					end
@@ -624,7 +582,6 @@ local function build(root,data)
 			part("Viés",F(s*10,9.5,57.28)*R(0,0,s*9),.29,18.2,.29,team[s],lit)
 		end
 		b("Teto da galeria",0,10.47,34,18.97,.58,10.04,coal,tread)
-		sign(F(0,9.43,28.85)*R(0,180,0),15.39,2.33,"STEEL    /    SCRAP",white)
 		sign(F(0,6.53,49.51)*R(0,180,0),9.32,2.12,"ACESSO   SUL",white)
 		lamp(b("Luminária",0,10.1,35,11,.12,.76,ice,lit),ice,18,1.14,down)
 		b("Marquise",0,12,55.83,23.27,1.27,7.67,graph,tread)
@@ -638,7 +595,7 @@ local function build(root,data)
 		-- Quatro faces largas intercaladas com lâminas de canto.
 		for i=0,3 do
 			place(R(0,90*i,0),function()
-				board(F(0,23.07,8.67),14.38,6.48,true)
+				board(F(0,23.07,8.67),14.38,6.48)
 				for _,y in {19.28,26.88} do
 					b("Cinta",0,y,8.34,15.1,.66,1.39,blue,tread)
 					b("Friso",0,y,9.09,14.88,.095,.16,ice,lit)
@@ -682,12 +639,12 @@ local function build(root,data)
 				lamp(light,j==1 and ice or team[s],38,j==1 and 1.9 or 2.42,front,59)
 				local a=new("Attachment","Origem",light)
 				local t=new("Attachment","Alvo",light)
-				t.Position=V(0,0,-(endp-upper).Magnitude+.97)
+				t.Position=V(0,0,(-(endp-upper).Magnitude+.97)*scale)
 				local beam=new("Beam","Facho",light)
 				beam.Attachment0,beam.Attachment1=a,t
 				beam.Color=ColorSequence.new(j==1 and ice or pale[s])
 				beam.Transparency=NumberSequence.new(.844,1)
-				beam.Width0,beam.Width1,beam.FaceCamera=2.6,8.5,true
+				beam.Width0,beam.Width1,beam.FaceCamera=2.6*scale,8.5*scale,true
 				beam.LightEmission,beam.LightInfluence=.42,0
 			end
 			local cf=CFrame.lookAt(V(s*14,25,19),V(0,6,0))

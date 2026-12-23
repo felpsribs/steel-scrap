@@ -21,7 +21,7 @@ function E.apply(s, camera, remaining, clock, Robot, config)
 	local idx,walk,pose,t = E.sample(config.Entrance,s.side,remaining)
 	local sign = s.lado[idx]
 	local who = s.info[idx]
-	local origin = V(1200+sign*(29-Robot.walkDistance(walk)),.093,0)
+	local origin = V(1200+sign*(29*config.Ring.scale-Robot.walkDistance(walk)),.093*config.Ring.scale,0)
 	local front = V(-sign,0,0)
 	local model = s.models[idx]
 	model.PrimaryPart.CFrame = CFrame.lookAt(origin,origin+front)
@@ -32,7 +32,7 @@ function E.apply(s, camera, remaining, clock, Robot, config)
 	end
 
 	-- A câmera recua com a passada e descreve um arco baixo durante a pose.
-	-- Todo o trilho fica do lado de fora da grade lateral (|x| > 12.3).
+	-- O percurso acompanha os boxes e mantém o comprimento da passada.
 	local arc = ease(pose)
 	local eye = origin + front*(7.9-1.2*arc) + V(0,3.95-1.05*walk,3.5-2.9*walk+3.1*arc)
 	local focus = origin + V(0,4.12+.61*arc,0)
@@ -44,7 +44,11 @@ function E.apply(s, camera, remaining, clock, Robot, config)
 	if idx ~= s.presenting then
 		s.presenting = idx
 		s.nameplate.Text = who.name
-		s.corner.Text = idx==s.side and "01   /   VOCÊ" or (s.pvp and "02   /   RIVAL" or "02   /   BOT")
+		if s.watching then
+			s.corner.Text = idx==1 and "01   /   AZUL" or "02   /   VERMELHO"
+		else
+			s.corner.Text = idx==s.side and "01   /   VOCÊ" or (s.pvp and "02   /   RIVAL" or "02   /   BOT")
+		end
 		s.corner.TextColor3 = idx==s.side and s.blue or s.gold
 		s.edge.BackgroundColor3 = s.corner.TextColor3
 		s.caption.BackgroundColor3 = s.corner.TextColor3

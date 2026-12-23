@@ -34,6 +34,28 @@ for style=1,4 do
 	for _,slot in C.Slots do spec.parts[slot.key]=style end
 	local bot=Robot.build(nil,r.CFrame.identity,spec)
 	local m=motors(bot)
+	local gait={weight=0,phase=0,dir=V(),hitSide=1,impact=.93}
+	local function headAfter(hitAge,force)
+		gait.impact=force
+		Robot.pose(bot,"Idle",0,1,hitAge,gait)
+		return (m.Quadril.C0*m.Tronco.C0*m["Pescoço"].C0).Position
+	end
+	local idle=headAfter(1,1)
+	local jab=(headAfter(.066,.93)-idle).Magnitude
+	local heavy=(headAfter(.066,1.38)-idle).Magnitude
+	local block=(headAfter(.066,.31)-idle).Magnitude
+	assert(jab>.7 and heavy>jab and jab>block and (headAfter(.7,1.38)-idle).Magnitude<.001)
+	Robot.pose(bot,"Beckon",.8,math.pi/24,1,gait)
+	local invite=point(m,"Right",true)
+	Robot.pose(bot,"Beckon",.8,math.pi/8,1,gait)
+	assert((point(m,"Right",true)-invite).Magnitude>1)
+	local function grounded(progress)
+		gait.restart=progress
+		Robot.pose(bot,"KO",1,1,1,gait)
+		return (m.Quadril.C0*m.Tronco.C0*m["Pescoço"].C0).Position
+	end
+	local down,braced=grounded(0),grounded(.9)
+	assert(braced.Y>down.Y+.2 and braced.Y<idle.Y)
 	local previous={}
 	for j=0,120 do
 		local t=j/120
@@ -61,6 +83,7 @@ for style=1,4 do
 	end
 	bot:Destroy()
 end
+print("PASS | Provocação Pode vir e apoio das manoplas durante a recuperação nos quatro chassis")
 print("PASS | Quatro chassis, apoio a cada amostra, três poses distintas e reserva")
 for _,side in {1,2} do
 	local camera={ViewportSize=r.Vector2.new(1280,720)}
@@ -83,11 +106,11 @@ for _,side in {1,2} do
 		assert(called[2]==(walking and "Walk" or idx==1 and "Overdrive" or "SteelGuard"),frame)
 		assert(called[3]>=0 and called[3]<=1)
 		local eye=camera.CFrame.Position
-		assert(math.abs(eye.X-1200)>12.35)
+		assert(math.abs(eye.X-1200)>12.35*C.Ring.scale)
 		local base=s.models[idx].PrimaryPart.CFrame
 		assert(base.LookVector.X*s.lado[idx]<-.99)
 		local dist=(base.Position.X-1200)*s.lado[idx]
-		assert(dist>=21 and dist<=29)
+		assert(dist>=29*C.Ring.scale-8.001 and dist<=29*C.Ring.scale+.001)
 		assert((center-base.Position):Dot(base.LookVector)>0)
 	end
 	Entrada.finish(s,center)

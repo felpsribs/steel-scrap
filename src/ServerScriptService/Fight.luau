@@ -11,7 +11,7 @@ local Fight = {}
 local remote, api
 local rng = Random.new()
 local rooms, playing, lastInput = {}, {}, {}
-local waiting = {}
+local waiting,watching = {},{}
 local FOES, MOVES, RULES = C.Foes, C.Moves, C.Combat
 local function now()
 	return workspace:GetServerTimeNow()
@@ -34,16 +34,18 @@ local function snapshot(f)
 	return { pos=f.pos, dir=f.dir, aim=f.aim, guarding=f.holding, hp = f.hp, energy = f.energy, wins = f.wins,
 		action=f.action, start=f.start, finish=f.finish, motion=f.motion, hand=f.hand,
 		guard=f.guard, meter=f.meter, recover=f.recover, chain=f.chain, burst=f.burst,
-		dashAt=f.dashAt, opening=f.opening }
+		dashAt=f.dashAt, opening=f.opening, recovery=f.required and f.taps/f.required, rising=f.rising,
+		emote=f.emote, emoteAt=f.emote and f.emoteAt }
 end
 
 local function sync(room, time, effects)
 	room.seq=(room.seq or 0)+1
-	local packet = { kind = "State", match=room.id, seq=room.seq, at=time, movie=room.movie, final=room.final, phase = room.phase, round = room.round,
+	local packet = { kind = "State", match=room.id, seq=room.seq, at=time, riseAt=room.riseAt, movie=room.movie, final=room.final, phase = room.phase, round = room.round,
 		untilTime = room.deadline, winner = room.winner, decision = room.decision,
 		a = snapshot(room[1]), b = snapshot(room[2]), effects = effects }
 	send(room[1].player, packet)
 	send(room[2].player, packet)
+	for viewer in room.viewers do send(viewer,packet) end
 	room.lastSync = time
 end
 
@@ -51,7 +53,7 @@ local function resetRound(room, time)
 	room.round += 1
 	local intro = room.round == 1
 	room.phase = intro and "Intro" or "Fight"
-	room.winner, room.decision = nil, nil
+	room.winner,room.decision,room.riseAt,room.final=nil,nil,nil,false
 	local timing = C.Entrance
 	room.deadline = time + (intro and timing.lead + 2*(timing.walk + timing.pose) or room.remaining)
 	room.bell,room.floorTime=time,time
@@ -68,7 +70,8 @@ local function resetRound(room, time)
 		f.pos,f.dir,f.aim=if intro then Ring.origin(i) else f.pos,Vector3.zero,nil
 		f.nextDrive,f.inputUntil,f.retreatUntil=0,0,0
 		f.wind,f.holding,f.guardUntil,f.guardAt={},false,0,0
-		f.pending=nil
+		f.emote,f.emoteAt=nil,nil
+		f.pending,f.taps,f.required,f.rising=nil,nil,nil,nil
 		f.react, f.nextAI = nil, (intro and room.deadline or time) + 0.65
 	end
 	sync(room, time)
@@ -79,7 +82,7 @@ local function begin(p1, p2, level, bot)
 	local b = corner(p2, p2 and api.fighter(p2) or bot)
 	local time = now()
 	nextMatch+=1
-	local room = { a, b, id=nextMatch, level = level, round = 0, tick = time }
+	local room = { a, b, id=nextMatch, viewers={}, level = level, round = 0, tick = time }
 	rooms[room] = true
 	for i = 1, 2 do
 		local f = room[i]
@@ -97,7 +100,7 @@ local function decided(room)
 end
 
 local function finalWinner(room)
-	if room.onPoints then return room.winner end
+	if room.onPoints or room.countOut then return room.winner end
 	local diff = room[1].wins - room[2].wins
 	return diff ~= 0 and (diff > 0 and 1 or 2) or nil
 end
@@ -105,6 +108,10 @@ end
 local function finish(room, winner, quitter)
 	if not rooms[room] then return end
 	rooms[room] = nil
+	for viewer in room.viewers do
+		watching[viewer]=nil
+		send(viewer,{kind="Exit"})
+	end
 	for i = 1, 2 do
 		local f = room[i]
 		if f.player then
@@ -154,6 +161,7 @@ local function startMove(room, index, move, time)
 	local seconds=C.duration(atk.s,rule)
 	if move=="Dodge" then seconds=rule.time end
 	if move=="Special" then atk.meter=0 end
+	atk.emote=nil
 	atk.rule,atk.hand,atk.pending,atk.burst=rule,hand,nil,nil
 	atk.chain,atk.comboUntil=chain,time+seconds+RULES.comboGap
 	atk.action,atk.start,atk.motion,atk.finish=move,time,time+seconds,time+seconds
@@ -273,6 +281,7 @@ local function guard(f,time)
 	if f.action=="Block" then
 		f.finish=f.inputUntil
 	elseif f.action=="Idle" and time>=f.finish and f.energy>=MOVES.Block.cost then
+		f.emote=nil
 		f.action,f.start,f.finish="Block",time,f.inputUntil
 		f.motion,f.burst,f.hand=nil,nil,nil
 		f.energy-=MOVES.Block.cost
@@ -280,6 +289,7 @@ local function guard(f,time)
 end
 
 local function interrupt(f,action,t,duration)
+	f.emote=nil
 	f.action,f.start,f.finish=action,t,t+duration
 	f.aim,f.motion,f.contact,f.pending,f.burst=nil,nil,nil,nil,nil
 	f.comboUntil,f.chain=0,0
@@ -288,6 +298,7 @@ end
 local function damage(atk,def,amount,t,light,ultimate)
 	local lost=math.min(def.hp,math.round(amount))
 	if lost>0 and not atk.scored then atk.hits+=1 atk.scored=true end
+	def.emote=nil
 	def.hp-=lost
 	def.healAt=t+RULES.healDelay
 	def.recover=light and def.recover+lost*RULES.recoverable or 0
@@ -362,8 +373,8 @@ local function connect(room,index,effects,trade)
 	e.damage=damage(atk,def,amount,t,light,false)
 	-- O último direto abre distância. Jabs não prendem o rival em atordoamento.
 	if rule.pulses then return 0 end
-	if light then return atk.chain>=RULES.chain and 1.65 or .12 end
-	return rule.push or (e.counter and 2.6 or 1.85)
+	if light then return atk.chain>=RULES.chain and 2.05 or (e.counter and 1.05 or .57) end
+	return rule.push or (e.counter and 3.25 or 2.45)
 end
 
 local function endExchange(room,t,effects)
@@ -381,15 +392,55 @@ local function endExchange(room,t,effects)
 	local winner=diff~=0 and (diff>0 and 1 or 2) or nil
 	room.final=not down or a.wins>=RULES.target or b.wins>=RULES.target
 	room.phase,room.winner="End",winner
-	room.deadline=t+(room.final and RULES.finish or RULES.down)
+	room.riseAt=not room.final and t+RULES.fallTime or nil
+	room.deadline=room.final and t+RULES.finish or room.riseAt+RULES.riseWindow
 	room.decision=down and (room.final and "K.O.!" or "DOWN!") or (winner and "POR PONTOS" or "EMPATE")
 	for i=1,2 do
 		local f=room[i]
 		if f.active then f.played+=1 end
 		f.dir,f.holding=Vector3.zero,false
-		interrupt(f,f.hp<=0 and "KO" or "Idle",t,1.05)
+		interrupt(f,f.hp<=0 and "KO" or "Idle",t,RULES.fallTime)
+		if f.hp<=0 and not room.final then
+			local falls=room[3-i].wins
+			f.required=RULES.riseFirst+(falls-1)*RULES.riseExtra
+			f.taps,f.nextTap=0,room.riseAt
+		end
 	end
 	sync(room,t,effects)
+end
+
+-- O servidor aceita uma borda de entrada por vez e calcula o resultado
+-- das duas contagens em conjunto, inclusive se ambos caírem no mesmo quadro.
+local function countDown(room,time)
+	if time<room.riseAt then return end
+	local failed,ready,changed=0,true,false
+	for i=1,2 do
+		local f=room[i]
+		if not f.required then continue end
+		if not f.player then
+			local interval=room[3-i].wins==1 and 3.0 or 4.8
+			local taps=math.min(f.required,math.floor(f.required*(time-room.riseAt)/interval))
+			if taps~=f.taps then f.taps=taps changed=true end
+		end
+		if f.taps>=f.required then
+			if not f.rising then f.rising=time changed=true end
+			if time<f.rising+RULES.riseTime then ready=false end
+		else
+			ready=false
+			if time>=room.deadline then failed+=i end
+		end
+	end
+	if failed>0 then
+		room.countOut,room.final=true,true
+		room.winner=failed~=3 and 3-failed or nil
+		room.decision=room.winner and "K.O.!" or "EMPATE"
+		room.deadline=time+RULES.finish
+		sync(room,time)
+	elseif ready then
+		resetRound(room,time)
+	elseif changed then
+		sync(room,time)
+	end
 end
 
 local function cinematic(room,time)
@@ -427,13 +478,9 @@ local function step(room, time)
 	elseif room.phase=="Ultimate" then
 		cinematic(room,time)
 		return
-	elseif room.phase == "End" then
-		if time < room.deadline then return end
-		if decided(room) then
-			finish(room, finalWinner(room))
-		else
-			resetRound(room, time)
-		end
+	elseif room.phase=="End" then
+		if not room.final then countDown(room,time)
+		elseif time>=room.deadline then finish(room,finalWinner(room)) end
 		return
 	end
 	local effects, changed = {}, false
@@ -481,7 +528,7 @@ local function step(room, time)
 			end
 			changed=true
 		end
-		if f.holding then guard(f,time) end
+		if f.holding and not (f.pending and f.pending.id=="Dodge" and f.pending.ready<=time) then guard(f,time) end
 		local resting=f.action=="Idle" or f.action=="Exhausted"
 		local rate=resting and RULES.regenIdle or (f.action=="Block" and RULES.regenGuard or RULES.regenBusy)
 		f.energy=math.min(f.s.energy,f.energy+dt*rate)
@@ -512,11 +559,17 @@ local function step(room, time)
 end
 
 function Fight.busy(player)
-	return waiting[player] ~= nil or playing[player] ~= nil or api.locked(player)
+	return waiting[player] ~= nil or playing[player] ~= nil or watching[player] ~= nil or api.locked(player)
 end
 
 function Fight.remove(player)
 	lastInput[player] = nil
+	if watching[player] then
+		watching[player].viewers[player]=nil
+		watching[player]=nil
+		send(player,{kind="Exit"})
+		return
+	end
 	if waiting[player] then
 		api.dequeue(player,waiting[player])
 		waiting[player] = nil
@@ -541,7 +594,7 @@ function Fight.pair(a,b,ta,tb)
 	return true
 end
 function Fight.await(p,t)
-	if playing[p] or waiting[p] then return false end
+	if playing[p] or watching[p] or waiting[p] then return false end
 	waiting[p]=t
 	send(p,{kind="Queue",transfer=true})
 	return true
@@ -561,12 +614,52 @@ function Fight.handle(player, action, param)
 		end
 		return
 	end
-	if action == "Cancel" and playing[player] then
+	if action=="Watch" then
+		if Fight.busy(player) or not api.available(player) then return end
+		local selected
+		for room in rooms do
+			if decided(room) then continue end
+			if not selected or (room[2].player and not selected[2].player)
+				or ((not room[2].player)==(not selected[2].player) and room.id<selected.id) then
+				selected=room
+			end
+		end
+		if not selected then
+			api.notice(player,"Nenhuma luta em andamento neste servidor.")
+			return
+		end
+		selected.viewers[player],watching[player]=true,selected
+		send(player,{kind="Start",match=selected.id,side=1,watching=true,
+			a=selected[1].info,b=selected[2].info,pvp=selected[2].player~=nil})
+		sync(selected,now())
+		return
+	end
+	if action == "Cancel" and (playing[player] or watching[player]) then
 		Fight.remove(player)
 		return
 	end
 	local time = now()
 	local room=playing[player]
+	if room and action=="Emote" then
+		if room.phase~="Fight" or time>=room.deadline or type(param)~="table" or param.match~=room.id
+			or param.round~=room.round or type(param.id)~="number" or not C.Emotes[param.id] then return end
+		local f=room[room[1].player==player and 1 or 2]
+		if f.action~="Idle" or f.holding or (f.emoteAt and time-f.emoteAt<1.8) then return end
+		f.emote,f.emoteAt=param.id,time
+		sync(room,time)
+		return
+	end
+	if room and action=="Rise" then
+		if room.phase~="End" or room.final or time>=room.deadline or type(param)~="table"
+			or param.match~=room.id or param.round~=room.round then return end
+		local f=room[room[1].player==player and 1 or 2]
+		if not f.required or time<f.nextTap or f.rising then return end
+		f.nextTap=time+RULES.tapInterval
+		f.taps+=1
+		if f.taps==f.required then f.rising=time end
+		sync(room,time)
+		return
+	end
 	if room and (action=="Drive" or action=="Wind" or action=="Guard" or action=="Move") then
 		if room.phase~="Fight" or time>=room.deadline then return end
 		local index=room[1].player==player and 1 or 2
@@ -619,9 +712,13 @@ function Fight.handle(player, action, param)
 		lastInput[player]=time
 		if time>=(room[1].contact or math.huge) or time>=(room[2].contact or math.huge) then step(room,time) end
 		if room.phase~="Fight" then return end
+		if f.action=="Block" and param=="Dodge" and time>=f.dashAt and f.energy>=MOVES.Dodge.cost then
+			f.action,f.finish="Idle",time
+		end
 		local ready=math.max(f.finish,hand and since+R.hold or time)
 		if ready>time and ready-time<=RULES.buffer and f.action~="Block" then
-			f.pending={id=param,ready=ready}
+			-- Um jab automático não substitui uma esquiva ou um cruzado já preparado.
+			if not f.pending or param~="Left" then f.pending={id=param,ready=ready} end
 			return
 		end
 		if startMove(room,index,param,time) then sync(room,time) end

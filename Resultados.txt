@@ -1,21 +1,23 @@
-43 scripts verificados após serialização. 16593 objetos.
+45 scripts verificados após serialização. 16726 objetos.
 
 ## Armas
+PASS | Emote, interrupção pela guarda, espectador sem comandos ou W.O.
 PASS | Habilidades dos dois lados, energia, pulsos sob atraso, recuo e esquiva no meio da perfuração
+PASS | Levantar com 12 e 20 toques, limites por tempo, partida e queda, derrota por contagem
 PASS | Jab alternado, contra-ataque, esquiva perfeita, quebra, exaustão, suprema e três quedas
-Marreta × Broca | 21 a 27, 0 empates
+Marreta × Broca | 20 a 28, 0 empates
 Marreta × Pistao | 13 a 35, 0 empates
-Marreta × Base | 21 a 27, 0 empates
-Broca × Pistao | 24 a 24, 0 empates
+Marreta × Base | 24 a 24, 0 empates
+Broca × Pistao | 15 a 33, 0 empates
 Broca × Base | 30 a 18, 0 empates
-Pistao × Base | 42 a 6, 0 empates
+Pistao × Base | 34 a 13, 1 empates
 PASS | 288 duelos simulados entre pares de braços. Sem jogadores humanos.
 
 ## Combate
-Caldeira | 25/25 vitórias | 43.5 CR/min em dinheiro, 63.8 com venda | mineração 117.2 CR/min
-Quina | 15/25 vitórias | 33.0 CR/min em dinheiro, 46.7 com venda | mineração 115.2 CR/min
-Lastro | 25/25 vitórias | 70.7 CR/min em dinheiro, 99.0 com venda | mineração 121.3 CR/min
-Eclipse | 18/25 vitórias | 70.6 CR/min em dinheiro, 94.8 com venda | mineração 143.3 CR/min
+Caldeira | 25/25 vitórias | 49.0 CR/min em dinheiro, 71.8 com venda | mineração 117.2 CR/min
+Quina | 14/25 vitórias | 36.0 CR/min em dinheiro, 50.7 com venda | mineração 113.4 CR/min
+Lastro | 24/25 vitórias | 76.9 CR/min em dinheiro, 107.5 com venda | mineração 122.3 CR/min
+Eclipse | 19/25 vitórias | 87.5 CR/min em dinheiro, 117.6 com venda | mineração 145.6 CR/min
 PASS | 100 lutas. Simulação com 6 s entre atividades, vendas integrais e escavações perfeitas.
 
 ## Competitivo
@@ -24,23 +26,28 @@ PASS | Dois lobbies, fila sem bot, mesma sala, reserva de uso único, intruso e 
 
 ## Duelo
 PASS | Barras espelhadas, dano e carga da suprema no placar por quedas
-PASS | 144 enquadramentos de luta, nocaute sob o telão e suprema nos dois lados
+PASS | Saída central, quatro emotes por X, toque e controle, recuperação confirmada e alerta final
+PASS | Guarda em 100% e 63%, esquiva durante a defesa, recuperação por teclado, controle e botão
+PASS | 192 enquadramentos de luta, nocaute sob o telão e suprema nos dois lados
+PASS | 24 cordas visíveis, emotes, contagem pública de 1 a 10 e cronômetro privado
+PASS | Toque curto e longo para os dois braços sem botões de habilidade
 PASS | Battle, cancelamento, legendas, bloqueio de comandos, golpe e restauração da câmera
 
 ## Enquadramento
 PASS | Oficina real, 30 enquadramentos, cinco pontos visíveis por vista, câmera e personagem restaurados
 
 ## Entrada
+PASS | Provocação Pode vir e apoio das manoplas durante a recuperação nos quatro chassis
 PASS | Quatro chassis, apoio a cada amostra, três poses distintas e reserva
 PASS | 1.622 amostras de câmera, jogador antes do rival nos dois lados, corte para o ringue
 
 ## Estadio
-PASS | Estádio 5590 peças 81 sólidos 27 luzes 1 com sombra 9 telas
-PASS | Público 249 humanos 107 robôs 38 com animação local
+PASS | Estádio 5071 peças 81 sólidos 27 luzes 1 com sombra 4 telas
+PASS | Público 369 avatares clássicos, 8 lugares para amigos 36 com animação local
 PASS | Área externa a partir de X 1024 sem invasão de outros setores ou rochas no estádio
 PASS | Sólidos separados com tolerância de 0,025 stud
 PASS | Apoio dos dois robôs na cota 3, deslocamento lateral de 3,25
-PASS | Sem portal da arena ou terminal, circulação nos quatro lados 1980 pontos de grade
+PASS | Sem portal da arena ou terminal, circulação nos quatro lados 4174 pontos de grade
 
 ## Fabricacao
 PASS | Quantidades previstas por material iguais ao débito nos quatro projetos de qualidade
@@ -64,6 +71,7 @@ PASS | 50.000 resultados, veios e inventário sem crédito antecipado
 PASS | Menu na oficina real com o robô enquadrado em cinco proporções
 PASS | Menu UIverse, controles bloqueados, configurações, créditos, entrada única e renascimento
 PASS | Transferência para PvP dispensa a tela inicial e libera os controles
+PASS | Jogar abre o menu e Assistir solicita a transmissão ao servidor
 PASS | Créditos e carga centralizados, navegação lateral, HUD em 12 tamanhos com toque e teclado, portais sem atalhos, pulo, analógico, atalhos, DPadUp e chat
 PASS | Navegação desktop e toque, abas, oficina sinalizada sem viagem, coleção, loja direta e recompensas reais
 PASS | Aviso nativo sem botão extra, sem envio duplicado de E ou X e oculto nos menus
@@ -104,7 +112,8 @@ PASS | Perfil v1 reaberto com modelo, qualidade, recursos e campanha
 PASS | Perfis simulados, isolamento, concorrência, falhas e encerramento
 
 ## Placar
-PASS | Nove telas, dois clientes simulados, nomes, PV, cronômetro, vencedor e limpeza
+PASS | Quatro faces do telão, dois clientes simulados, nomes, PV, duas contagens, vencedor e limpeza
+PASS | Amigos simulados, falha da lista, perfil repetido, falha de skin e troca local de um torcedor
 
 ## Progresso
 Caldeira: vitória 88 CR em valor (+150 na 1ª) × coleta com Pá de Aço 20.9 CR

@@ -45,6 +45,9 @@ for i,foe in ipairs(C.Foes) do
    clock+=.10
    assert(clock-t<C.Combat.limit+120)
    tick()
+   if state.phase=="End" and not state.final then
+    F.handle(pl,"Rise",{match=state.match,round=state.round})
+   end
    if result or state.phase~="Fight" then continue end
    local v=(state.b.pos-state.a.pos).Unit
    F.handle(pl,"Drive",{x=v.X,z=v.Z,round=state.round,match=state.match})

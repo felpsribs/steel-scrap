@@ -2,6 +2,8 @@
 -- Camada local para o estádio. Battle é o único receptor dos pacotes da partida.
 -- Compartilha o relógio de baixa frequência de Ambiente. Sem conexões por espectador.
 local T={}
+local Config=require(game:GetService("ReplicatedStorage"):WaitForChild("Steel"):WaitForChild("Config"))
+local populate=require(script.Parent:WaitForChild("Arquibancada"))
 local screens,motion,lamps,jets={},{},{},{}
 local root,match,state,result
 local mobile=game:GetService("UserInputService").TouchEnabled
@@ -16,9 +18,11 @@ local function index()
 	table.clear(screens) table.clear(motion) table.clear(lamps) table.clear(jets)
 	table.clear(optionalLights) table.clear(detail)
 	previousBudget=nil
-	local groups={}
+	local groups,seats={},{}
 	for _,p in root:GetDescendants() do
-		if p:IsA("SurfaceGui") and p.Name=="Transmissao" then
+		if p:IsA("Model") and p:GetAttribute("LugarAmigo") then
+			table.insert(seats,p)
+		elseif p:IsA("SurfaceGui") and p.Name=="Transmissao" then
 			table.insert(screens,p)
 		elseif p:IsA("SpotLight") and p:GetAttribute("Canto") then
 			table.insert(lamps,{p,p.Brightness,p:GetAttribute("Canto")})
@@ -46,6 +50,7 @@ local function index()
 			end
 		end
 	end
+	task.spawn(populate,game:GetService("Players"),seats,mobile and 4 or 8)
 	return true
 end
 local function reset()
@@ -67,8 +72,8 @@ local function excite(level,seconds,side)
 end
 local function display(force)
 	if not state or not match or result then return end
-	local remaining=math.max(0,math.ceil(state.untilTime-workspace:GetServerTimeNow()))
-	if not force and remaining==lastTime then return end
+	local now=workspace:GetServerTimeNow()
+	local remaining=math.max(0,math.ceil(state.untilTime-now))
 	local me=match.side
 	local mine=me==1 and state.a or state.b
 	local other=me==1 and state.b or state.a
@@ -82,11 +87,18 @@ local function display(force)
 		title,status,time="DUELO","ENTRADA","VS"
 	elseif phase=="Ultimate" then
 		title,status,time="SUPREMA!",state.movie==me and left.name or right.name,"!"
+	elseif phase=="End" and state.riseAt and not state.final then
+		title,status="CONTAGEM","KNOCKDOWN"
+		time=Config.knockdownCount(state,me,match.watching,now)
+		if time=="" then
+			time=not match.watching and mine.recovery and not mine.rising and (remaining.." s") or "DE PÉ!"
+		end
 	elseif phase=="End" then
 		title=state.decision
 		time=mine.wins.." × "..other.wins
 		status=state.winner and (state.winner==me and "AZUL VENCEU" or "VERMELHO VENCEU") or "EMPATE"
 	end
+	if not force and time==lastTime then return end
 	for _,g in screens do
 		if force then
 			g.Azul.Text,g.Vermelho.Text=left.name,right.name
@@ -98,7 +110,7 @@ local function display(force)
 		end
 		g.Tempo.Text=time
 	end
-	lastTime=remaining
+	lastTime=time
 end
 local function sound(file,volume,speed)
 	local s=Instance.new("Sound")
@@ -116,7 +128,7 @@ function T.receive(p)
 		match=p
 	elseif p.kind=="State" and match then
 		local changed=p.phase~=lastPhase
-		local refresh=changed or not state or state.a.hp~=p.a.hp or state.b.hp~=p.b.hp
+		local refresh=changed or not state or state.final~=p.final or state.a.hp~=p.a.hp or state.b.hp~=p.b.hp
 		state=p
 		if changed then
 			if p.phase=="Count" then
@@ -163,8 +175,6 @@ function T.tick(t,low)
 	end
 	for i,g in motion do
 		if cheap and i%3~=1 then continue end
-		-- A câmera da partida fica em +Z. Só a metade oposta entra no quadro.
-		if match and g.pivot.Position.Z>8 then continue end
 		local phase=g.id*2.34
 		local wave=math.sin(t*(2.8+g.id%6*.47)+phase)
 		local burst=math.min(1,math.max(0,(untilT-t)*1.8-(g.id%5)*.19))*peak

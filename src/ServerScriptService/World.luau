@@ -295,7 +295,7 @@ function World.build()
 	require(script.Parent.Oficina).build(pasta,data)
 	for door in pairs(data.portals) do World.gate(door) end
 	zona("Arena",1200)
-	require(script.Parent.Estadio).build(pasta,data)
+	require(script.Parent.Estadio).build(pasta,data,require(game.ReplicatedStorage.Steel.Config).Ring.scale)
 	return data
 end
 

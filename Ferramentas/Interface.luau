@@ -387,6 +387,13 @@ for _,touch in {false,true} do
 		checkHUD(size,size[1].."x"..size[2].." toque="..tostring(touch))
 	end
 end
+element("Jogar").activate()
+local watch=assert(latest(function(o) return o.txt=="ASSISTIR" end))
+watch.activate()
+assert(remote.request[1]=="Fight" and remote.request[2]=="Watch")
+remote.request=nil
+key("X")
+print("PASS | Jogar abre o menu e Assistir solicita a transmissão ao servidor")
 for _,k in {"One","Two","Four","DPadLeft","DPadRight"} do key(k) end
 assert(prompts.Enabled and not Garage.state())
 element("Inventário").activate()

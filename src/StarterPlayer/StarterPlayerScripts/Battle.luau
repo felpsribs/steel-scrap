@@ -16,6 +16,7 @@ local Config = require(game:GetService("ReplicatedStorage"):WaitForChild("Steel"
 local Entrada = require(script.Parent:WaitForChild("Entrada"))
 local Battle = {}
 local visual=W.fx
+local CombatHUD=require(script.Parent:WaitForChild("CombatHUD"))
 local PlayerCamera = require(script.Parent:WaitForChild("PlayerCamera"))
 -- A apresentação é opcional e nunca bloqueia o motor de combate.
 local torcida
@@ -41,10 +42,10 @@ local black, bold, code = Enum.Font.GothamBlack, Enum.Font.GothamBold, Enum.Font
 local center = V(1200, 3, 0)
 -- Peso de cada golpe: congelamento (s), trauma da câmera e amortecimento por segundo.
 local FEEL = {
-	Left = { stop = 0.05, trauma = 0.30, damp = 2.6, sparks = 14 },
-	Right = { stop = 0.065, trauma = 0.45, damp = 2.0, sparks = 22, oil = 4 },
+	Left = { stop = 0.031, trauma = 0.32, damp = 2.6, sparks = 14 },
+	Right = { stop = 0.057, trauma = 0.52, damp = 2.0, sparks = 22, oil = 4 },
 	Special = { stop = 0.08, trauma = 0.75, damp = 1.3, sparks = 34, oil = 10, smoke = 3 },
-	Block = { stop = 0.035, trauma = 0.16, damp = 3.0, sparks = 12 },
+	Block = { stop = 0.019, trauma = 0.16, damp = 3.0, sparks = 12 },
 }
 local TEX = "rbxasset://textures/particles/"
 
@@ -182,7 +183,9 @@ local function move(id)
 	local s = session
 	if s and not s.done and s.state and s.state.phase == "Fight" and not s.confirm then
 		local mine=s.side==1 and s.state.a or s.state.b
-		if mine.action=="Block" or mine.finish-now()>Config.Combat.buffer then return end
+		if mine.action=="Block" then
+			if id~="Dodge" and s.guardHeld then return end
+		elseif mine.finish-now()>Config.Combat.buffer then return end
 		press(s,id)
 		remote:FireServer("Fight","Move",id)
 	end
@@ -208,6 +211,7 @@ local function modal(s, tag, title, color)
 end
 
 local function askExit(s)
+	if s.watching then leave() return end
 	if s.confirm or s.done then return end
 	s.resetInput()
 	local bg, card = modal(s, "DUELO", "ABANDONAR?", red)
@@ -301,19 +305,87 @@ local function lettering(parent,value,pos,size,max,tint,weight)
 	return obj
 end
 
-local function shield(s,i)
-	local ui=make("BillboardGui",s.models[i],{Name="Guarda",Adornee=s.models[i].Torso.Tronco,
-		Size=U(0,41,0,47),AlwaysOnTop=true,Enabled=false,LightInfluence=0})
-	local rows={}
-	for j=1,15 do
-		local width=math.floor(38-21*math.max(0,(j-7)/8)^2-12*math.max(0,(j-12)/3))
-		local row=panel(ui,U(.5,-width/2,0,3*j-2),U(0,width,0,3),ink)
-		local inner=panel(row,U(0,2,0,0),U(1,-4,1,0),white)
-		local fill=panel(inner,U(0,3,0,0),U(1,-6,1,0),white)
-		if j==1 or j>13 then inner.BackgroundColor3=ink end
-		rows[j]=fill
+-- Máscara contínua com topo arqueado, laterais arredondadas e ponta curva.
+-- A textura branca é compartilhada pelos dois robôs e por todas as lutas.
+local shieldMask
+local function makeMask()
+	local size=Vector2.new(160,180)
+	local asset=game:GetService("AssetService"):CreateEditableImage({Size=size})
+	if not asset then return nil end
+	local pixels=buffer.create(size.X*size.Y*4)
+	for y=0,size.Y-1 do
+		for x=0,size.X-1 do
+			local u=math.abs(x-79.5)/77
+			local v=(y-3)/174
+			local top=.111*(1-(1-math.min(u,1))^3)
+			local side=1-.022*v-.039*math.max(0,(.16-v)/.055)^2
+			-- Quartos de elipse se encontram na ponta do escudo.
+			local arc=math.max(0,(v-.39)/.61)
+			local edge=math.min(v-top,side-u,1-(.74*u+.26*u*u+arc^2.25))
+			local alpha=math.clamp(math.round(255*(.5+edge*65)),0,255)
+			buffer.writeu32(pixels,4*(y*size.X+x),0xFFFFFF+alpha*0x1000000)
+		end
 	end
-	return {ui=ui,rows=rows}
+	asset:WritePixelsBuffer(Vector2.zero,size,pixels)
+	return Content.fromObject(asset)
+end
+
+local function shield(s,i)
+	if shieldMask==nil then
+		local ok,content=pcall(makeMask)
+		shieldMask=ok and content or false
+	end
+	local ui=make("BillboardGui",s.models[i],{Name="Guarda",Adornee=s.models[i].Torso.Tronco,
+		Size=U(0,56,0,63),AlwaysOnTop=true,Enabled=false,LightInfluence=0})
+	local root=panel(ui,U(.5,0,.5,0),U(.89,0,.89,0))
+	root.AnchorPoint=Vector2.new(.5,.5)
+	local scale=make("UIScale",root,{Scale=1})
+	local function layer(width,color)
+		local p=(1-width)*.5
+		if shieldMask then
+			return make("ImageLabel",root,{Position=U(p,0,p,0),Size=U(width,0,width,0),
+				BackgroundTransparency=1,ImageContent=shieldMask,ImageColor3=color})
+		end
+		-- Versão geométrica para aparelhos sem memória de imagem editável.
+		local f=panel(root,U(p,0,p,0),U(width,0,width,0))
+		panel(f,U(.17,0,.29,0),U(.66,0,.59,0),color,8).Rotation=45
+		panel(f,U(.025,0,.06,0),U(.95,0,.64,0),color,10)
+		return f
+	end
+	layer(1,ink)
+	layer(.89,white)
+	layer(.785,ink)
+	layer(.71,C("222A3E"))
+	local fill=layer(.73,white)
+	local gradient
+	if shieldMask then
+		gradient=make("UIGradient",fill,{Rotation=90,Transparency=NumberSequence.new({
+			NumberSequenceKeypoint.new(0,1),NumberSequenceKeypoint.new(.494,1),
+			NumberSequenceKeypoint.new(.506,0),NumberSequenceKeypoint.new(1,0)})})
+	else
+		fill:Destroy()
+		fill=panel(root,U(.5,0,.77,0),U(.59,0,.55,0),white,9)
+		fill.AnchorPoint=Vector2.new(.5,1)
+	end
+	return {ui=ui,scale=scale,gradient=gradient,fill=fill}
+end
+
+local function drawShield(guard,f)
+	local active=f.action=="Block"
+	local level=math.clamp((f.guard or Config.Combat.guardLife)/Config.Combat.guardLife,0,1)
+	if active and (not guard.ui.Enabled or level~=guard.level) then
+		local fresh=not guard.ui.Enabled
+		guard.scale.Scale=fresh and .72 or 1.17
+		animate(guard.scale,.18,{Scale=1},Enum.EasingStyle.Back)
+		local duration=fresh and 0 or .115
+		if guard.gradient then
+			animate(guard.gradient,duration,{Offset=Vector2.new(0,.5-level)})
+		else
+			animate(guard.fill,duration,{Size=U(.59,0,.55*level,0)})
+		end
+		guard.level=level
+	end
+	guard.ui.Enabled=active
 end
 
 local function board(s,i)
@@ -367,13 +439,12 @@ local function drawHUD(s)
 	s.boards={board(s,1),board(s,2)}
 	s.score=lettering(s.top,"0 - 0",U(.5,-52,0,.0),U(0,104,.66,0),37,white,3)
 	lettering(s.top,"PRIMEIRO A "..Config.Combat.target,U(.5,-52,.62,0),U(0,104,.29,0),12)
-	local exit=button(s.hud,nil,U(1,-49,0,58),U(0,40,0,36),ink,function() askExit(s) end)
-	exit.BackgroundTransparency=.39
-	label(exit,"SAIR",U(),U(1,0,1,0),bold,12)
-	s.exit=exit
+	CombatHUD.exit(s,function() askExit(s) end)
 	s.title=lettering(s.hud,"",U(.5,0,.4,0),U(.65,0,.17,0),110,white,4)
 	s.title.AnchorPoint=Vector2.new(.5,.5)
+	s.title.Name="Contagem"
 	s.title.Rotation=-6
+	if s.watching then lettering(s.hud,"ASSISTINDO",U(.5,-85,1,-47),U(0,170,0,31),19,white,2) end
 	W.shade(s.title,C("FFF9AE"),C("FF8700"))
 	s.pop=make("UIScale",s.title,{Scale=1})
 	s.pad=panel(s.hud,U(.5,0,1,-12),U(0,106,0,119))
@@ -409,14 +480,7 @@ local function drawHUD(s)
 		seg.Rotation=6*j-3
 		s.arc[j]=seg
 	end
-	for j,id in {"LeftSkill","RightSkill"} do
-		local k=key(s.pad,id,7+48*(j-1),78,41,j==1 and C("FF5252") or cyan,padMode and (j==1 and "X" or "RB") or tostring(j))
-		k.title.Size=U(0,22,0,20)
-		k.title.Position=U(0,-7,0,-7)
-		k.title.ZIndex=2
-		W.icon(k.btn,j+2,6,6,30,k.tint)
-		k.fill=panel(k.btn,U(.1,0,1,-5),U(),k.tint)
-	end
+	CombatHUD.wheel(s,remote)
 	if Input.TouchEnabled then
 		s.stick=panel(s.hud,U(0,12,1,-12),U(0,100,0,100),ink,100)
 		s.stick.AnchorPoint,s.stick.Active=Vector2.new(0,1),true
@@ -433,6 +497,7 @@ local function drawHUD(s)
 		s.touchScale=make("UIScale",s.touch,{Scale=1})
 		s.stickScale=make("UIScale",s.stick,{Scale=1})
 	end
+	CombatHUD.makeRecovery(s)
 	s.bindPad()
 	s.whiteout=panel(s.layer,U(0,-100,0,-100),U(1,200,1,200),white)
 	s.whiteout.BackgroundTransparency=1
@@ -452,12 +517,13 @@ local function layout(s,size)
 	local y=size.X-w>=390 and 7 or math.max(6,below or 54)
 	s.top.Position=U(.5,0,0,y)
 	s.top.Size=U(0,math.min(size.X-18,math.max(w,440)),0,h)
-	s.exit.Position=U(1,-46,0,math.max(57,y+h+4))
+	CombatHUD.layout(s,size,y+h)
 	s.padScale.Scale=math.clamp(size.Y/780,.69,1.15)
 	if s.stick then
 		local scale=math.clamp(size.X/397,.72,1.1)
 		s.touchScale.Scale,s.stickScale.Scale=scale,scale
 		s.padScale.Scale=math.min(scale,s.padScale.Scale+.14)
+		s.pad.Position=U(.5,size.X<440 and -14*scale or 0,1,-12)
 	end
 end
 
@@ -625,7 +691,11 @@ local function impact(s,effect)
 	s.trauma=math.min(1,s.trauma+(effect.flurry and .18 or feel.trauma))
 	s.damp=feel.damp
 	s.flash[index],s.flashColor[index]=clock+.086,color
-	s.hit[index]=s.vt or now()
+	s.hit[index]=clock
+	local reaction=s.gait[index]
+	reaction.impact=power and 1.55 or result=="Block" and .31 or result=="Break" and 1.32
+		or effect.heavy and 1.38 or effect.flurry and .67 or effect.counter and 1.18 or .93
+	reaction.hitSide=effect.hand=="Left" and 1 or -1
 	if not guard then
 		s.kick=effect.heavy and -5 or -2
 		if index==s.side then s.red=math.max(s.red,effect.heavy and .66 or .28) end
@@ -665,11 +735,14 @@ local function update(s,data)
 	s.state=data
 	if not prev or prev.phase~=data.phase then
 		s.resetInput()
-		s.change=data.at
+		s.change=data.riseAt and data.riseAt-Config.Combat.fallTime or data.at
+		s.emotes.Visible=false
+		if s.watching and not prev then s.pos={data.a.pos,data.b.pos} end
 		s.beat=0
 		s.lag=0
-		s.bell=data.phase=="Fight" and (not prev or prev.phase~="Ultimate")
+		s.bell=data.phase=="Fight" and not (s.watching and not prev) and (not prev or prev.phase~="Ultimate")
 		if data.phase=="End" then
+			s.tapAt=nil
 			sound(s,"impact_explosion_03.mp3",.29,.75)
 			s.trauma,s.damp=.65,1.6
 		elseif s.bell then
@@ -677,6 +750,9 @@ local function update(s,data)
 		elseif prev and prev.phase=="Ultimate" then
 			s.blast=data.at
 		end
+	end
+	if data.final and prev and prev.phase=="End" and not prev.final then
+		sound(s,"impact_explosion_03.mp3",.32,.68)
 	end
 	local a,b=data.a,data.b
 	if s.side==2 then a,b=b,a end
@@ -709,12 +785,7 @@ local function update(s,data)
 			animate(board.delayed,.42,{Size=U(math.min(1,life+(f.recover or 0)/stats.hp),0,1,0)})
 		end
 		animate(board.energy,.08,{Size=U(f.energy/stats.energy,0,1,0)})
-		local guard=board.shield
-		guard.ui.Enabled=f.action=="Block"
-		if guard.ui.Enabled then
-			local level=(f.guard or 100)/Config.Combat.guardLife
-			for j,row in guard.rows do row.BackgroundColor3=j>15*(1-level) and white or ink end
-		end
+		drawShield(board.shield,f)
 		if not old or old.start~=f.start or old.action~=f.action then
 			if f.action=="Exhausted" then notice(s,i,"VIGOR QUEIMADO!",cyan)
 			elseif f.action=="Dodge" then
@@ -736,10 +807,10 @@ local function ropes(s)
 		local base=CFrame.new(center)*CFrame.Angles(0,j*math.pi/4,0)
 		local normal=base.LookVector
 		for k=1,3 do
-			local rail=make("Part",s.bots,{Name="Corda",Anchored=true,CanCollide=false,CanTouch=false,
-				CanQuery=false,CastShadow=false,Material=Enum.Material.Neon,Size=V(10.12,.105,.105),
+			local rail=make("Part",s.bots,{Name="Corda",Transparency=.14,Anchored=true,CanCollide=false,CanTouch=false,
+				CanQuery=false,CastShadow=false,Material=Enum.Material.Neon,Size=V(10.12*Config.Ring.scale,.105,.105),
 				Color=k==3 and C("FF2347") or k==2 and C("B6C6E4") or C("2A63FF"),
-				CFrame=base*CFrame.new(0,k*1.24,-12.14)})
+				CFrame=base*CFrame.new(0,k*1.24,-12.14*Config.Ring.scale)})
 			s.rails[rail]=normal
 		end
 	end
@@ -760,33 +831,45 @@ local function position(s,data,dt,t,clock)
 		if data.phase=="End" and f.hp<=0 then
 			-- Recolhe o corpo do limite das cordas durante a queda.
 			local back=(f.pos-(i==1 and data.b or data.a).pos).Unit*2.6
-			local down=math.clamp((t-data.at)*1.7,0,1)
-			if not data.final then down=math.min(down,math.max(0,data.untilTime-t)) end
+			local down=math.clamp((t-f.start)*1.7,0,1)
+			if f.rising then down*=1-math.clamp((t-f.rising)/Config.Combat.riseTime,0,1) end
 			target=f.pos:Lerp(Ring.clamp(f.pos+back)-back,down)
 		end
 		local p=previous[i]
 		if fight then
-			local input=i==mine and dir or f.dir
-			local lead=i==mine and math.min(.22,age*1.6) or age
+			local input=i==mine and not s.watching and dir or f.dir
+			local lead=i==mine and not s.watching and math.min(.22,age*1.6) or age
 			target=Ring.walk(target,(i==1 and data.b or data.a).pos,input*speed*lead+Ring.burst(f,data.at,data.at+age))
-			if i==mine then p=Ring.walk(p,s.pos[other],input*speed*math.min(.06,dt)) end
+			if i==mine and not s.watching then p=Ring.walk(p,s.pos[other],input*speed*math.min(.06,dt)) end
 		end
-		local alpha=1-math.exp(-(i==mine and 9 or 18)*dt)
+		local response=f.action=="Dodge" and 30 or (i==mine and not s.watching and 13 or 22)
+		local alpha=1-math.exp(-response*dt)
 		if data.phase=="Count" or (target-p).Magnitude>7 then alpha=1 end
 		s.pos[i]=Ring.clamp(p:Lerp(target,alpha))
 	end
-	if fight and (s.pos[1]-s.pos[2]).Magnitude<Config.Ring.separation-.18 then
-		s.pos[1],s.pos[2]=data.a.pos,data.b.pos
+	if fight then
+		local diff=s.pos[2]-s.pos[1]
+		if diff.Magnitude<.01 then s.pos[1],s.pos[2]=data.a.pos,data.b.pos
+		elseif diff.Magnitude<Config.Ring.separation then
+			local offset=diff.Unit*((Config.Ring.separation-diff.Magnitude)*.5)
+			s.pos[1],s.pos[2]=Ring.clamp(s.pos[1]-offset),Ring.clamp(s.pos[2]+offset)
+		end
 	end
 	for i=1,2 do
 		local f=i==1 and data.a or data.b
 		local p=s.pos[i]
 		local facing=f.aim or (s.pos[3-i]-p).Unit
+		local gait=s.gait[i]
+		if gait.look and gait.look:Dot(facing)>.15 then
+			facing=gait.look:Lerp(facing,1-math.exp(-dt*31)).Unit
+		end
+		gait.look=facing
 		local root=CFrame.lookAt(center+p,center+p+facing)
 		s.models[i].PrimaryPart.CFrame=root
 		local delta=p-previous[i]
-		local gait=s.gait[i]
-		gait.slip=f.burst and root:VectorToObjectSpace(f.burst.Unit).X or 0
+		if f.action=="Dodge" and f.burst then
+			gait.slip=root:VectorToObjectSpace(f.burst.Unit).X
+		end
 		local length=delta.Magnitude
 		local strength=fight and math.min(1,length/math.max(.001,dt*5)) or 0
 		gait.weight+=(strength-gait.weight)*math.min(1,dt*16)
@@ -816,11 +899,16 @@ local function render(s, dt)
 	local remaining=math.max(0,data.untilTime-t)
 	if movie then elapsed=Config.Combat.movie-remaining end
 	if clockNow<s.freezeUntil then s.lag=math.min(s.lag+dt,.08)
-	else s.lag=math.max(0,s.lag-dt*.8) end
+	else s.lag=math.max(0,s.lag-dt*.43) end
 	local vt=t-s.lag
 	s.vt=vt
 	s.top.Visible=not movie
-	s.pad.Visible=not movie and not ending
+	s.exit.Visible=true
+	s.pad.Visible=not s.watching and data.phase=="Fight"
+	if s.stick then
+		s.stick.Visible,s.touch.Visible=s.pad.Visible,s.pad.Visible
+	end
+	CombatHUD.recovery(s,data,t,sound)
 	if s.display and s.display.Parent then s.display.Text=movie and "SUPREMA!" or s.score.Text end
 	local word=""
 	local beat=elapsed
@@ -828,11 +916,8 @@ local function render(s, dt)
 		word=tostring(math.ceil(remaining))
 		beat=math.ceil(remaining)-remaining
 	elseif ending then
-		if elapsed<1.85 or data.final then word=data.decision
-		elseif elapsed>=2.1 and remaining>1.05 then
-			word=tostring(math.floor(elapsed-2.1)+1)
-			beat=(elapsed-2.1)%1
-		end
+		word,beat=Config.knockdownCount(data,s.side,s.watching,t)
+		if word==data.decision then beat=elapsed end
 	elseif s.bell and elapsed<.73 then word="FIGHT!" end
 	s.title.Text=word
 	s.title.Visible=word~=""
@@ -843,12 +928,6 @@ local function render(s, dt)
 		local held=key.held or clockNow-key.flash<.13
 		key.btn.BackgroundColor3=held and key.tint or ink
 		if key.shell then key.shell.ImageColor3=key.btn.BackgroundColor3 end
-		if key.fill then
-			local charge=key.charge or 0
-			key.fill.Size=U(.8*charge,0,0,3)
-			if charge>=1 and not key.charged then visual.weld(key.btn,U(.5,0,1,-5),key.tint,.74) end
-			key.charged=charge>=1
-		end
 	end
 	local whiteFlash=math.max(0,1-(t-(s.blast or -10))/.37)
 	local strike,part,count
@@ -867,11 +946,31 @@ local function render(s, dt)
 		if movie then
 			if i==data.movie then action,progress=strike,part
 			else action,progress="Hit",.2+.08*math.sin(elapsed*31) end
+		elseif action=="Idle" and f.emote and vt-f.emoteAt<1.6 then
+			local age=vt-f.emoteAt
+			action=Config.Emotes[f.emote].action
+			progress=math.clamp(math.min(age,1.6-age)/.65,0,1)
 		elseif action=="Left" then action=f.hand or action
 		elseif action=="Right" then action="Cross"
 		elseif action=="Block" then progress=.5
-		elseif action=="KO" and not data.final then progress=math.min(progress,remaining/1.05) end
-		Robot.pose(s.models[i],action,progress,vt,vt-s.hit[i],s.gait[i])
+		elseif action=="KO" and f.rising then
+			local u=math.clamp((t-f.rising)/Config.Combat.riseTime,0,1)
+			progress=1-u*u*(3-2*u)
+		end
+		local gait=s.gait[i]
+		-- A mesma reação é visível no chão, do outro canto e na transmissão.
+		local restart=action=="KO" and not data.final and f.recovery or 0
+		gait.restart=restart+((gait.restart or 0)-restart)*math.exp(-dt*10)
+		local brace=action=="Block" and 1 or 0
+		gait.brace=brace+((gait.brace or 0)-brace)*math.exp(-dt*(brace==1 and 31 or 22))
+		-- O contra-ataque pode começar antes do fim visual da esquiva perfeita.
+		-- Dissipa a inclinação restante enquanto o braço já prepara o próximo soco.
+		gait.evade=(gait.evade or 0)*math.exp(-dt*22)
+		if action=="Dodge" then
+			local u=math.clamp((progress-.39)/.61,0,1)
+			gait.evade=math.min(1,progress/.31)*(1-u*u*(3-2*u))
+		end
+		Robot.pose(s.models[i],action,progress,vt,clockNow-s.hit[i],gait)
 		animateHands(s.hands[i],action=="Cross" and "Right" or action:gsub("Skill$",""),progress)
 		local glow=s.glows[i]
 		local wind=i~=s.side and f.aim and progress<(action=="Special" and .60 or .5)
@@ -895,7 +994,10 @@ local function render(s, dt)
 	for _,edge in s.vignette do edge.BackgroundTransparency=1-math.max(ending and .48 or 0,s.red) end
 	local view,focus,fov=View.shot(s,center,viewport,dt,elapsed)
 	for rail,normal in s.rails do
-		rail.Transparency=(view.Position-center):Dot(normal)>11.6 and 1 or .14
+		local distance=(view.Position-center):Dot(normal)/Config.Ring.scale
+		local fade=math.clamp((distance-10.8)/2.4,0,1)
+		local target=.14+.38*fade*fade*(3-2*fade)
+		rail.Transparency=target+(rail.Transparency-target)*math.exp(-22*dt)
 	end
 	-- Tremor por trauma²: deslocamento e rotação no espaço da câmera, amortecidos por golpe.
 	s.trauma = math.max(0, s.trauma - s.damp * dt)
@@ -912,12 +1014,12 @@ end
 
 local function start(packet)
 	local s = open()
-	s.match=packet.match
+	s.match,s.watching=packet.match,packet.watching
 	s.info, s.side, s.pvp = { packet.a, packet.b }, packet.side, packet.pvp
 	s.lado = { packet.side == 1 and -1 or 1, packet.side == 1 and 1 or -1 }
 	s.pos={Ring.origin(1),Ring.origin(2)}
 	s.gait={{phase=0,weight=0,dir=Vector3.zero},{phase=0,weight=0,dir=Vector3.zero}}
-	s.models, s.ropes, s.hit, s.hands, s.glows = {}, {}, {0, 0}, {}, {}
+	s.models, s.ropes, s.hit, s.hands, s.glows = {}, {}, {-10, -10}, {}, {}
 	s.trauma, s.damp, s.kick, s.lag = 0, 2, 0, 0
 	s.freezeUntil, s.flash, s.flashColor = 0, {0, 0}, {paper, paper}
 	s.camera = PlayerCamera.begin()
@@ -929,7 +1031,7 @@ local function start(packet)
 		for _, obj in ipairs(arena:GetDescendants()) do
 			if obj:IsA("BasePart") and (obj:GetAttribute("FrontRope") or
 				((obj.Name=="Guarda" or obj.Name=="Escudo laminado" or obj.Name=="Trava de impacto" or obj.Name=="Alerta")
-				and (obj.Position-center).Magnitude<15)) then
+				and (obj.Position-center).Magnitude<15*Config.Ring.scale)) then
 				s.ropes[obj] = obj.LocalTransparencyModifier
 				obj.LocalTransparencyModifier = 1
 			elseif obj:IsA("BasePart") and obj:GetAttribute("ArenaDisplay") then

@@ -182,7 +182,8 @@ function draw()
  if mode~="Campaign" then W.stripes(body,27,21,30,mode=="PvP" and ice or hot) end
  local title=mode=="Home" and "ESCOLHA O DUELO" or (mode=="PvP" and "PVP   /   COMPETITIVO" or "DA SUCATA À CÚPULA")
  local chapter=mode=="Campaign"
- L(body,title,chapter and 190 or 78,12,chapter and 417 or 524,46,30,paper,W.black)
+ L(body,title,chapter and 190 or 78,12,chapter and 417 or (mode=="Home" and 360 or 524),46,30,paper,W.black)
+ if mode=="Home" then B(body,"ASSISTIR",456,10,146,54,ice,function() send("Fight","Watch") end) end
  B(body,mode=="Home" and "FECHAR" or "VOLTAR",618,10,122,54,mode=="Home" and W.red or metal,back)
  F(body,18,68,724,1,W.edge)
  local content=body

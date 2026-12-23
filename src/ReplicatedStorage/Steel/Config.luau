@@ -47,12 +47,24 @@ C.Slots = {
 	{key="RightLeg",name="Perna direita",model="Arranque",bonus="+1 velocidade  /  +1 defesa"},
 	{key="Core",name="Núcleo",model="Dínamo",bonus="+16 energia"},
 }
+-- O telão e a câmera usam o mesmo instante de queda, inclusive para quem entra depois.
+function C.knockdownCount(state,side,watching,now)
+	if state.final or not state.riseAt or now<state.riseAt then return state.decision,0 end
+	local mine=side==1 and state.a or state.b
+	if not watching and mine.recovery~=nil then return "",0 end
+	if (state.a.recovery==nil or state.a.rising) and (state.b.recovery==nil or state.b.rising) then return "",0 end
+	local elapsed=now-state.riseAt
+	return tostring(math.min(10,1+math.floor(elapsed))),elapsed%1
+end
+
 -- A ordem dos IDs é persistente. Novas poses entram no fim.
 C.Poses = {
 	{name="Guarda de aço", action="SteelGuard"},
 	{name="Punho ao alto", action="Salute"},
 	{name="Sobrecarga", action="Overdrive"},
 }
+-- Quatro setores no sentido horário. A provocação é exclusiva da luta.
+C.Emotes = {C.Poses[1],C.Poses[2],C.Poses[3],{name="Pode vir",action="Beckon"}}
 C.Entrance = {walk=2.4, pose=1.65, lead=.45, countdown=2.3}
 function C.poseId(value)
 	return type(value)=="number" and C.Poses[value] and value or 1
@@ -108,18 +120,19 @@ C.Moves = {
 -- Tempos em segundos e distâncias em studs. A luta conserva o placar,
 -- a carga dos dois e a vida de quem ficou em pé entre as quedas.
 C.Ring = {
-	limit=9.5, separation=5.55, spawn=8.25, speed=.84, guardSpeed=.44, punchSpeed=.23,
+	scale=1.4, limit=14.2, separation=5.55, spawn=9.5, speed=.84, guardSpeed=.44, punchSpeed=.23,
 	hold=.45, inputPeriod=.08, stale=.38, sync=.055,
-	guardRecovery=.08, botRange=6.20, retreat=.29, circle=.44,
-	dashTime=.24, dashLength=3.95, dashCooldown=.62,
+	guardRecovery=.045, botRange=6.20, retreat=.29, circle=.44,
+	dashTime=.275, dashLength=4.15, dashCooldown=.51,
 }
 C.Combat = {
-	target=3, limit=210, down=10.2, finish=3.6,
+	target=3, limit=210, finish=3.6,
+	fallTime=1.12, riseWindow=10, riseTime=1.08, riseFirst=12, riseExtra=8, tapInterval=.07,
 	regenIdle=32, regenBusy=0, regenGuard=9, exhausted=.74,
 	guardLife=100, guardJab=14, guardHeavy=37, guardUltimate=58, guardPulse=8,
 	guardHeal=24, guardDelay=1.1, broken=.97,
 	dodgeWindow=.235, perfect=.115, opening=.54, counter=1.22,
-	comboGap=.32, chain=5, endLag=.32, missed=.18, buffer=.14,
+	comboGap=.32, chain=5, endLag=.24, missed=.125, buffer=.175,
 	recoverable=.44, healDelay=2.3, healRate=.035,
 	chargeGiven=43, chargeTaken=34, ultimateDamage=.46, movie=10.2,
 }

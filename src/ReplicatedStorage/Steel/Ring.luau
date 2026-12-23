@@ -39,7 +39,13 @@ function Ring.burst(f,t0,t1)
 	local length=f.action=="Dodge" and R.dashTime or math.max(.01,(f.motion-f.start)*.5)
 	local x=math.clamp((t0-f.start)/length,0,1)
 	local y=math.clamp((t1-f.start)/length,0,1)
-	return f.burst*((1-x)^2-(1-y)^2)
+	-- Arranque curto e desaceleração contínua nas duas pontas da passada.
+	local function curve(u)
+		-- O primeiro quinto do percurso já acontece nos primeiros ~45 ms.
+		local v=1-u
+		return 1-v*v*v*(1+1.65*u)
+	end
+	return f.burst*(curve(y)-curve(x))
 end
 
 -- Cada lutador conserva seu lado do plano de contato. Não se empurra um rival
