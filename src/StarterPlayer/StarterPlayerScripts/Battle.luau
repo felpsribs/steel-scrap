@@ -16,6 +16,7 @@ local W = require(script.Parent:WaitForChild("Widgets"))
 local Config = require(game:GetService("ReplicatedStorage"):WaitForChild("Steel"):WaitForChild("Config"))
 local Entrada = require(script.Parent:WaitForChild("Entrada"))
 local Battle = {}
+local visual=W.fx
 local PlayerCamera = require(script.Parent:WaitForChild("PlayerCamera"))
 -- A apresentação é opcional e nunca bloqueia o motor de combate.
 local torcida
@@ -98,7 +99,7 @@ local function button(parent, value, pos, size, color, callback)
 	make("UICorner", obj, { CornerRadius = UDim.new(0, 9) })
 	if value then
 		make("UISizeConstraint", obj, {MinSize=Vector2.new(0,44)})
-		if color==amber then W.enamel(obj) else W.shade(obj,paper,C("C6DFFF")) end
+		visual.key(obj,color,color==amber and C("FFE891") or line,48)
 		W.line(obj,color==amber and C("FFE891") or line)
 		label(obj, value, U(0, 5, 0, 5), U(1, -10, 1, -10), bold, 17, color == amber and ink or paper)
 	end
@@ -216,7 +217,8 @@ local function modal(s, tag, title, color)
 	W.plate(card,color)
 	local printLayer=W.screenPrint(card,0,3,0,0,W.blue,.26)
 	printLayer.Size=U(1,0,.45,0)
-	local crest=W.icon(card,tag:find("RESULTADO") and "Cup" or "Duel",14,10,48)
+	W.icon(card,tag:find("RESULTADO") and "Belt" or "Duel",11,8,52)
+	visual.dock(card,color)
 	label(card, tag, U(0.16, 0, 0.08, 0), U(0.68, 0, 0.09, 0), code, 16, color)
 	label(card, title, U(0.05, 0, 0.205, 0), U(0.90, 0, 0.18, 0), black, 36)
 	return bg, card
@@ -281,8 +283,8 @@ local function meter(parent,y,h,right,color,life)
 	W.shade(fill,C("FFFFFF"),life and C("FFCCA2") or C("83CAFF"),90)
 	panel(fill,U(0,0,0,1),U(1,0,0,2),paper).BackgroundTransparency=.51
 	if life then
-		for i=1,4 do
-			local tick=panel(back,U(i/5,0,0,0),U(0,2,1,0),ink)
+		for i=1,9 do
+			local tick=panel(back,U(i/10,0,0,0),U(0,i%2==0 and 2 or 1,1,0),ink)
 			tick.Rotation=right and 20 or -20
 			tick.BackgroundTransparency=.57
 		end
@@ -295,8 +297,8 @@ local function scoreboard(s,side)
 	local align=right and Enum.TextXAlignment.Right or Enum.TextXAlignment.Left
 	local tint=mine and aqua or C("FF6377")
 	local hud=panel(s.top,U(right and .5 or 0,right and 42 or 0,0,0),U(.5,-42,0,69),ink,10)
-	W.shade(hud,paper,C("8CBFF6"),right and 180 or 0)
-	W.line(hud,line,2)
+	W.plate(hud,tint)
+	visual.sprite(hud,"beam",U(right and .8 or .2,0,0,2),U(.4,0,0,24),tint,.21)
 	panel(hud,U(right and 1 or 0,right and -4 or 0,0,4),U(0,4,1,-8),tint,2)
 	local prefix=mine and "VOCÊ   ·   " or (s.pvp and "RIVAL   ·   " or "BOT   ·   ")
 	local name=label(hud,prefix..s.info[side].name,U(0,right and 42 or 10,0,4),U(1,-52,0,19),black,19,paper,align)
@@ -313,7 +315,7 @@ local function scoreboard(s,side)
 	local threshold=moves[5][4]/s.info[side].stats.energy
 	panel(energy.Parent,U(right and 1-threshold or threshold,-1,0,-1),U(0,2,1,2),paper)
 	local stats=label(hud,"",U(0,9,0,50),U(1,-18,0,15),code,15,paper,align)
-	return {life=life,delayed=delayed,energy=energy,stats=stats,dots=dots,tint=tint}
+	return {right=right,life=life,delayed=delayed,energy=energy,stats=stats,dots=dots,tint=tint}
 end
 
 -- Faixas de cinema e vinheta vermelha ficam abaixo do HUD. Estendem-se além
@@ -368,6 +370,7 @@ local function drawHUD(s)
 	s.boards = { scoreboard(s, 1), scoreboard(s, 2) }
 	local clock = panel(s.top, U(0.5, -35, 0, 0), U(0, 70, 0, 101), ink, 6)
 	W.plate(clock,amber)
+	visual.spin(visual.sprite(clock,"cog",U(.5,0,0,30),U(0,61,0,61),amber,.79,0),-18)
 	s.round = label(clock, "1 / 3", U(0, 5, 0, 5), U(1, -10, 0, 15), code, 15, amber)
 	s.time = label(clock, "45", U(0, 4, 0, 19), U(1, -8, 0, 33), black, 32)
 	button(clock, "SAIR", U(0, 3, 0, 53), U(1, -6, 0, 44), steel, function() askExit(s) end)
@@ -397,7 +400,9 @@ local function drawHUD(s)
 		local scale = make("UIScale", btn, { Scale = 1 })
 		local edge = outline(btn, line)
 		edge.Thickness=2
-		W.shade(btn,paper,C("B3CDE8"),90)
+		local shell=visual.key(btn,ink,special and amber or aqua,63)
+		if shell then edge.Transparency=1 end
+		if special then visual.live(btn,amber) end
 		local title = label(btn, item[2], U(0, 3, 0, 9), U(1, -6, 0, 21), black, 17, special and amber or paper)
 		local icon = W.icon(btn,item[5],3,2,43,special and amber or aqua)
 		local binding = Input.GamepadEnabled and not Input.KeyboardEnabled and item[6] or item[3]
@@ -415,7 +420,7 @@ local function drawHUD(s)
 		local hint = label(btn, cost, U(0, 3, 0, 32), U(1, -6, 0, 19), bold, 14, dim)
 		local track = panel(btn, U(0, 6, 1, -7), U(1, -12, 0, 4), W.deep,2)
 		local fill = panel(track, U(), U(1, 0, 1, 0), special and amber or aqua)
-		local key = { btn = btn, edge = edge, title = title, hint = hint, fill = fill, icon = icon,
+		local key = { shell=shell,btn = btn, edge = edge, title = title, hint = hint, fill = fill, icon = icon,
 			scale = scale, held = false, flash = 0 }
 		key.baseHint=cost
 		key.cost=rule.cost
@@ -714,6 +719,11 @@ local function update(s, data)
 		local hp, energy = math.clamp(f.hp / max.hp, 0, 1), math.clamp(f.energy / max.energy, 0, 1)
 		board.life.BackgroundColor3 = hp < 0.25 and red or board.tint
 		if board.hp ~= hp then
+			if board.hp and hp<board.hp then
+				local position=U(board.right and 1-hp or hp,0,.5,0)
+				visual.weld(board.life.Parent,position,hp<.25 and red or board.tint,
+					math.clamp((board.hp-hp)*4,.45,1.05))
+			end
 			board.hp = hp
 			animate(board.life, 0.10, { Size = U(hp, 0, 1, 0) })
 			animate(board.delayed, 0.46, { Size = U(hp, 0, 1, 0) })
@@ -855,6 +865,10 @@ local function render(s, dt)
 	end
 	s.time.Text = fighting and string.format("%02d", remaining) or (ending and "—" or "45")
 	s.time.TextColor3 = fighting and remaining <= 10 and red or paper
+	if s.tick~=remaining and fighting and remaining<=10 then
+		s.tick=remaining
+		visual.glint(s.time,red)
+	end
 	-- Deixar o centro do ringue livre durante a queda.
 	s.banner.Visible = (ending and elapsed > .82) or data.phase == "Count" or (fighting and elapsed < .26)
 	if ending then
@@ -886,12 +900,20 @@ local function render(s, dt)
 		-- Retorno do toque: o botão encolhe e clareia por 0,16 s (ou enquanto pressionado).
 		local pressed = key.held and 1 or math.max(0, 1 - (clockNow - key.flash) / .16)
 		key.btn.BackgroundColor3 = (active and color or (ready and (i==5 and C("593224") or steel) or ink)):Lerp(paper, .3 * pressed)
+		if key.shell then
+			key.shell.ImageColor3=key.btn.BackgroundColor3
+			key.btn.Aro.ImageColor3=s.prepared==item[1] and paper or (ready and color or line)
+		end
+		if i==5 and ready and not key.ready then visual.weld(key.btn,U(.5,0,.5,0),amber,.87) end
+		key.ready=ready
 		key.scale.Scale = 1 - .07 * pressed
 		key.title.TextColor3 = active and ink or (ready and (i == 5 and amber or paper) or dim)
 		key.hint.TextColor3 = active and ink or (mine.energy < key.cost and red or dim)
 		key.edge.Color = s.prepared == item[1] and paper or (ready and color or line)
 		local progress = math.clamp((t - mine.start) / math.max(0.01, mine.finish - mine.start), 0, 1)
 		local charge=key.charge or 0
+		if charge>=1 and not key.charged then visual.weld(key.btn,U(.5,0,1,-5),color,.74) end
+		key.charged=charge>=1
 		if i<=2 then
 			local skill=Config.move(s.info[s.side].spec,item[1].."Skill")
 			key.hint.Text=charge>0 and (skill.name.."\n"..skill.cost.." EN") or key.baseHint
@@ -1031,6 +1053,11 @@ function Battle.receive(packet)
 		if s.confirm then s.confirm:Destroy() end
 		local title = packet.draw and "EMPATE" or (packet.won and "VITÓRIA" or "DERROTA")
 		local _, card = modal(s, "RESULTADO    /    " .. packet.score, title, packet.won and aqua or amber)
+		if packet.won then
+			visual.weld(card,U(.1,0,.16,0),amber,1.6)
+			visual.weld(card,U(.9,0,.16,0),aqua,1.6)
+			visual.live(card,amber)
+		end
 		label(card, packet.message, U(0.06, 0, 0.39, 0), U(0.88, 0, 0.24, 0), bold, 17, paper).TextWrapped = true
 		button(card, s.chapter and "CONTINUAR" or "VOLTAR", U(0.17, 0, 0.71, 0), U(0.66, 0, 0.17, 0), amber, close)
 		task.delay(12, function() if session == s then close() end end)

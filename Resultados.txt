@@ -1,4 +1,4 @@
-39 scripts verificados após serialização. 16574 objetos.
+42 scripts verificados após serialização. 16592 objetos.
 
 ## Armas
 PASS | Habilidades dos dois lados, energia, pulsos sob atraso, recuo e esquiva no meio da perfuração
@@ -61,7 +61,8 @@ PASS | 50.000 resultados, veios e inventário sem crédito antecipado
 PASS | Menu na oficina real com o robô enquadrado em cinco proporções
 PASS | Menu UIverse, controles bloqueados, configurações, créditos, entrada única e renascimento
 PASS | Transferência para PvP dispensa a tela inicial e libera os controles
-PASS | Sucata sobre créditos no topo da área segura, HUD em 12 tamanhos com toque e teclado, portais sem atalhos, pulo, analógico, atalhos, DPadUp e chat
+PASS | Créditos e carga centralizados, navegação lateral, HUD em 12 tamanhos com toque e teclado, portais sem atalhos, pulo, analógico, atalhos, DPadUp e chat
+PASS | Navegação desktop e toque, abas, oficina sinalizada sem viagem, coleção, loja direta e recompensas reais
 PASS | Aviso nativo sem botão extra, sem envio duplicado de E ou X e oculto nos menus
 PASS | Chat permanece oculto entre o painel e o início da luta e volta ao final
 PASS | Relógio, mouse, espaço, toque, repetição, 4 telas e encerramento
@@ -70,9 +71,18 @@ PASS | Câmera Custom no personagem ativo após menu, respawn, portal e Montagem
 PASS | Ícones, saldos, custo por receita, falta de material, atualização e mistura de sucatas
 PASS | Estações separadas, receitas, câmera, controle, rascunho e confirmação do nome
 PASS | Fundo em tela cheia nas duas estações, título central, nome único acima do piloto e giro de 30 s
+PASS | Vitrine em sete tamanhos, comparação, bloqueios, compra válida e retorno ao inventário
 PASS | Inventário compacto em seis telas, título e saída no próprio painel, seis saldos, capacidade, venda e pás
-PASS | Carreira, Jogar, PvP, tecla 3 e pose equipada por confirmação do servidor
+PASS | Jogar único, campanha, PvP, tecla 3 e pose equipada por confirmação do servidor
+PASS | Áreas úteis do simulador, catálogo compacto e restauração dos controles virtuais
 PASS | Giro: zona morta, pausa, ângulo mantido, perfil durante o arraste, setas ≥44 px e texto ≥12 px
+
+## Metal
+PASS | Efeitos, montagem, venda/coleta, peça em 3D, melhoria, interrupção e movimento reduzido 800 360 30
+PASS | Efeitos, montagem, venda/coleta, peça em 3D, melhoria, interrupção e movimento reduzido 874 402 60
+PASS | Efeitos, montagem, venda/coleta, peça em 3D, melhoria, interrupção e movimento reduzido 1180 820 60
+PASS | Efeitos, montagem, venda/coleta, peça em 3D, melhoria, interrupção e movimento reduzido 1288 646 60
+PASS | Efeitos, montagem, venda/coleta, peça em 3D, melhoria, interrupção e movimento reduzido 1920 1080 144
 
 ## Nomes
 PASS | Escolha gratuita, recusa, indisponibilidade, reentrada, persistência v1 e repetição do recibo
@@ -107,7 +117,8 @@ Coletas médias desde a compra anterior até Pá Plasma = 105.3
 
 ## Ranking
 PASS | Ranking local, desempate, ligas, atualização, saída, duas telas e fechamento
-PASS | Rolagem mantida, linhas no lugar, cabeçalho compacto, toque fora e texto ≥12.3 px
+PASS | Rolagem mantida, linhas no lugar, cabeçalho compacto, toque fora e texto ≥13.3 px
+PASS | Estatísticas da campanha e PvP, zero partidas e ida e volta ao placar em celular e desktop
 
 ## Testar
 [Steel Scrap] Servidor pronto • depósitos: 20
@@ -125,4 +136,4 @@ PASS | Passe simulado, concorrência no monte e reentrada
 PASS | Lote público, bloqueio inicial, distância, capacidade, coleta única, expiração e falha
 PASS | Escavações no servidor com as cinco pás
 PASS
-Aprovação local em 17 suítes.
+Aprovação local em 18 suítes.

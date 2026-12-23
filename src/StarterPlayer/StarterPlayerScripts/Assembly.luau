@@ -13,6 +13,7 @@ local hot,ice,paper,dim=W.hot,W.ice,W.paper,W.dim
 local black,bold,code=W.black,W.bold,W.code
 local U=UDim2.fromOffset
 local Assembly={}
+local fx=W.fx
 local hangar=require(script.Parent:WaitForChild("Hangar"))
 local Gui=game:GetService("GuiService")
 local accent=W.ice
@@ -192,6 +193,8 @@ local function stats(frame,d,x,y,w,h)
 		local xx=x+(i-1)*dx
 		if i>1 then F(frame,xx,y+4,1,h-9,metal) end
 		L(frame,item[1],xx,y,dx,18,16,dim,code,true)
+		local bar=F(frame,xx+5,y+h-2,dx-10,2,i==1 and hot or ice)
+		bar.BackgroundTransparency=.55
 		L(frame,(tostring(item[2]):gsub("%.",",")),xx,y+18,dx,h-18,24,i==1 and hot or (i==5 and ice or paper),black,true)
 	end
 end
@@ -271,7 +274,7 @@ local function options(panel,d,w,refresh,compact)
 			refresh()
 		end)
 		I(btn,i,(sw-7-34)/2,6,34,C.Rarities[draft.parts[entry.key]].color)
-		if i==slot then F(btn,3,44,sw-13,3,accent) end
+		if i==slot then W.line(btn,accent) fx.live(btn,accent) end
 	end
 	local entry=C.Slots[slot]
 	local key=entry.key
@@ -290,7 +293,7 @@ local function options(panel,d,w,refresh,compact)
 				draft.models[key]=id
 				refresh()
 			end,selected and accent or paper)
-			if selected then W.line(b,accent) end
+			if selected then W.line(b,accent) fx.live(b,accent) end
 			count+=1
 		end
 		y+=math.ceil(count/2)*59+4
@@ -316,7 +319,7 @@ local function options(panel,d,w,refresh,compact)
 			draft.parts[key]=i
 			refresh()
 		end,r.color)
-		if active then W.line(btn,r.color) end
+		if active then W.line(btn,r.color) fx.live(btn,r.color) end
 		n+=1
 	end
 	y+=30+math.ceil(n/3)*59
@@ -383,7 +386,8 @@ function Assembly.draw(gui,d,send,refresh)
 	local id=specKey(spec)
 	if box and editor=="write" then typed=box.Text end
 	box=nil
-	if layout~=stamp then
+	local fresh=layout~=stamp
+	if fresh then
 		release()
 		layout=stamp
 		scope=F(gui,0,0,w+1,h+1)
@@ -394,6 +398,7 @@ function Assembly.draw(gui,d,send,refresh)
 		built=id
 	elseif built~=id then
 		buildModel(spec)
+		fx.weld(scope,U(vw*.5,vh*.44),ice,1.16)
 		built=id
 	end
 	if panel then panel:Destroy() end
@@ -418,7 +423,8 @@ function Assembly.draw(gui,d,send,refresh)
 	stats(low,draft,4,31,vw-32,48)
 	local pane=F(panel,stacked and 0 or vw,stacked and vh or 0,side+1,height+1,slate)
 	pane.Active=true
-	W.shade(pane,paper,Color3.fromHex("8EB4EF"),75)
+	W.plate(pane,ice)
+	if fresh then fx.dock(pane,ice) end
 	W.screenPrint(pane,0,0,side,75,W.blue,.27)
 	F(pane,0,0,side,3,ice)
 	local cw=side-32
@@ -453,9 +459,10 @@ function Assembly.draw(gui,d,send,refresh)
 	for k,value in draft do
 		if specKey(value)~=specKey(d[k] or (k=="pose" and 1 or {})) then dirty=true break end
 	end
-	button(pane,"Aplicar",dirty and "Aplicar alterações" or "Equipado",16,height-64,cw*.62-4,51,dirty and hot or metal,function()
+	local apply=button(pane,"Aplicar",dirty and "Aplicar alterações" or "Equipado",16,height-64,cw*.62-4,51,dirty and hot or metal,function()
 		if dirty then send("ApplyBuild",draft) end
 	end,dirty and ink or ice)
+	if dirty then fx.live(apply,hot) end
 	button(pane,"Restaurar","Restaurar",20+cw*.62,height-64,cw*.38-4,51,metal,function()
 		restore(d)
 		refresh()

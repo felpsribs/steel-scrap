@@ -13,12 +13,16 @@ local steel=game.ReplicatedStorage:WaitForChild("Steel")
 local C=require(steel:WaitForChild("Config"))
 local Robot=require(steel:WaitForChild("Robot"))
 local W=require(script.Parent:WaitForChild("Widgets"))
+local Entrega=require(script.Parent:WaitForChild("Entrega"))
+local fx=W.fx
 local Camera=require(script.Parent:WaitForChild("PlayerCamera"))
 local MainMenu=require(script.Parent:WaitForChild("MainMenu"))
 local HUD=require(script.Parent:WaitForChild("HUD"))
 local Garage=require(script.Parent:WaitForChild("Garage"))
 local Ranking=require(script.Parent:WaitForChild("Ranking"))
 local Duels=require(script.Parent:WaitForChild("Duels"))
+local Central=require(script.Parent:WaitForChild("Central"))
+local section,waypoint,marker
 local Battle=require(script.Parent:WaitForChild("Battle"))
 local remote=steel:WaitForChild("Channel")
 local F,L,B=W.frame,W.label,W.button
@@ -60,8 +64,7 @@ local function textChat()
 	end)
 	return ok and service or nil
 end
--- Em telas estreitas a janela do chat fica menor no canto superior esquerdo,
--- enquanto o saldo fica à direita. O chat legado não tem essa configuração.
+-- O chat legado não permite reduzir a janela em telas estreitas.
 local chatSize
 local function chatLayout(size)
 	local key=math.floor(size.X/40)..":"..math.floor(size.Y/40)
@@ -99,6 +102,7 @@ backdrop.ClipToDeviceSafeArea=false
 local compatibility=ui.SafeAreaCompatibility
 local background=F(backdrop,0,0,0,0,ink)
 background.Size=UDim2.fromScale(1,1)
+local atmosphere
 local band=F(background,0,0,0,0)
 band.Name="BarraEstacao"
 local finish=F(band,0,0,0,0,W.steel,9)
@@ -109,6 +113,8 @@ if pattern then pattern.Size=UDim2.fromScale(1,1) end
 local underline=F(finish,0,0,0,2,ice)
 underline.Position=U(0,0,1,-2)
 underline.Size=U(1,0,0,2)
+fx.case(finish,ice)
+local stamp=W.icon(finish,"Forge",-19,-4,51)
 local heading=L(band,"",0,0,0,0,29,paper,W.black,true)
 heading.Name="TituloEstacao"
 heading.AnchorPoint=Vector2.new(.5,.5)
@@ -125,7 +131,10 @@ local function coverStation(page)
 		ui.SafeAreaCompatibility=Enum.SafeAreaCompatibility.None
 		band.Visible=menu=="Shop"
 		if page then
+			if atmosphere then atmosphere:Destroy() atmosphere=nil end
+			if menu~="Shop" or page==2 then atmosphere=fx.factory(background,menu=="Shop") end
 			if menu=="Shop" then
+				stamp.Visible=page==1
 				heading.Text=page==1 and "FABRICAÇÃO" or "MONTAGEM"
 				background.BackgroundTransparency=page==2 and 1 or 0
 			else
@@ -150,11 +159,14 @@ local function coverStation(page)
 		finish.Position=heading.Position
 		finish.Size=U(0,titleWidth+24,0,44)
 	elseif backdrop.Enabled then
+		if atmosphere then atmosphere:Destroy() atmosphere=nil end
 		ui.SafeAreaCompatibility=compatibility
 	end
 	backdrop.Enabled=active
 end
 local screen=gui("Transicao",7,true)
+screen.ScreenInsets=Enum.ScreenInsets.None
+screen.ClipToDeviceSafeArea=false
 local fightUI=gui("Combate",9,true)
 -- Aviso independente dos prêmios e das animações, inclusive durante duelos.
 local saveUI=gui("EstadoDoPerfil",11,false)
@@ -169,8 +181,7 @@ local saveLabel=L(saveBanner,"Falha ao salvar. Tentando de novo. Evite sair.",0,
 saveLabel.Size=U(1,-12,1,0)
 saveLabel.Position=U(0,6,0,0)
 saveBanner.Visible=false
--- O canto direito pode usar o espaço ao lado da barra do Roblox, respeitando
--- recortes físicos. Os demais controles continuam dentro de CoreUISafeInsets.
+-- O saldo ocupa o centro livre da barra nativa, dentro dos recortes do aparelho.
 local rail=gui("RecursosHUD",5,true)
 rail.ScreenInsets=Enum.ScreenInsets.DeviceSafeInsets
 rail.SafeAreaCompatibility=Enum.SafeAreaCompatibility.None
@@ -196,7 +207,17 @@ local function notice(msg,tier,err)
 	centered(obj,0,y-10)
 	obj.ZIndex=12
 	W.plate(obj,color)
-	if tier then W.icon(obj,20+tier,5,1,44) else W.stripes(obj,13,15,17,color) end
+	if tier then W.icon(obj,20+tier,5,1,44)
+	elseif err then W.stripes(obj,13,15,17,color)
+	else W.icon(obj,"Core",7,4,39) end
+	local timer=F(obj,12,43,432,2,color)
+	W.animate(timer,2.25,{Size=UDim2.fromOffset(0,2)})
+	if err then
+		fx.weld(obj,UDim2.fromScale(.04,.5),color,.52)
+	elseif tier then
+		fx.weld(obj,UDim2.fromScale(.065,.5),color,tier>=4 and 1.35 or .64)
+		if tier>=4 then fx.live(obj,color) end
+	end
 	L(obj,msg,51,2,392,44,18,color,W.code,true)
 	W.animate(obj,.18,{Position=U(.5,0,0,y)})
 	task.delay(2.25,function()
@@ -301,9 +322,49 @@ end)
 Prompts.PromptHidden:Connect(function(pr)
 	if promptActive==pr then promptActive=nil updateHint() end
 end)
+-- O guia só sinaliza a bancada e seu portal. O prompt nativo ainda abre a estação.
+local function clearMarker()
+	if marker then marker.light:Destroy() marker=nil end
+end
+local function guide(page)
+	waypoint=page
+	close()
+end
+local function route(parent,y,sw)
+	local world=workspace:FindFirstChild("SteelWorld")
+	local yard=zone=="Yard"
+	local dest=yard and "Portal_Shop" or waypoint==1 and "BancadaFabricacao" or "Bancada"
+	local target=world and world:FindFirstChild(dest,true)
+	if not target then return end
+	local name=yard and "Oficina" or waypoint==1 and "Fabricação" or "Montagem"
+	local w=math.min(sw-28,222)
+	local b=W.button(parent,"",math.floor((sw-w)/2),y,w,45,metal,function()
+		waypoint=nil
+		refresh()
+	end)
+	b.Name="DestinoOficina"
+	W.icon(b,yard and "Gear" or waypoint==1 and "Forge" or "Helmet",6,3,35)
+	local txt=L(b,name,43,2,w-75,38,17,paper,W.bold,true)
+	L(b,"×",w-33,1,29,40,23,hot,W.black,true)
+	local light=W.make("Highlight",target,{Name="DestinoOficina",Adornee=target,OutlineColor=hot,FillColor=hot,FillTransparency=.77})
+	marker={part=target,label=txt,name=name,light=light}
+end
 local lastJump,jumpTimer="",0
 local drawHUD
 Run.RenderStepped:Connect(function(dt)
+	if marker and marker.part.Parent then
+		local root=p.Character and p.Character:FindFirstChild("HumanoidRootPart")
+		local camera=workspace.CurrentCamera
+		if root and camera then
+			local dist=math.round((root.Position-marker.part.Position).Magnitude)
+			if dist~=marker.distance or camera.CFrame~=marker.camera then
+				local point=camera.CFrame:PointToObjectSpace(marker.part.Position)
+				local arrow=math.abs(point.X)>math.abs(point.Z)*.26 and (point.X<0 and "←" or "→") or (point.Z>0 and "↓" or "↑")
+				marker.label.Text=arrow.."  "..marker.name.."   "..dist.." studs"
+				marker.distance,marker.camera=dist,camera.CFrame
+			end
+		end
+	end
 	if display and display.Parent and menu~="Shop" then
 		local t=os.clock()
 		display.PrimaryPart.CFrame=CFrame.new(600,1,-3)*CFrame.Angles(0,math.pi+.46*math.sin(t*.68),0)
@@ -329,6 +390,7 @@ Run.RenderStepped:Connect(function(dt)
 end)
 drawHUD=function()
 	yardHint=nil
+	clearMarker()
 	hud:ClearAllChildren()
 	rail:ClearAllChildren()
 	counters.credits.label,counters.scrap.label=nil,nil
@@ -343,12 +405,13 @@ drawHUD=function()
 	local count=C.count(data)
 	local full=count>=cap
 	local hx,hy,hw,bottom=HUD.draw(hud,rail,size,Input.TouchEnabled and jumpRect(size),count,cap,data.credits,counter,request,search)
-	toastY=bottom+29
-	if zone=="Yard" and (full or not data.dug) then
+	if waypoint then route(hud,bottom+6,sw) end
+	toastY=bottom+(marker and 80 or 30)
+	if not marker and zone=="Yard" and (full or not data.dug) then
 		local msg=full and "Inventário cheio · Venda sucata" or "Chegue perto da sucata"
 		local hint=F(hud,hx,hy+5,hw,34,ink,5)
 		hint.Name="Dica"
-		W.line(hint,full and hot or W.edge)
+		W.plate(hint,full and hot or W.ice)
 		W.icon(hint,full and "Case" or "Shovel",6,3,28)
 		L(hint,msg,38,0,hw-45,34,16,full and hot or paper,W.code,true)
 		yardHint=hint
@@ -360,17 +423,29 @@ refresh=function()
 	if menu=="Shop" or menu=="Tools" then coverStation() end
 	drawHUD()
 	if menu=="Duels" then Duels.show(ui,data,send,close)
-	elseif menu=="Ranking" then Ranking.draw(ui,close)
+	elseif menu=="Ranking" then
+		Ranking.draw(ui,close,data,section==2,function()
+			section=section==2 and 1 or 2
+			Ranking.clear()
+			refresh()
+		end)
+	elseif menu=="Robots" or menu=="Missions" or menu=="More" then
+		Central.draw(ui,data,menu,section,function(i)
+			if section~=i then section=i refresh() end
+		end,open,guide,close)
 	elseif menu=="Settings" then HUD.settings(ui,refresh,close,function() request("Ranking") end)
 	elseif menu then Garage.draw(stationBody,data,send,refresh,close) end
 end
 -- keepChat evita reexibir o chat por um instante quando a luta vai começar.
 close=function(keepChat)
+	Entrega.clear()
+	if menu and not keepChat and not fighting then fx.shutter(screen,true) end
 	local restorePedestal=menu=="Shop" and zone=="Shop"
 	menu=nil
 	coverStation()
 	if keepChat~=true then updateCoreUI() end
 	HUD.clear()
+	Central.clear()
 	Ranking.clear()
 	Duels.clear()
 	Garage.clear()
@@ -378,21 +453,25 @@ close=function(keepChat)
 	Prompts.Enabled=not starting and not fighting
 	if data then drawHUD() end
 end
-open=function(mode,page,won)
+local pages={Settings=true,Duels=true,Tools=true,Ranking=true,Robots=true,Missions=true,More=true}
+open=function(mode,page,won,chapter)
 	if starting or fighting or not data or digging then return end
-	if mode~="Settings" and mode~="Duels" and mode~="Tools" and mode~="Ranking" and mode~=zone then return end
-	if menu then HUD.clear() Ranking.clear() Garage.clear() Duels.clear() end
-	menu=mode
+	if mode=="Store" then mode,page="Tools","Store" end
+	if not pages[mode] and not (mode=="Shop" and zone=="Shop") then return end
+	if menu then Entrega.clear() HUD.clear() Central.clear() Ranking.clear() Garage.clear() Duels.clear() end
+	menu,section=mode,1
+	if mode=="Shop" and waypoint==page then waypoint=nil end
 	if mode=="Shop" and display then display:Destroy() display=nil end
 	coverStation(page or 2)
+	if mode=="Shop" then fx.shutter(screen,false) end
 	updateCoreUI()
 	Prompts.Enabled=false
 	if mode=="Duels" then
 		drawHUD()
-		Duels.show(ui,data,send,close,page or "Home",won)
+		Duels.show(ui,data,send,close,page or "Home",won,chapter)
 		return
 	end
-	if mode~="Ranking" and mode~="Settings" then Garage.open(mode,page,data) end
+	if mode=="Shop" or mode=="Tools" then Garage.open(mode,page,data) end
 	refresh()
 end
 Battle.init(fightUI,remote,function(active,chapter)
@@ -428,6 +507,7 @@ local function transition(name)
 		band.Position=upper and U(0,0,1,-18) or U(0,0,0,0)
 		W.hazard(band,hot,ink,24)
 		W.rivets(f,16,8)
+		fx.gears(f,UDim2.fromScale(upper and .15 or .85,.5),136,hot)
 		return f
 	end
 	local upper,lower=leaf(true),leaf(false)
@@ -454,7 +534,7 @@ local function transition(name)
 	doors=state
 	W.tween(upper,.35,{Position=U(0,0,0,0)},Enum.EasingStyle.Quad,Enum.EasingDirection.In)
 	W.tween(lower,.35,{Position=U(0,0,.5,-1)},Enum.EasingStyle.Quad,Enum.EasingDirection.In)
-	task.delay(.35,function() if not state.done then plate.Visible=true end end)
+	task.delay(.35,function() if not state.done then plate.Visible=true fx.weld(holder,UDim2.fromScale(.5,.5),hot,1.65) end end)
 	task.delay(.67,function() state.finish() end)
 	conn=Input.InputBegan:Connect(function(io)
 		local t=io.UserInputType
@@ -510,6 +590,7 @@ remote.OnClientEvent:Connect(function(cmd,a,b,c)
 	elseif cmd=="Board" then Duels.board(a)
 	elseif cmd=="Profile" then
 		local changed=zone~=b
+		local last=data
 		data,zone=a,b
 		if starting then loadMenu(data,c) end
 		if changed then
@@ -519,6 +600,19 @@ remote.OnClientEvent:Connect(function(cmd,a,b,c)
 		end
 		pedestal()
 		refresh()
+		if last and not changed and not starting and not fighting then
+			local reward=Entrega.detect(last,data)
+			if reward and (menu=="Shop" or menu=="Tools") then
+				Entrega.show(ui,reward,data)
+			elseif data.credits>last.credits and menu=="Tools" then
+				local stock=ui:FindFirstChild("Saldo0",true)
+				if stock then fx.weld(stock,UDim2.fromScale(.5,.5),hot,.95) fx.glint(stock,hot) end
+			elseif not menu and not digging then
+				local gain=C.count(data)-C.count(last)
+				local label=gain>0 and counters.scrap.label or (data.credits>last.credits and counters.credits.label)
+				if label then fx.deposit(ui,label,gain>0 and 26 or 20) end
+			end
+		end
 	elseif cmd=="Saving" then
 		saveBanner.Visible=a==true
 		if a==false then notice("Conexão restabelecida. Progresso salvo.") end
@@ -531,6 +625,7 @@ remote.OnClientEvent:Connect(function(cmd,a,b,c)
 		if menu then close() end
 		digging=true
 		Prompts.Enabled=false
+		clearMarker()
 		hud.Visible=false
 		rail.Enabled=false
 		updateCoreUI()
@@ -552,6 +647,12 @@ Input.InputBegan:Connect(function(key,used)
 	elseif k==Enum.KeyCode.Three or k==Enum.KeyCode.ButtonY then search() end
 end)
 ui:GetPropertyChangedSignal("AbsoluteSize"):Connect(refresh)
+-- A barra nativa pode mudar de largura quando o Roblox termina de carregar.
+if guiService.GetPropertyChangedSignal then
+	guiService:GetPropertyChangedSignal("TopbarInset"):Connect(function()
+		if data and hud.Visible then drawHUD() end
+	end)
+end
 p.CharacterAdded:Connect(function() close() task.delay(.5,look) task.delay(1.2,refresh) end)
 task.spawn(function()
 	for i=1,12 do

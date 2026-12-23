@@ -17,10 +17,11 @@ local function player(id,name,n)
 end
 local me=player(30,"Ana",75)
 local service={LocalPlayer=me,GetPlayers=function() return players end}
-env.game={GetService=function(_,k) assert(k=="Players") return service end,ReplicatedStorage={Steel={Config=C}}}
+env.game={GetService=function(_,k) if k=="UserInputService" then return {GetLastInputType=function() return r.Enum.UserInputType.Keyboard end} end
+	assert(k=="Players") return service end,ReplicatedStorage={Steel={Config=C}}}
 
 -- Os objetos da tela são instâncias do Lune. Não é necessário carregar a textura.
-local W={icon=function() end,line=function() end,plate=function() end,animate=function() end}
+local W={fx={live=function() end,dock=function() end},icon=function() end,line=function() end,plate=function() end,animate=function() end}
 for _,k in {"ink","steel","metal","edge","paper","dim","hot","ice"} do W[k]=r.Color3.fromRGB(#k*20,90,120) end
 local gui=r.Instance.new("ScreenGui")
 local list,close,outside,timer
@@ -37,7 +38,11 @@ end
 function W.label(parent,txt,x,y,w,h,size)
 	return W.make("TextLabel",parent,{Text=txt,TextSize=size,Size=r.UDim2.fromOffset(w,h)})
 end
-function W.button(_,_,_,_,_,_,_,fn) close=fn end
+local statsButton
+function W.button(parent,text,x,y,w,h,_,fn)
+	if text=="×" then close=fn else statsButton=fn end
+	return W.make("TextButton",parent,{Text=text,Position=r.UDim2.fromOffset(x,y),Size=r.UDim2.fromOffset(w,h)})
+end
 function W.hit(parent,fn) outside=fn return W.make("TextButton",parent,{}) end
 function W.reveal(_,_,s,v) s.Scale=v end
 env.script={Parent={WaitForChild=function(_,k) assert(k=="Widgets") return W end}}
@@ -133,3 +138,20 @@ assert(worst>=12,string.format("Texto de %.1f px no ranking em 375×812",worst))
 Ranking.clear()
 tick()
 print(string.format("PASS | Rolagem mantida, linhas no lugar, cabeçalho compacto, toque fora e texto ≥%.1f px",worst))
+local profile={trophies=211,campaignWins=3,campaignLosses=1,elo=1140,pvpWins=0,pvpLosses=0}
+for _,size in {{677,280},{1452,714}} do
+	gui.AbsoluteSize=r.Vector2.new(table.unpack(size))
+	local function open(stats)
+		Ranking.clear()
+		Ranking.draw(gui,Ranking.clear,profile,stats,function() open(not stats) end)
+	end
+	open(false)
+	statsButton()
+	local function stat(index) return gui:FindFirstChild("Estatistica"..index,true).Text end
+	assert(stat(1)=="Ouro   •   211 troféus" and stat(2)=="3 V  /  1 D    •    75%")
+	assert(stat(3)=="Prata   •   1140 pts" and stat(4)=="0 V  /  0 D    •    —")
+	statsButton()
+	assert(Ranking.state().rows==#players)
+	close()
+end
+print("PASS | Estatísticas da campanha e PvP, zero partidas e ida e volta ao placar em celular e desktop")

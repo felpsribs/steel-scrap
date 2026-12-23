@@ -10,7 +10,9 @@ local R=require(script.Parent:WaitForChild("Resources"))
 local F,B,L,U=W.frame,W.button,W.label,UDim2.fromOffset
 local ink,plate,rim=W.ink,W.steel,W.edge
 local gold,paper,dim=W.hot,W.paper,W.dim
+local fx=W.fx
 local Forge={}
+local staged
 local root,slot,quality,page,focus,detail
 local cameras={}
 function Forge.clear()
@@ -22,6 +24,7 @@ function Forge.clear()
 	table.clear(cameras)
 end
 function Forge.open()
+	staged=nil
 	slot,quality,page,focus,detail=3,false,1,"Encaixe3",nil
 end
 function Forge.state() return {slot=slot,pieces=#cameras,page=page,detail=detail} end
@@ -33,11 +36,16 @@ Run.RenderStepped:Connect(function()
 		v.cam.CFrame=CFrame.lookAt(Vector3.new(math.sin(angle),.27,-math.cos(angle))*v.dist,Vector3.zero)
 	end
 end)
-local function preview(parent,w,h,spec,key)
+local function preview(parent,w,h,spec,key,color)
+	local tint=color or W.ice
 	local well=F(parent,8,8,w-16,h,W.blue,9)
 	W.shade(well,Color3.fromHex("374375"),Color3.fromHex("81D9FF"),82)
 	local side=math.min(w-21,h)
-	W.screenPrint(well,(w-16-side)/2,(h-side)/2,side,side,W.ice,.31,true)
+	W.screenPrint(well,(w-16-side)/2,(h-side)/2,side,side,tint,.29,true)
+	fx.scope(well,side*.94,tint)
+	for _,x in {0,w-32} do
+		for j=0,3 do F(well,x+5,math.floor(h*.5)-17+j*10,6,4,tint,1).BackgroundTransparency=j*.19 end
+	end
 	W.screenPrint(well,5,3,w-26,h-6,ink,.26)
 	for i=1,3 do
 		local pad=12+i*7
@@ -99,6 +107,7 @@ function Forge.draw(gui,d,send,refresh)
 	root=F(gui,0,0,w+1,h+1,ink)
 	root.Name,root.Active,root.ZIndex="Fabricacao",true,3
 	W.make("UIScale",root,{Scale=scale})
+	fx.factory(root,false)
 	W.screenPrint(root,0,0,w,h,W.blue,.14)
 	local small=h<515
 	local width=math.min(1480,w-40)
@@ -121,7 +130,11 @@ function Forge.draw(gui,d,send,refresh)
 		local px=wide and width-paneW or 0
 		local py=wide and (h-paneH+54)/2 or h-paneH-12
 		local art=F(strip,0,73,wide and px-16 or width,wide and h-86 or py-87,plate,10)
-		preview(art,wide and px-16 or width,wide and h-102 or py-103,spec,entry.key)
+		local col=(type(detail)=="number" and detail>0) and C.Rarities[detail].color or W.hot
+		W.plate(art,col)
+		preview(art,wide and px-16 or width,wide and h-102 or py-103,spec,entry.key,col)
+		if staged~=detail then fx.dock(art,col) end
+		staged=detail
 		button(strip,"Voltar","‹   Catálogo",width-130,small and 3 or 9,130,small and 43 or 48,W.metal,function()
 			focus="Ampliar"..detail
 			detail=nil
@@ -189,6 +202,9 @@ function Forge.draw(gui,d,send,refresh)
 	local cw=compact and width or math.min(436,math.floor((width+14)/count)-14)
 	local inset=compact and 59 or 52
 	local ch=math.min(665,h-rowY-inset-10)
+	local board=slot.."/"..tostring(quality).."/"..page
+	local entering=staged~=board
+	staged=board
 	local first=(page-1)*count+1
 	local visible=math.min(count,#ids-first+1)
 	for j=0,visible-1 do
@@ -196,16 +212,20 @@ function Forge.draw(gui,d,send,refresh)
 		local spec,title,tag,desc,price,mats,has,ready=recipe(d,entry,id)
 		local card=F(strip,(width-visible*(cw+14)+14)/2+j*(cw+14),rowY+inset,cw,ch,plate,10)
 		card.Name="Cartao"..id
-		W.line(card,has and W.ice or rim,2)
-		W.shade(card,paper,Color3.fromHex("8FAAE0"),78)
+		local rarity=type(id)=="number" and id>0 and C.Rarities[id]
+		local tint=rarity and rarity.color or (id==0 and gold or W.ice)
+		W.plate(card,tint)
+		if entering then fx.slide(card,0,math.min(60,ch*.18),j*.045) end
 		local ph=compact and ch-16 or ch-(small and 194 or 218)
 		local artWidth=compact and math.floor(cw*.32) or cw
-		local well=preview(card,artWidth,ph,spec,entry.key)
+		local well=preview(card,artWidth,ph,spec,entry.key,tint)
+		if rarity and id>=4 then fx.live(well,tint) end
 		local inspect=W.hit(well,function()
 			detail,focus=id,"Voltar"
 			refresh()
 		end)
 		inspect.Name="Ampliar"..id
+		if has then W.stripes(well,10,10,12,W.ice) end
 		if focus==inspect.Name and Input:GetLastInputType().Name:match("^Gamepad") then Gui.SelectedObject=inspect end
 		local badge=F(inspect,artWidth-58,6,35,32,ink,8)
 		W.line(badge,W.ice)
@@ -234,6 +254,7 @@ function Forge.draw(gui,d,send,refresh)
 			if enabled then send(quality and "Craft" or "ForgeModel",slot,id) end
 		end,enabled and ink or (has and W.ice or dim))
 		W.line(btn,enabled and gold or (has and W.ice or rim))
+		if enabled then fx.live(btn,paper) end
 	end
 end
 return Forge

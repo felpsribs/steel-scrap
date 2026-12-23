@@ -4,6 +4,8 @@ local rgb = Color3.fromRGB
 
 -- Com zero, a interface carrega os 18 ícones embutidos em Widgets.Arena.
 C.ArenaAtlas = 0 -- ID opcional de Arte/Arena.png (6 × 3)
+C.ForjaAtlas = 0 -- Arte/Forja.png (3 × 3)
+C.Casco = 0 -- Arte/Casco.png (chapa em nove fatias)
 C.Atlas = 0 -- ID legado para peças e ferramentas (4 × 4)
 C.Destinations = {Shop=0, Yard=0}
 -- Valores provisórios em segundos. A reserva cobre o ciclo normal e as novas tentativas.

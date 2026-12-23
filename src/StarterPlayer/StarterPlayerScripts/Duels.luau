@@ -5,10 +5,11 @@ local Robot=require(Steel:WaitForChild("Robot"))
 local W=require(script.Parent:WaitForChild("Widgets"))
 local Input=game:GetService("UserInputService")
 local D={}
+local fx=W.fx
 local F,L,B=W.frame,W.label,W.button
 local ink,steel,metal,hot,ice,paper,dim=W.ink,W.steel,W.metal,W.hot,W.ice,W.paper,W.dim
 local scope,screen,profile,send,close,rows,focus
-local mode,index,epilogue
+local mode,index,epilogue,drawn
 local draw
 local function go(page,chapter)
  mode,index,epilogue=page,chapter or C.unlocked(profile),nil
@@ -23,18 +24,21 @@ local function picture(parent,spec,x,y,w,h,col)
  W.screenPrint(scene,3,3,w-6,h-6,ink,.32)
  local side=math.min(h,w)
  W.screenPrint(scene,(w-side)/2,(h-side)/2,side,side,paper,.4,true)
+ fx.scope(scene,side*.86,paper)
  local view=W.make("ViewportFrame",scene,{Size=UDim2.fromScale(1,1),BackgroundTransparency=1,
   Ambient=Color3.fromRGB(165,171,183),LightColor=Color3.fromRGB(255,238,211),LightDirection=Vector3.new(-.6,-.8,1)})
  local world=W.make("WorldModel",view)
  local camera=W.make("Camera",view,{FieldOfView=34})
  camera.CFrame=CFrame.lookAt(Vector3.new(4,5.9,w>h and -15.9 or -16.6),Vector3.new(0,3.95,0))
  view.CurrentCamera=camera
- Robot.build(world,CFrame.new(),spec)
- -- A iluminação vem do ViewportFrame. Luzes do modelo só atuam no cenário 3D.
+ local robot=Robot.build(world,CFrame.new(),spec)
+ fx.preview(view,robot,Robot)
+ -- O núcleo do modelo continua pulsando. A iluminação do quadro vem da câmera da vitrine.
  for _,item in world:GetDescendants() do
-  if item:IsA("Light") then item:Destroy() end
+  if item:IsA("Light") then item.Parent=nil end
  end
 end
+D.picture=picture
 local function home(body,h)
  local i=C.unlocked(profile)
  for side=1,2 do
@@ -44,17 +48,19 @@ local function home(body,h)
   local page=solo and "Campaign" or "PvP"
   local card=B(body,"",x,74,352,h,steel,function() go(page) end)
   card.Name=page
+  if drawn~="Home" then fx.slide(card,solo and -80 or 80,12,solo and .025 or .085) end
   if solo then focus=card end
   W.line(card,accent,2)
   W.screenPrint(card,4,4,344,78,W.blue,.34)
-  W.icon(card,solo and "Cup" or "Duel",8,3,76)
+  W.icon(card,solo and "Belt" or "Duel",8,3,76)
+  fx.live(card,accent)
   L(card,solo and "CAMPANHA" or "PVP",92,4,248,48,38,accent,W.title)
   L(card,solo and "Da Sucata à Cúpula" or "Duelo entre jogadores",92,50,247,24,19,paper,W.bold)
   picture(card,solo and C.foe(i).spec or C.fighter(profile).spec,14,81,324,h-161,accent)
   local progress=profile.firsts[#C.Foes] and "Final vencida" or ("Capítulo "..i.."  /  "..#C.Foes)
   L(card,solo and progress or (C.rank(profile.elo).."   •   "..profile.elo.." pts"),15,h-77,322,28,18,dim,W.code,true)
   local bar=F(card,12,h-45,328,35,accent,8)
-  W.shade(bar,paper,Color3.fromHex("C4DAFF"))
+  fx.key(bar,accent,W.paper,35)
   L(bar,solo and "ABRIR CAMPANHA" or "ABRIR COMPETITIVO",0,0,328,35,17,ink,W.black,true)
  end
 end
@@ -72,7 +78,7 @@ local function campaign(body,h,header)
   local b=B(body,"",18,y,174,step-8,current and metal or steel,function() go("Campaign",n) end)
   b.Name="Capitulo"..n
   local col=profile.firsts[n] and ice or (locked and dim or hot)
-  if current then W.line(b,hot) end
+  if current then W.line(b,hot) fx.live(b,hot) end
   F(b,3,6,4,step-19,col,2)
   L(b,string.format("%02d   %s",n,rival.name),13,4,155,step-37,20,current and hot or paper,W.black)
   L(b,profile.firsts[n] and "Vencido" or (locked and "Bloqueado" or "Disponível"),13,step-33,150,20,16,col,W.bold)
@@ -120,7 +126,7 @@ local function pvp(body,h)
  local left=F(body,18,76,300,h,steel,10)
  W.plate(left,ice)
  W.screenPrint(left,6,6,288,114,W.blue,.43)
- W.icon(left,"Cup",17,12,55)
+ W.icon(left,"Belt",17,12,55)
  L(left,"SEU RANK",14,7,272,22,16,ice,W.code,true)
  L(left,rank,73,29,208,32,31,paper,W.black,true)
  L(left,profile.elo.." pts",10,61+space*.21,280,24,23,ice,W.code,true)
@@ -130,6 +136,7 @@ local function pvp(body,h)
  L(left,"A busca considera pontos e peças. Abandonar a luta vale derrota.",15,h-100,270,42,16,dim,W.bold,true).TextWrapped=true
  focus=B(left,"ENTRAR NA FILA",12,h-58,276,55,ice,function() send("Fight","PvP") end)
  focus.Name="Enfileirar"
+ fx.live(focus,paper)
  L(body,"RANKING MUNDIAL",338,76,402,28,21,ice,W.black)
  local info=not rows and "Buscando classificação…" or (rows and rows.message)
  if info or #rows==0 then
@@ -153,7 +160,7 @@ local function pvp(body,h)
 end
 function D.clear()
  if scope then scope:Destroy() end
- scope,focus,mode=nil,nil,nil
+ scope,focus,mode,drawn=nil,nil,nil,nil
 end
 function draw()
  if scope then scope:Destroy() end
@@ -186,11 +193,12 @@ function draw()
   content=F(scroll,0,-66,760,h+84)
  end
  if mode=="Home" then home(content,h) elseif mode=="PvP" then pvp(content,h) else campaign(content,h,body) end
+ if drawn~=mode then fx.dock(body,mode=="PvP" and ice or hot) drawn=mode end
  if Input.GamepadEnabled then game:GetService("GuiService").SelectedObject=focus end
 end
-function D.show(gui,d,fire,finish,page,won)
+function D.show(gui,d,fire,finish,page,won,chapter)
  screen,profile,send,close=gui,d,fire,finish
- if page then mode,index,epilogue=page,won or C.unlocked(d),won end
+ if page then mode,index,epilogue=page,chapter or won or C.unlocked(d),won end
  draw()
 end
 function D.board(list)

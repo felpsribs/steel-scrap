@@ -1,14 +1,22 @@
-# Steel Scrap • Etapa 5 — Saldos e Inventário
+# Steel Scrap • Liga de Aço
 
 Abra **Steel Scrap.rbxl** no Roblox Studio e inicie com **F5**. Esta revisão da Etapa 5 Polimento usa a oficina real e mantém o escopo anterior à etapa 6. O kit inicial mantém Gancho, Martelo, Impulso, Arranque, Mira, Couraça e Dínamo comuns, 45 CR e a pá original.
 
 ## Arte da interface
 
-O sistema visual fica em `Widgets.luau`. O azul escuro dá contraste aos painéis, o ciano identifica seleções e o âmbar destaca a ação principal. A tipografia usa Bangers nos títulos de maior destaque, Montserrat em títulos de painel e Builder Sans nos textos e valores.
+A interface combina aço grafite, rebites, sinalização âmbar e iluminação ciano. A abertura em etapas e a revelação de itens usam como referência a demonstração Aurora do [RoDesigner](https://rodesigner.com/). As chapas e partículas vêm do tema Works e dos atlas de efeitos do UiLook. Bangers identifica a marca, Oswald destaca as ações principais e Montserrat e Builder Sans organizam títulos e valores.
 
-Os 18 ícones originais do RoDesigner estão em [Arte/Arena.png](Arte/Arena.png), em uma grade de 6 × 3 células de 128 px. `Ferramentas/Gerar.luau` incorpora a versão compactada `Arte/Arena.b64` ao lugar e verifica o conteúdo após a serialização. O cliente lê a folha uma vez e compartilha a textura entre as telas.
+`Widgets.luau` monta os componentes. `Metal.luau` anima as garras, a abertura das chapas, a solda, as retículas e o trajeto das coletas. Um relógio local atende as camadas visuais enquanto há efeitos ativos. Em **Configurações → Animações da HUD**, desative esses efeitos sem mudar o tempo dos golpes nem da escavação.
 
-Com `C.ArenaAtlas = 0`, o cliente tenta criar a textura com `EditableImage`. Se isso não estiver disponível, o conjunto alternativo do UiLook assume os ícones. Para garantir a mesma arte em uma experiência publicada sem depender de `EditableImage`, importe o PNG sem redimensionar, informe o ID da imagem em `C.ArenaAtlas` de `src/ReplicatedStorage/Steel/Config.luau` e rode o gerador. O campo `C.Atlas` permanece reservado ao formato legado 4 × 4.
+`Entrega.luau` compara perfis sucessivos do servidor. Quando uma fabricação libera uma peça, a câmera da vitrine gira em torno do modelo do próprio jogo. As qualidades épica e lendária ganham uma segunda descarga de luz. Toque na tela para abreviar a revelação.
+
+| Arquivo | Uso | ID de imagem opcional em Config |
+|---|---|---|
+| [Arena.png](Arte/Arena.png) | 18 ícones originais, 6 × 3 | `C.ArenaAtlas` |
+| [Forja.png](Arte/Forja.png) | 9 ícones novos do RoDesigner, 3 × 3, a partir da [oficina e do ringue](Arte/Referencia.png) | `C.ForjaAtlas` |
+| [Casco.png](Arte/Casco.png) | Chapa chanfrada do botão, dividida em nove fatias | `C.Casco` |
+
+O gerador incorpora as três versões `.b64` ao arquivo do jogo e verifica os blocos após a serialização. Quando o ID é zero, o cliente tenta criar uma `EditableImage` compartilhada por textura. Se o dispositivo ou a experiência não permitir, os ícones disponíveis do UiLook e um acabamento alternativo assumem a exibição. Para usar os PNGs por ID, mantenha as dimensões originais e atualize os campos correspondentes de `src/ReplicatedStorage/Steel/Config.luau`. O campo `C.Atlas` continua reservado ao formato legado 4 × 4.
 
 ## Do menu à oficina
 
@@ -18,11 +26,20 @@ A adaptação do **UIverse Main Menu** mantém os painéis, os sons de interaç�
 
 ## HUD
 
-- No canto superior direito, a primeira linha mostra a sucata e a barra de capacidade. A segunda mostra os créditos em CR. O bloco usa o espaço ao lado da barra do Roblox, respeitando os recortes do celular. Os dois ícones vêm de Resources, o mesmo módulo usado pelo Inventário.
-- Logo abaixo do saldo, selecione o primeiro ícone para abrir o Inventário ou a engrenagem para configurar as animações da HUD e o giro automático. Os ajustes duram até o fim da sessão. A classificação está em **Configurações → Ver classificação**, em R ou no direcional para cima.
-- Na parte inferior, **Carreira** abre os capítulos da campanha. **Jogar** abre a escolha de modo e **PvP** abre o competitivo. A busca só começa quando você confirma a entrada na fila.
+O saldo de CR e a sucata ficam juntos na parte superior. A barra segmentada indica quanto da capacidade da pá está ocupado. Toque no saldo para abrir o Inventário.
+
+- **Robôs** mostra o robô atual em 3D. Alterne entre Resumo, Equipamento e Melhorias. Selecione **Localizar montagem** ou **Localizar fabricação** para destacar o portal da oficina e a bancada. A distância aparece sob o saldo. Feche a indicação pelo × ou abra a bancada de destino.
+- **Inventário** agrupa Materiais, Peças e Coleção. Consulte a qualidade de cada peça e veja quais modelos de braços e pernas já foram fabricados para cada lado. A troca de equipamento acontece na Montagem.
+- **Loja** abre a vitrine de pás diretamente. Também há um atalho dentro do Inventário.
+- **Missões** reúne os desafios da campanha, as primeiras vitórias e os prêmios por vitória. O servidor concede os bônus automaticamente. **Ver desafio** abre o capítulo correspondente.
+- **Ranking** alterna entre as ligas do servidor e suas estatísticas de campanha e PvP. Use R ou o direcional para cima para abrir o placar. A engrenagem no canto inferior direito abre os ajustes da sessão.
+- **JOGAR** fica no centro da borda inferior. Escolha Campanha ou PvP. A busca por adversário só começa depois da confirmação de entrada na fila.
+
+No celular em paisagem, **Robôs** e **Itens** dividem a primeira linha à esquerda, com a Loja logo abaixo. **Missões** e **Mais** ocupam a lateral direita. Em **Mais**, escolha Ranking ou Ajustes. Os atalhos ficam fora da área do analógico e consideram a posição do pulo. Em janelas estreitas o jogo usa a mesma composição compacta.
 
 No **Inventário** (B ou direcional para baixo), a mesma faixa da Fabricação mostra chapas, engrenagens, cobalto, ítrio, cristais e créditos. A capacidade aparece junto à lista de materiais. Cada botão de venda exibe o valor da pilha inteira. Abaixo da pá, veja a próxima melhoria e seu preço. Em telas pequenas, role o conteúdo para acessar todas as opções.
+
+Em **Inventário → Loja**, selecione uma das cinco pás para comparar capacidade, voltas, arco de acerto e chances por material. Só a melhoria imediatamente seguinte está à venda. A compra continua em CR e depende da validação do servidor. **Voltar** recupera a aba e a posição anterior do Inventário.
 
 No **Ferro Velho**, aproxime-se de um monte livre. Use **E** no teclado, **X** no controle ou toque no aviso **Cavar** sobre a sucata. O servidor confere a distância e reserva o monte durante a escavação. A interação volta quando o monte fica disponível.
 
@@ -80,13 +97,15 @@ No Studio, o salvamento continua desligado por padrão. Use uma experiência de 
 
 ## Validação
 
-Consulte Resultados.txt para a execução local das 17 suítes com Lune 0.11.2. Elas incluem o fluxo de dois jogadores simulados, 64 combinações de montagem e chassi, oito poses, 100 lutas da campanha e 288 duelos simulados. As verificações cobrem os 19 conjuntos isolados, as duas interfaces, o zoom, a validação da montagem completa e os nomes. Os testes usam simulações de filtro, controle e recibos. A expulsão de SameID é esperada no teste de perfil aberto em duplicidade.
+Consulte Resultados.txt para a execução local das 18 suítes com Lune 0.11.2. Elas incluem o fluxo de dois jogadores simulados, 64 combinações de montagem e chassi, oito poses, 100 lutas da campanha e 288 duelos simulados. As verificações cobrem os 19 conjuntos isolados, as duas interfaces, o zoom, a validação da montagem completa e os nomes. Os testes usam simulações de filtro, controle e recibos. A expulsão de SameID é esperada no teste de perfil aberto em duplicidade.
 
 No teste de armas, cada confronto teve 48 partidas distribuídas entre três estratégias e lados alternados. A Marreta venceu a Broca em 27, o Pistão venceu a Marreta em 26 e o Pistão venceu a Broca em 28. Contra o kit de fábrica, as armas novas venceram 32, 41 e 43 vezes, respectivamente para Marreta, Broca e Pistão. A diferença de força merece acompanhamento em PvP real. O teste mede pares iguais de cada arma, sem representar todas as combinações mistas ou jogadores humanos.
 
 A estimativa de créditos por minuto supõe vendas integrais e seis segundos entre atividades. O piloto simulado venceu todas as lutas de campanha. Essas condições favorecem o combate. As receitas exigem sucata comum e engrenagens do Ferro Velho, que as vitórias não fornecem. Os prêmios existentes foram mantidos.
 
 A suíte Enquadramento verifica 30 vistas da oficina em seis resoluções, incluindo a visibilidade de cinco pontos do robô e a restauração da câmera. A suíte Interface simula a entrada, a navegação por controle, o bloqueio do HUD, o enquadramento em cinco telas, o renascimento e os seis saldos e as ações do Inventário. A suíte Testar verifica as interações próximas e distantes, os antigos pedidos de teleporte e a entrada de jogadores em trânsito. O gerador confere os dois pórticos e os scripts incorporados ao arquivo.
+
+A suíte Metal exercita o relógio de efeitos, a entrega de peças e o foco depois de fechar a vitrine. Veja a [cobertura de testes da interface](Arte/Validacao.md) para distinguir a simulação local das verificações no Studio.
 
 ### Roteiro de validação no Studio
 
@@ -95,7 +114,7 @@ A suíte Enquadramento verifica 30 vistas da oficina em seis resoluções, inclu
 - Use F5 e aguarde o robô. Confira o logotipo, a câmera, as faíscas, os sons do preset e o contraste no celular em paisagem. Teste teclado, toque e controle. Tente andar ou abrir o Inventário antes de jogar. Teste os dois ajustes, entre e reinicie o personagem. O menu deve ficar fechado.
 - Atravesse os dois portais e confira as placas, o alcance da interação e as colisões. As teclas 1, 2 e 4 e o direcional lateral não devem transportar o jogador. A partida PvP mantém sua transferência de servidor.
 - Aproxime-se de uma pilha livre. Confira a indicação de E junto à sucata, a interação por toque ou controle e o desaparecimento do aviso durante a coleta. Teste a entrada de um segundo jogador no mesmo monte.
-- Confira a barra de carga, os três botões inferiores, os ícones laterais e o acesso à classificação. Verifique a leitura das cinco pilhas no Inventário, o saldo após venda, a barra de capacidade e o preço da próxima pá. Teste o fim da rolagem. Meça o desempenho no celular durante a entrada e o giro do robô.
+- Confira os dois saldos, a barra de carga, o botão JOGAR e a entrada dos dois modos. No celular, confira o espaço dos controles nativos, o menu Mais e a volta ao HUD. Alterne as abas, acompanhe um destino até a oficina e feche o guia. Verifique a leitura das cinco pilhas no Inventário, o saldo após venda, a barra de capacidade e o preço da próxima pá. Teste o fim da rolagem. Meça o desempenho no celular durante a entrada e o giro do robô.
 
 - Verifique a chegada sem abertura automática. Abra cada painel sozinho e confira a cobertura da tela até a borda superior. Teste o acesso aos botões do Roblox, amplie uma peça e confira o nome do robô acima do piloto. Confirme que a Montagem sempre mostra o robô completo e que a impressora mostra a peça escolhida.
 - Em experiência de teste com persistência ativa, confira a primeira escolha do nome, a reentrada, a recusa do filtro e a concessão de um único crédito por recibo. Não houve compra real nem acesso ao serviço de filtragem ao vivo na validação local.

@@ -71,6 +71,12 @@ local function latest(pred)
 end
 local W={make=make,line=function()end,shade=function()end,animate=function()end,tween=function()end,
 	enamel=function()end,screenPrint=function()end,stripes=function()end,hazard=function()end,rivets=function()end,plate=function()end}
+-- Este teste controla layout, foco e entrada. O relógio e as camadas
+-- visuais reais são exercitados em Ferramentas/Metal.luau.
+local function nop() end
+W.fx={hub=nop,motion=function() return true end,gears=nop,glint=nop,key=nop,live=nop,set=nop,slide=nop,dock=nop,case=nop,
+	scope=nop,shutter=nop,deposit=nop,weld=nop,preview=nop,spin=function(obj) return obj end,
+	factory=function(p) return make("Frame",p) end,sprite=function(p) return make("ImageLabel",p) end}
 for _,key in {"paper","ink","deep","edge","hot","blue","ice","green","steel","metal","red","dim"} do
 	W[key]=r.Color3.fromRGB(#key*20,92,122)
 end
@@ -154,6 +160,7 @@ modules={Widgets=W,Config=C,Robot={piece=function(parent,spec,key) return make("
 env.require=function(k)return assert(modules[k],k)end
 local frozen=false
 modules.PlayerModule={GetControls=function() return {Disable=function() frozen=true end,Enable=function() frozen=false end} end}
+modules.Entrega=loadFile(front.."Entrega")
 modules.PlayerCamera=loadFile(front.."PlayerCamera")
 modules.Insignia=loadFile(front.."Insignia")
 modules.Hangar=loadFile(front.."Hangar")
@@ -165,6 +172,7 @@ modules.Forge=loadFile(front.."Forge")
 local Garage=loadFile(front.."Garage")
 modules.Garage=Garage
 modules.Duels=loadFile(front.."Duels")
+modules.Central=loadFile(front.."Central")
 modules.Excavate=loadFile(front.."Excavate")
 loadFile(front.."SteelScrap.client")
 assert(zones[1]=="Shop","O menu usa a luz da oficina")
@@ -279,25 +287,39 @@ end
 local function checkHUD(size,label)
 	local w,h=size[1],size[2]
 	local play,bar=element("Jogar"),element("Saldo")
-	local left,right=element("Carreira"),element("PvP")
-	local bag,gear=element("Inventário"),element("Ajustes")
-	assert(not latest(function(o) return o.Name=="Doca" or o.Name=="AbrirFabricacao" or o.Name=="BuscarDuelo" or o.Name=="Ranking" end))
+	local mobile=input.TouchEnabled or w<720 or h<420
+	local left,bag,store=element("Robôs"),element("Inventário"),element("Loja")
+	local missions,side=element("Missões"),element(mobile and "Mais" or "Ranking")
+	assert(not latest(function(o) return o.Name=="Carreira" or o.Name=="PvP" or o.Name=="AbrirFabricacao" or o.Name=="BuscarDuelo" end))
 	assert(math.abs(play.x+play.w/2-w/2)<1 and play.y>=h*.55,label.." jogar")
 	assert(rail.Enabled and rail.ScreenInsets==r.Enum.ScreenInsets.DeviceSafeInsets)
-	assert(bar.Parent==rail and bag.Parent==rail and gear.Parent==rail)
-	assert(w-bar.x-bar.w<=12 and bar.y<=8 and bar.w<=136,label.." saldo no topo do dispositivo")
+	assert(bar.Parent==(w<452 and play.Parent or rail))
+	assert(math.abs(bar.x+bar.w/2-w/2)<1 and bar.y<=14,label.." saldo central")
 	local scrap,coin=element("IconeRecurso6"),element("IconeRecurso0")
 	local track,amount,value=element("Trilho"),element("TotalSucata"),element("TotalCreditos")
 	for _,item in {scrap,coin,track,amount,value} do
 		assert(item.Parent==bar and item.x>=0 and item.x+item.w<=bar.w and item.y>=0 and item.y+item.h<=bar.h)
 	end
-	assert(scrap.x==coin.x and amount.x==value.x and amount.x>scrap.x+scrap.w)
+	assert(scrap.y==coin.y and amount.y==value.y and amount.x>scrap.x+scrap.w and value.x+value.w<scrap.x)
 	assert(scrap.y+scrap.h<=track.y and amount.y+amount.h<=track.y)
-	assert(track.y+track.h<coin.y and track.y+track.h<value.y)
-	assert(left.x<play.x and play.x<right.x and left.y>play.y and right.y>play.y)
-	assert(bag.y==bar.y+bar.h+8 and gear.y>=bag.y,label.." ícones abaixo do saldo")
-	assert(gear.x+gear.w==bar.x+bar.w and bag.x>=bar.x,label.." ícones à direita")
-	local items={play,left,right,bar,bag,gear}
+	assert(left.x==store.x and (missions.x==side.x or missions.y==side.y) and left.x<play.x and play.x<side.x)
+	assert(left.y==missions.y and side.y>=missions.y and store.y>left.y)
+	local items={play,left,missions,bar,bag,store,side}
+	if mobile then
+		assert(bag.y==left.y and bag.x>left.x)
+		assert(not latest(function(o) return o.Name=="Ajustes" or o.Name=="Ranking" end))
+	else
+		local gear=element("Ajustes")
+		assert(bag.x==left.x and bag.y>left.y and store.y>bag.y and gear.y>side.y)
+		table.insert(items,gear)
+	end
+	for _,o in items do
+		assert(o.w>=44 and o.h>=44,label.." alvo pequeno "..o.Name)
+		if o~=bar and o~=play then
+			local art=element("Icone"..o.Name)
+			if o.Name~="Ajustes" then assert(not overlap(art,element("Legenda"..o.Name)),o.Name.." ícone e legenda") end
+		end
+	end
 	local dig=latest(function(o) return o.Name=="Cavar" end)
 	assert(not dig,"O botão de cavar deve ser nativo")
 	if input.TouchEnabled then
@@ -305,6 +327,8 @@ local function checkHUD(size,label)
 			or (math.min(w,h)<500 and {x=w-95,y=h-90,w=70,h=70} or {x=w-170,y=h-210,w=120,h=120})
 		jr.Name="Pulo"
 		table.insert(items,jr)
+		local pad=math.min(w,h)<500 and 104 or 188
+		table.insert(items,{x=0,y=h-pad,w=pad,h=pad,Name="Analógico"})
 	end
 	for i,a in items do
 		assert(a.x>=0 and a.y>=0 and a.x+a.w<=w and a.y+a.h<=h,label.." fora da tela "..a.Name)
@@ -322,6 +346,7 @@ for _,size in {{320,568},{375,812},{390,780},{640,320},{812,375},{1024,768},{144
 	local label=size[1].."×"..size[2]
 	checkHUD(size,label)
 	if size[1]==375 then checkText(mark,"HUD 375×812") end
+	element("Mais").activate()
 	element("Ajustes").activate()
 	element("Movimento").activate()
 	element("Movimento").activate()
@@ -347,6 +372,11 @@ for _,size in {{375,812},{812,375},{1024,768}} do
 	resized.fire()
 	checkHUD(size,"Pulo simulado "..size[1].."×"..size[2])
 end
+jump={Visible=true,AbsolutePosition=r.Vector2.new(530,88),AbsoluteSize=r.Vector2.new(100,100)}
+gui.AbsoluteSize=r.Vector2.new(677,280)
+resized.fire()
+checkHUD({677,280},"Pulo elevado")
+assert(element("Missões").y==element("Mais").y)
 jump=nil
 for _,touch in {false,true} do
 	input.TouchEnabled=touch
@@ -369,8 +399,81 @@ core[chat]=true
 setFight(true) key("R") assert(not rail.Enabled and not closeRank and not gui.Enabled and not core[chat])
 assert(not services.GuiService.TouchControlsEnabled)
 setFight(false) assert(gui.Enabled and core[chat] and services.GuiService.TouchControlsEnabled)
-print("PASS | Sucata sobre créditos no topo da área segura, HUD em 12 tamanhos com toque e teclado, portais sem atalhos, pulo, analógico, atalhos, DPadUp e chat")
+print("PASS | Créditos e carga centralizados, navegação lateral, HUD em 12 tamanhos com toque e teclado, portais sem atalhos, pulo, analógico, atalhos, DPadUp e chat")
 
+-- Destinos do menu lateral e navegação interna com dados do perfil.
+do
+	local function visit(id) element(id).activate() end
+	local function missing(id) return not latest(function(o) return o.Name==id end) end
+	local function beacon()
+		for _,obj in created do
+			if obj.ClassName=="Highlight" and not obj.destroyed then return obj.Adornee.Name end
+		end
+	end
+	local oldFind=env.workspace.FindFirstChild
+	local world={FindFirstChild=function(_,k) return {Name=k,Position=r.Vector3.zero,Parent=env.workspace} end}
+	env.workspace.FindFirstChild=function(_,name) if name=="SteelWorld" then return world end end
+	for _,size in {{677,280,true},{750,323,true},{1179,761,true},{1452,714,false}} do
+		input.TouchEnabled=size[3]
+		gui.AbsoluteSize=r.Vector2.new(size[1],size[2])
+		resized.fire()
+		checkHUD(size,"Navegação")
+		remote.request=nil
+		visit("Robôs")
+		assert(element("Piloto").Text==C.fighter(data).name and element("Atributo1").Text==tostring(C.stats(data).hp))
+		visit("RobotsTab2")
+		assert(element("Encaixe1").Text==C.Rarities[data.parts.Head].name)
+		visit("RobotsTab3")
+		resized.fire()
+		assert(element("Encaixe7").Text==C.Plans[2].price.." CR  +  "..C.Plans[2].cost.." sucata")
+		assert(element("Localizar").h*scaleOf(element("Localizar"))>=44)
+		visit("Localizar")
+		assert(rail.Enabled and element("DestinoOficina") and not remote.request)
+		assert(beacon()=="Portal_Shop")
+		remote.OnClientEvent.fire("Profile",data,"Shop")
+		assert(beacon()=="BancadaFabricacao")
+		visit("DestinoOficina")
+		assert(missing("DestinoOficina") and not beacon())
+		remote.OnClientEvent.fire("Profile",data,"Yard")
+		visit("Inventário")
+		visit("InventarioTab2")
+		for _,slot in C.Slots do element("Pecas"..slot.key) end
+		visit("InventarioTab3")
+		visit("Loja")
+		assert(element("TituloInventario").Text=="LOJA DE PÁS")
+		visit("Loja")
+		assert(element("ModelosLeftArm") and element("ModelosRightLeg"))
+		visit("Sair")
+		visit("Loja")
+		assert(element("TituloInventario").Text=="LOJA DE PÁS")
+		key("X")
+		visit("Missões")
+		assert(missing("Desafio2"))
+		visit("MissionsTab2")
+		assert(element("Estado1").Text=="Pendente")
+		data.firsts[1]=true
+		remote.OnClientEvent.fire("Profile",data,"Yard")
+		assert(element("Estado1").Text=="Recebido")
+		visit("MissionsTab3")
+		assert(element("Estado1").Text=="+"..C.Rewards.npc[1][2].." troféus")
+		visit("MissionsTab1")
+		assert(element("Desafio2"))
+		visit("Desafio1")
+		assert(element("Lutar").txt=="REVANCHE" and not remote.request)
+		visit("Lutar")
+		assert(table.concat(remote.request,"/")=="Fight/Campaign/1")
+		key("X")
+		data.firsts[1]=nil
+		if input.TouchEnabled then visit("Mais") end
+		visit("Ranking")
+		assert(closeRank and not rail.Enabled)
+		closeRank()
+	end
+	input.TouchEnabled=true
+	env.workspace.FindFirstChild=oldFind
+	resized.fire()
+end
+print("PASS | Navegação desktop e toque, abas, oficina sinalizada sem viagem, coleção, loja direta e recompensas reais")
 -- E e X pertencem ao ProximityPrompt. O cliente não deve enviar uma segunda ação.
 do
 	local pr={}
@@ -767,6 +870,30 @@ for _,size in {{375,812},{640,320},{812,375},{1440,704},{1440,900},{1920,1080}} 
 	press("Melhorar")
 	assert(remote.request[1]=="Upgrade" and remote.request[2]==2)
 end
+local previousCredits=data.credits
+for _,size in {{375,812},{640,320},{800,302},{874,344},{1180,762},{1288,588},{1920,1022}} do
+	gui.AbsoluteSize=r.Vector2.new(size[1],size[2])
+	data.credits=10
+	resized.fire()
+	remote.request=nil
+	press("Loja")
+	assert(element("TituloInventario").Text=="LOJA DE PÁS")
+	checkText(1,"Loja "..size[1])
+	press("ComprarPa")
+	assert(not remote.request,"Compra sem créditos")
+	data.credits=9999
+	resized.fire()
+	press("Pa5")
+	press("ComprarPa")
+	assert(not remote.request,"Compra fora de ordem")
+	press("Pa2")
+	press("ComprarPa")
+	assert(table.concat(remote.request,"/")=="Upgrade/2")
+	press("Loja")
+	inventoryHeader()
+end
+data.credits=previousCredits
+print("PASS | Vitrine em sete tamanhos, comparação, bloqueios, compra válida e retorno ao inventário")
 data.scrap={0,0,0,0,0}
 data.shovel=5
 resized.fire()
@@ -796,10 +923,12 @@ for _,size in {{375,812},{812,375},{640,320},{1440,900}} do
 	key("X")
 end
 remote.request=nil
-element("Carreira").activate()
+element("Jogar").activate()
+element("Campaign").activate()
 element("Capitulo1")
 assert(not remote.request)
 key("X")
+element("Jogar").activate()
 element("PvP").activate()
 element("Enfileirar")
 assert(not remote.request)
@@ -810,7 +939,7 @@ remote.OnClientEvent.fire("Board",{{name="Piloto",points=1220}})
 latest(function(o) return o.Name=="Enfileirar" end).activate()
 assert(table.concat(remote.request,"/")=="Fight/PvP")
 key("X")
-print("PASS | Carreira, Jogar, PvP, tecla 3 e pose equipada por confirmação do servidor")
+print("PASS | Jogar único, campanha, PvP, tecla 3 e pose equipada por confirmação do servidor")
 for _,size in {{705,280},{750,323},{1179,761},{1287,587},{1919,1021}} do
  gui.AbsoluteSize=r.Vector2.new(table.unpack(size))
  resized.fire()

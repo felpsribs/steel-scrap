@@ -37,7 +37,7 @@ local controls={BindActionAtPriority=function(_,_,f) action=f end,UnbindAction=f
 local player={WaitForChild=function() end,Character=r.Instance.new("Model")}
 local body=r.Instance.new("Humanoid")
 body.Parent=player.Character
-local run={RenderStepped={Connect=function(_,f)
+local run={Heartbeat={Connect=function() return {Disconnect=function() end} end},RenderStepped={Connect=function(_,f)
 	render=f
 	return {Disconnect=function() render=nil end}
 end},IsStudio=function() return false end}
@@ -60,6 +60,7 @@ local function load(name,shared)
 end
 local C=load("Config",true)
 load("Robot",true)
+load("Metal")
 load("Widgets")
 load("Entrada")
 load("Controls")

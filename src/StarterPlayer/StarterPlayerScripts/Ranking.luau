@@ -19,11 +19,11 @@ end
 function Ranking.state()
 	return {screen=screen,list=list,rows=#rows,layout=layout}
 end
-function Ranking.draw(gui,close)
+function Ranking.draw(gui,close,profile,stats,switch)
 	local size=gui.AbsoluteSize
 	local key=math.floor(size.X).."x"..math.floor(size.Y)
 	-- Mesmo tamanho: o laço de atualização já mantém a lista. Nada é recriado.
-	if screen and screen.Parent and built==key then return end
+	if screen and screen.Parent and built==key and not stats then return end
 	local reopening=screen~=nil
 	local keepY=list and list.CanvasPosition.Y or 0
 	Ranking.clear()
@@ -49,10 +49,39 @@ function Ranking.draw(gui,close)
 	body.AnchorPoint=Vector2.new(.5,.5)
 	body.Position=UDim2.fromScale(.5,.5)
 	W.plate(body,W.hot)
-	W.icon(body,"Cup",9,4,49)
-	L(body,"LIGAS",62,6,bw-278,46,32,W.paper,W.title or W.black)
-	L(body,"NESTE SERVIDOR",bw-208,6,148,46,16,W.ice,W.code,true)
-	B(body,"×",bw-55,8,46,46,W.red,close)
+	W.icon(body,"Belt",9,4,49)
+	L(body,stats and "CARREIRA" or "LIGAS",62,2,bw-278,33,26,W.paper,W.title or W.black)
+	L(body,stats and "MEU PERFIL" or "NESTE SERVIDOR",62,31,bw-278,18,14,W.ice,W.code)
+	if switch then
+		local b=B(body,stats and "Ranking" or "Estatísticas",bw-208,5,144,46,W.ice,switch)
+		b.Name="AlternarRanking"
+		if game:GetService("UserInputService"):GetLastInputType().Name:match("^Gamepad") then
+			game:GetService("GuiService").SelectedObject=b
+		end
+	end
+	B(body,"×",bw-55,5,46,46,W.red,close)
+	if stats then
+		local function result(w,l)
+			local rate=w+l>0 and math.round(w/(w+l)*100).."%" or "—"
+			return w.." V  /  "..l.." D    •    "..rate
+		end
+		local d=profile
+		local step=math.floor((h-66)/4)
+		for i,line in {
+			{"Liga",C.league(d.trophies).."   •   "..d.trophies.." troféus","Cup"},
+			{"Campanha",result(d.campaignWins,d.campaignLosses),"Belt"},
+			{"Classe PvP",C.rank(d.elo).."   •   "..d.elo.." pts","Duel"},
+			{"Duelo PvP",result(d.pvpWins,d.pvpLosses),"Piston"},
+		} do
+			local row=F(body,12,56+(i-1)*step,bw-24,step-5,W.steel,6)
+			local side=math.min(step-7,56)
+			W.icon(row,line[3],6,(step-side-5)/2,side)
+			L(row,line[1],side+11,0,105,step-5,18,W.dim,W.bold)
+			L(row,line[2],side+120,0,bw-side-150,step-5,19,i<3 and W.hot or W.ice,W.code,true).Name="Estatistica"..i
+		end
+		if not reopening then W.fx.dock(body,W.hot) end
+		return
+	end
 	local rw=bw-30
 	local nameW=math.floor(rw*.42)
 	local lx=46+nameW+4
@@ -96,6 +125,7 @@ function Ranking.draw(gui,close)
 		if r then return r end
 		local frame=F(list,2,(i-1)*rh+1,rw,rh-5,W.steel,9)
 		local mark=F(frame,0,5,4,rh-15,W.ice)
+		if i==1 then W.fx.live(frame,W.hot) end
 		r={frame=frame,mark=mark,
 			pos=L(frame,"",5,0,38,rh-5,18,W.dim,W.code,true),
 			name=L(frame,"",46,0,nameW,rh-5,17,W.paper),

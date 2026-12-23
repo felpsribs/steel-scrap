@@ -73,32 +73,40 @@ local function walk(folder,obj)
  end
 end
 walk("src",g)
--- Uma textura RGBA compartilhada por toda a interface. Não precisa de HTTP em jogo.
-local art=fs.readFile("Arte/Arena.b64"):gsub("%s","")
+-- Folhas RGBA locais. Verifica todos os blocos inclusive após serializar o place.
+local sheets={"Arena","Forja","Casco"}
 local widgets=g.StarterPlayer.StarterPlayerScripts.Widgets
-local atlas=widgets:FindFirstChild("Arena") or r.Instance.new("Folder")
-atlas.Name,atlas.Parent="Arena",widgets
-local chunk=120000
-local count=atlas:FindFirstChild("Count") or r.Instance.new("IntValue")
-if verify then assert(count.Parent==atlas and count.Value==math.ceil(#art/chunk)) end
-count.Name,count.Parent,count.Value="Count",atlas,math.ceil(#art/chunk)
-for i=1,count.Value do
- local name=tostring(i)
- local data=art:sub((i-1)*chunk+1,i*chunk)
- local part=atlas:FindFirstChild(name) or r.Instance.new("StringValue")
- if verify then assert(part.Parent==atlas and part.Value==data,"Atlas divergente: "..name) end
- part.Name,part.Value,part.Parent=name,data,atlas
+local function pack(key)
+	local art=fs.readFile("Arte/"..key..".b64"):gsub("%s","")
+	local atlas=widgets:FindFirstChild(key) or r.Instance.new("Folder")
+	atlas.Name,atlas.Parent=key,widgets
+	local chunk=120000
+	local count=atlas:FindFirstChild("Count") or r.Instance.new("IntValue")
+	if verify then assert(count.Parent==atlas and count.Value==math.ceil(#art/chunk),key) end
+	count.Name,count.Parent,count.Value="Count",atlas,math.ceil(#art/chunk)
+	for i=1,count.Value do
+		local name=tostring(i)
+		local data=art:sub((i-1)*chunk+1,i*chunk)
+		local part=atlas:FindFirstChild(name) or r.Instance.new("StringValue")
+		if verify then assert(part.Parent==atlas and part.Value==data,"Atlas divergente: "..key.." / "..name) end
+		part.Name,part.Value,part.Parent=name,data,atlas
+	end
+	for _,part in atlas:GetChildren() do
+		local index=tonumber(part.Name)
+		if index and index>count.Value and part:IsA("StringValue") then assert(not verify) part:Destroy() end
+	end
+	return art
 end
-for _,part in atlas:GetChildren() do
- local index=tonumber(part.Name)
- if index and index>count.Value and part:IsA("StringValue") then assert(not verify) part:Destroy() end
-end
+local expected={}
+for _,key in sheets do expected[key]=pack(key) end
 local b=r.serializePlace(g)
 local check=r.deserializePlace(b)
-local embedded=check.StarterPlayer.StarterPlayerScripts.Widgets.Arena
-local packed={}
-for i=1,embedded.Count.Value do packed[i]=embedded[tostring(i)].Value end
-assert(table.concat(packed)==art,"Arte divergente após serialização")
+for _,key in sheets do
+	local embedded=check.StarterPlayer.StarterPlayerScripts.Widgets[key]
+	local packed={}
+	for i=1,embedded.Count.Value do packed[i]=embedded[tostring(i)].Value end
+	assert(table.concat(packed)==expected[key],"Arte divergente após serialização: "..key)
+end
 local n=0
 for _,v in check:GetDescendants() do
  if v:IsA("LuaSourceContainer") then

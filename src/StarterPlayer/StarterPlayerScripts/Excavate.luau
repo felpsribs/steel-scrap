@@ -44,11 +44,13 @@ function Q.feedback(id,step,ok,nextTarget)
 		if not q.pips[step] then return end
 		if nextTarget and q.pips[step+1] then q.targets[step+1]=nextTarget end
 		q.pips[step].BackgroundColor3=good
+		W.fx.weld(q.pips[step],UDim2.fromScale(.5,.5),good,.66)
 		q.flash=workspace:GetServerTimeNow()+.17
 		q.title.Text="ACERTO"
 		q.title.TextColor3=good
 	else
 		q.failed=true
+		W.fx.weld(q.button,UDim2.fromScale(.5,.5),coral,.6)
 		q.title.Text="ERROU"
 		q.title.TextColor3=coral
 		q.key.Text="FALHOU"
@@ -70,6 +72,7 @@ function Q.show(ui,d,send)
 	end
 	local scale=W.make("UIScale",panel,{Scale=size()})
 	q.resized=ui:GetPropertyChangedSignal("AbsoluteSize"):Connect(function() scale.Scale=size() end)
+	W.fx.spin(W.fx.sprite(panel,"cog",UDim2.fromOffset(130,131),UDim2.fromOffset(260,260),muted,.06,0),-12)
 	local plate=W.frame(panel,17,18,226,226,dark,999)
 	plate.BackgroundTransparency=.04
 	W.shade(plate,white,rgb(115,155,205))

@@ -53,6 +53,8 @@ local function open(gui,enter)
 		NumberSequenceKeypoint.new(.54,.98),NumberSequenceKeypoint.new(1,.83)})})
 	local dots=W.screenPrint(scene,0,0,0,0,W.blue,.26)
 	if dots then dots.Size=S(.52,1) end
+	local fx=W.fx
+	fx.factory(scene,true)
 	local sparks={}
 	for i=1,(Input.TouchEnabled and 7 or 15) do
 		local dot=F(scene,0,0,2,3+i%4,i%3==1 and paper or hot,1)
@@ -73,23 +75,29 @@ local function open(gui,enter)
 	fit()
 	on(ui:GetPropertyChangedSignal("AbsoluteSize"),fit)
 	local logo=F(board,0,0,332,184)
+	fx.gears(logo,UDim2.fromOffset(74,90),169,H("C87535"))
+	fx.gears(logo,UDim2.fromOffset(146,40),67,W.rivet)
 	logo.Name="Title"
 	logo.Rotation=-5
 	-- O recorte do capacete também identifica a oficina.
 	local function word(text,x,y,w,h,size,top,bottom)
-		local shadow=L(logo,text,x+2,y+6,w,h,size,W.deep,W.title,true)
+		local shadow=L(logo,text,x+2,y+6,w,h,size,W.deep,W.logo,true)
 		W.make("UIStroke",shadow,{Thickness=6,Color=W.deep})
-		local face=L(logo,text,x,y,w,h,size,paper,W.title,true)
+		local face=L(logo,text,x,y,w,h,size,paper,W.logo,true)
 		W.make("UIStroke",face,{Thickness=3,Color=W.deep})
 		W.shade(face,top,bottom,90)
 	end
 	W.screenPrint(logo,-31,-2,196,196,W.blue,.38,true)
 	W.stripes(logo,8,68,42,W.blue)
-	W.icon(logo,"Helmet",13,17,146).Rotation=6
-	word("STEEL",121,-22,205,132,126,paper,H("8EDCFF"))
+	W.icon(logo,"Helmet",3,16,149).Rotation=8
+	fx.sprite(logo,"beam",UDim2.fromOffset(78,90),UDim2.fromOffset(146,17),ice,.13,3).Rotation=8
+	word("STEEL",121,-19,205,132,126,paper,H("99B7D0"))
 	word("SCRAP",100,48,230,141,138,H("FFF78D"),H("FF8114"))
-	W.stripes(logo,89,162,11,ice)
-	F(logo,112,165,158,4,ice,2)
+	local league=F(logo,78,159,203,29,W.deep,3)
+	W.stripes(league,8,7,14,hot)
+	L(league,"LIGA DE AÇO",35,0,151,26,18,ice,W.black,true)
+	fx.live(league,ice)
+	fx.weld(logo,UDim2.fromOffset(104,91),hot,1.25)
 	local pop=W.make("UIScale",logo,{Name="Pop",Scale=.78})
 	local clips={}
 	for i,id in {107511012621133,88442833509532} do
@@ -105,15 +113,17 @@ local function open(gui,enter)
 		b.Position=UDim2.fromOffset(x+w/2,y+h/2)
 		local color=primary and ink or paper
 		W.line(b,primary and H("FFE391") or W.edge)
-		local icon=({PlayButton="Fist",SettingsButton="Gear",CreditsButton="Cup",SoundsToggle="Sound",SwayToggle="Camera"})[name]
-		if primary then W.screenPrint(b,5,4,w-10,h-10,W.rust,.28) end
+		local icon=({PlayButton="Piston",SettingsButton="Gear",CreditsButton="Belt",SoundsToggle="Sound",SwayToggle="Camera"})[name]
+		if primary then W.screenPrint(b,5,4,w-10,h-10,W.rust,.3) fx.live(b,paper) end
 		local margin=18
 		if icon then
 			local side=primary and h+4 or h*.78
-			W.icon(b,icon,primary and 2 or 10,(h-side)/2-2,side)
+			if primary then fx.hub(b,side*.5,h*.47,side*1.18) end
+			local glyph=W.icon(b,icon,primary and 6 or 10,(h-side)/2-2,primary and side*.88 or side)
+			if icon=="Gear" then fx.spin(glyph,12) end
 			margin=side+15
 		end
-		if primary then margin=64 end
+		if primary then margin=90 end
 		local label=L(b,txt,margin,-2,w-margin-(primary and 65 or 45),h,primary and 55 or 26,color,primary and W.title or W.black,primary)
 		if primary then W.stripes(b,w-48,22,30,W.rust)
 		else L(b,"›",w-42,-3,32,h,38,ice,W.code,true) end
@@ -138,6 +148,7 @@ local function open(gui,enter)
 		if closing or modal or not ready then return end
 		closing=true
 		play(2)
+		fx.shutter(cover,false)
 		W.animate(board,.28,{Position=S(-.52,.49)})
 		W.animate(veil,.29,{BackgroundTransparency=0})
 		task.delay(.31,finish)
@@ -145,6 +156,7 @@ local function open(gui,enter)
 	local settings,credits,settingsButton,creditsButton,soundBtn,camBtn,creditClose
 	local function back()
 		if not modal then return end
+		fx.shutter(cover,true)
 		modal.Visible=false
 		modal=nil
 		board.Visible=true
@@ -171,6 +183,7 @@ local function open(gui,enter)
 			board.Visible=false
 			f.Visible=true
 			resize()
+			fx.dock(f,hot)
 			local target=scaler.Scale
 			scaler.Scale=target*.82
 			W.tween(scaler,.24,{Scale=target},Enum.EasingStyle.Back)
@@ -216,6 +229,9 @@ local function open(gui,enter)
 		pop.Scale=math.min(1,(434-2*(h+10)-91)/188)
 	end
 	relayout()
+	for i,b in {playButton,settingsButton,creditsButton} do
+		fx.slide(b,-92-25*i,0,i*.065)
+	end
 	local targetScale=pop.Scale
 	pop.Scale=targetScale*.76
 	W.tween(pop,.48,{Scale=targetScale},Enum.EasingStyle.Back)
@@ -241,6 +257,7 @@ local function open(gui,enter)
 		if kind.Name:match("^Gamepad") then selectFirst() else Gui.SelectedObject=nil end
 	end)
 	local elapsed,acc,yaw=0,0,.18
+	local nextSpark=3.25
 	on(Run.RenderStepped,function(dt)
 		-- Garante imobilidade antes do PlayerModule carregar ou durante uma troca de personagem.
 		local char=player.Character
@@ -261,6 +278,11 @@ local function open(gui,enter)
 		acc=0
 		shot.menu(yaw)
 		if model then Robot.pose(model,"Preview",0,elapsed) end
+		if elapsed>=nextSpark and not modal and not closing then
+			nextSpark=elapsed+4.2
+			fx.weld(logo,UDim2.fromOffset(116,160),hot,.68)
+			fx.glint(playButton,paper)
+		end
 		logo.Position=UDim2.fromOffset(166*(1-pop.Scale),sway and 2.6*math.sin(elapsed*1.6) or 0)
 		for i,dot in sparks do
 			local t=(elapsed*(.16+i%4*.039)+i*.618)%1

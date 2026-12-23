@@ -3,15 +3,16 @@ local Tween=game:GetService("TweenService")
 local C=require(game.ReplicatedStorage:WaitForChild("Steel"):WaitForChild("Config"))
 local W={}
 local hex=Color3.fromHex
-W.ink,W.steel,W.metal,W.edge=hex("0B152B"),hex("203559"),hex("35517A"),hex("597BA3")
-W.paper,W.dim,W.hot,W.ice,W.red=hex("F6FBFF"),hex("BED3F0"),hex("FFBF31"),hex("48EDFF"),hex("FF5976")
+W.ink,W.steel,W.metal,W.edge=hex("0C1521"),hex("233448"),hex("3A5067"),hex("728BA1")
+W.paper,W.dim,W.hot,W.ice,W.red=hex("F6FBFF"),hex("BFD2E0"),hex("FFB52E"),hex("40EDFF"),hex("FF5266")
 W.rust,W.rivet=hex("BE571A"),hex("9FBBD8")
-W.deep,W.blue,W.green=hex("040B1B"),hex("157AC4"),hex("69F5B1")
+W.deep,W.blue,W.green=hex("060B12"),hex("156391"),hex("69F5B1")
 local function face(name,weight,fallback,style)
 	local ok,font=pcall(function() return Font.fromName(name,weight,style or Enum.FontStyle.Normal) end)
 	return ok and font or fallback
 end
-W.title=face("Bangers",Enum.FontWeight.Regular,Enum.Font.GothamBlack)
+W.title=face("Oswald",Enum.FontWeight.Bold,Enum.Font.GothamBlack)
+W.logo=face("Bangers",Enum.FontWeight.Regular,Enum.Font.GothamBlack)
 W.black=face("Montserrat",Enum.FontWeight.Heavy,Enum.Font.GothamBlack,Enum.FontStyle.Italic)
 W.code=face("BuilderSans",Enum.FontWeight.ExtraBold,Enum.Font.GothamBold)
 W.bold=face("BuilderSans",Enum.FontWeight.Bold,Enum.Font.GothamBold)
@@ -38,6 +39,11 @@ function W.frame(parent,x,y,w,h,bg,r)
 	return f
 end
 function W.line(f,col,width)
+	local rim=f:FindFirstChild("Aro")
+	if rim then
+		rim.ImageColor3=col or W.edge
+		return rim
+	end
 	local border=f:FindFirstChild("Contorno")
 	if not border then border=W.make("UIStroke",f,{Name="Contorno",ApplyStrokeMode=Enum.ApplyStrokeMode.Border}) end
 	border.Color,border.Thickness=col or W.edge,width or 1.5
@@ -88,29 +94,30 @@ function W.button(parent,txt,x,y,w,h,bg,fn,col)
 	local bright=warm or base==W.ice
 	local obj=W.make("TextButton",parent,{Text="",BackgroundColor3=base,Position=U(x,y),Size=U(w,h),
 		BorderSizePixel=0,AutoButtonColor=false})
-	W.make("UICorner",obj,{CornerRadius=UDim.new(0,math.min(9,h*.2))})
-	if warm then
-		W.enamel(obj)
-	else
-		W.shade(obj,hex("FFFFFF"),hex("B0C8E0"))
-	end
-	W.line(obj,warm and hex("FFED91") or (base==W.ice and W.paper or W.edge),bright and 2 or 1.4)
+	local surface=W.fx.key(obj,base,warm and hex("FFE8A5") or (base==W.ice and W.paper or W.edge),h)
 	if txt~="" then
 		local big=txt=="‹" or txt=="›" or txt=="+" or txt=="−" or txt=="×" or txt=="✓"
-		W.label(obj,txt,6,5,w-12,h-11,big and 27 or (bright and 18 or 17),
+		W.label(obj,txt,8,4,w-16,h-11,big and 27 or (bright and 18 or 17),
 			col or (bright and W.ink or W.paper),bright and W.black or W.code,true)
 	end
 	-- Realce sem alterar a área de clique nem o alinhamento do controle.
-	local function hover()
-		if obj.Active then W.animate(obj,.11,{BackgroundColor3=base:Lerp(W.paper,.16)}) end
+	local function paint(color,duration)
+		if surface then W.animate(surface,duration,{ImageColor3=color})
+		else W.animate(obj,duration,{BackgroundColor3=color}) end
 	end
-	local function reset() W.animate(obj,.12,{BackgroundColor3=base}) end
+	local function hover()
+		if obj.Active then
+			paint(base:Lerp(W.paper,.16),.11)
+			W.fx.glint(obj,bright and W.paper or W.ice)
+		end
+	end
+	local function reset() paint(base,.12) end
 	obj.MouseEnter:Connect(hover)
 	obj.MouseLeave:Connect(reset)
 	obj.SelectionGained:Connect(hover)
 	obj.SelectionLost:Connect(reset)
 	obj.MouseButton1Down:Connect(function()
-		if obj.Active then W.animate(obj,.055,{BackgroundColor3=base:Lerp(W.deep,.22)}) end
+		if obj.Active then paint(base:Lerp(W.deep,.22),.055) end
 	end)
 	obj.MouseButton1Up:Connect(reset)
 	obj.Activated:Connect(fn)
@@ -123,28 +130,29 @@ function W.hit(parent,fn,x,y,w,h)
 	if fn then obj.Activated:Connect(fn) end
 	return obj
 end
--- Arte original em 6 × 3. Em experiências publicadas sem EditableImage, use o
--- ID de Arte/Arena.png ou os ícones públicos do UiLook que já vêm mapeados.
-local arenaId=C.ArenaAtlas or 0
-local atlas
-local ok,reason=pcall(function()
-	if arenaId>0 then return end
-	local folder=script:WaitForChild("Arena",4)
-	if not folder then return end
-	local parts={}
-	local count=folder:WaitForChild("Count",4).Value
-	for i=1,count do parts[i]=folder:WaitForChild(tostring(i),4).Value end
-	local codec=game:GetService("EncodingService")
-	local packed=codec:Base64Decode(buffer.fromstring(table.concat(parts)))
-	local bytes=codec:DecompressBuffer(packed,Enum.CompressionAlgorithm.Zstd)
-	assert(buffer.len(bytes)==768*384*4,"Tamanho inválido da arte da arena")
-	local sheet=game:GetService("AssetService"):CreateEditableImage({Size=Vector2.new(768,384)})
-	if not sheet then return end
-	sheet:WritePixelsBuffer(Vector2.zero,sheet.Size,bytes)
-	atlas=Content.fromObject(sheet)
-end)
-if not ok and game:GetService("RunService"):IsStudio() then warn("[Steel Scrap] Arte da arena",reason) end
-
+-- Só cria uma EditableImage por folha, mesmo com vários menus abertos.
+local function texture(key,width,height,id)
+	if id and id>0 then return {Image="rbxassetid://"..id} end
+	local ok,result=pcall(function()
+		local folder=script:WaitForChild(key,4)
+		if not folder then return end
+		local parts={}
+		for i=1,folder:WaitForChild("Count",4).Value do parts[i]=folder:WaitForChild(tostring(i),4).Value end
+		local codec=game:GetService("EncodingService")
+		local packed=codec:Base64Decode(buffer.fromstring(table.concat(parts)))
+		local bytes=codec:DecompressBuffer(packed,Enum.CompressionAlgorithm.Zstd)
+		assert(buffer.len(bytes)==width*height*4,"Dimensões inválidas")
+		local sheet=game:GetService("AssetService"):CreateEditableImage({Size=Vector2.new(width,height)})
+		if not sheet then return end
+		sheet:WritePixelsBuffer(Vector2.zero,sheet.Size,bytes)
+		return {ImageContent=Content.fromObject(sheet)}
+	end)
+	if ok then return result end
+	if game:GetService("RunService"):IsStudio() then warn("[Steel Scrap] "..key,result) end
+end
+local atlas=texture("Arena",768,384,C.ArenaAtlas)
+local forge=texture("Forja",384,384,C.ForjaAtlas)
+local casing=texture("Casco",384,128,C.Casco)
 -- Primeiro índice = célula local. Os três seguintes identificam folha, coluna
 -- e linha no kit de contingência. Os encaixes mantêm a ordem de Config.Slots.
 local art={
@@ -153,9 +161,12 @@ local art={
 	{16,1,0,2},{17,2,2,4},
 	[20]={6,1,3,0},[21]={1,2,5,3},[22]={2,1,3,2},[23]={3,2,5,3},[24]={4,1,2,4},
 	[25]={5,1,4,2},[26]={7,1,3,1},
+	Belt={12,2,1,0},Crate={9,1,1,0},Core={16,1,0,2},Piston={14,1,3,4},
 	Case={9,1,1,0},Gear={11,1,3,2},Cup={12,2,1,0},Duel={13,1,3,4},Fist={14,1,3,4},
 	Forge={15,2,4,2},Helmet={10,2,4,4},Shovel={8,2,1,4},Camera={0,2,2,1},Sound={0,2,4,3},
 }
+local newCells={Helmet=1,Piston=2,Forge=3,Core=4,Shovel=5,Belt=6,Crate=9,
+	[1]=1,[2]=7,[3]=2,[5]=8,[6]=8,[7]=4,[8]=5,[10]=5,[11]=5,[12]=5,[13]=5,[15]=4,[16]=7}
 local sheets={"rbxassetid://74990754226312","rbxassetid://111635952712520"}
 function W.icon(parent,id,x,y,s,tint)
 	local f=W.frame(parent,x,y,s,s)
@@ -167,9 +178,12 @@ function W.icon(parent,id,x,y,s,tint)
 		props.Image="rbxassetid://"..C.Atlas
 		props.ImageRectOffset=Vector2.new(((id-1)%4)*80,math.floor((id-1)/4)*80)
 		props.ImageRectSize=Vector2.new(80,80)
-	elseif cell>=0 and (atlas or arenaId>0) then
-		if atlas then props.ImageContent=atlas else props.Image="rbxassetid://"..arenaId end
-		props.ImageRectOffset=Vector2.new((cell%6)*128,math.floor(cell/6)*128)
+	elseif (newCells[id] and forge) or (cell>=0 and atlas) then
+		local fresh=newCells[id] and forge
+		local cols=fresh and 3 or 6
+		if fresh then cell=newCells[id]-1 end
+		for k,v in (fresh or atlas) do props[k]=v end
+		props.ImageRectOffset=Vector2.new((cell%cols)*128,math.floor(cell/cols)*128)
 		props.ImageRectSize=Vector2.new(128,128)
 	else
 		props.Image=sheets[slot[2]]
@@ -178,10 +192,11 @@ function W.icon(parent,id,x,y,s,tint)
 	end
 	W.make("ImageLabel",f,props)
 	if id==6 then f.Rotation=12 end
-	if type(id)=="number" and id>=9 and id<=13 then
-		local level=W.frame(f,s*.57,s*.68,s*.44,s*.32,W.deep,5)
+	if type(id)=="number" and id>=9 and id<=13 and s>=48 then
+		local w,h=math.min(48,s*.44),math.min(30,s*.32)
+		local level=W.frame(f,s-w,s-h,w,h,W.deep,5)
 		W.line(level,tint or W.hot,2)
-		W.label(level,"N"..(id-8),0,0,s*.44,s*.32,16,W.paper,W.black,true)
+		W.label(level,"N"..(id-8),0,0,w,h,18,W.paper,W.black,true)
 	end
 	return f
 end
@@ -219,25 +234,19 @@ function W.rivets(frame,inset,size)
 		W.make("UIGradient",r,{Rotation=45,Color=ColorSequence.new(Color3.new(1,1,1),Color3.fromRGB(110,116,124))})
 	end
 end
--- Moldura de aço azulado com reflexão e dois filetes de luz.
+W.fx=require(script.Parent:WaitForChild("Metal"))(W,casing)
 function W.plate(frame,accent)
-	local color=accent or W.ice
-	W.shade(frame,hex("FFFFFF"),hex("9CB3D8"),68)
-	W.line(frame,W.edge,2)
-	local rim=W.frame(frame,12,0,0,3,color,2)
-	rim.Size=UDim2.new(1,-24,0,3)
-	W.make("UIGradient",rim,{Transparency=NumberSequence.new(0,.97)})
+	W.fx.case(frame,accent or W.ice)
 	return frame
 end
--- Abertura de painel: fundo escurece e a chapa cresce 6%.
 function W.reveal(backdrop,targetTransparency,scaler,targetScale)
 	if backdrop then
 		backdrop.BackgroundTransparency=1
 		W.animate(backdrop,.15,{BackgroundTransparency=targetTransparency})
 	end
 	if scaler then
-		scaler.Scale=targetScale*.94
-		W.animate(scaler,.15,{Scale=targetScale})
+		scaler.Scale=targetScale
+		W.fx.dock(scaler.Parent,W.ice)
 	end
 end
 return W

@@ -17,128 +17,168 @@ local function hit(p,id,x,y,w,h,fn)
 	b.Name=id
 	b.AnchorPoint=Vector2.new(.5,.5)
 	b.Position=UDim2.fromOffset(x+w*.5,y+h*.5)
-	if motion then Badge.motion(b) end
+	if motion and W.fx.motion() then Badge.motion(b) end
 	return b
 end
--- Fundo em três camadas. O relevo não interfere na área de toque.
+-- O ressalto e a lente seguem o botão, mas preservam o retângulo de toque.
 local function tile(b,w,h,base,trim)
-	F(b,0,0,w,h,black,12)
-	local shell=F(b,0,0,w,h-5,trim,11)
-	W.shade(shell,white,H("7195C6"))
-	local top=F(b,3,3,w-6,h-11,base,9)
-	if base==gold then W.enamel(top) else W.shade(top,white,H("8298C9"),70) end
-	W.screenPrint(top,4,4,w-14,h-19,black,.27)
+	W.fx.key(b,base,trim,h)
+	local v=W.frame(b,0,0,0,0)
+	v.Size=UDim2.fromScale(1,1)
+	v.ZIndex=0
+	W.screenPrint(v,8,6,w-16,h-17,black,.26)
+	if base==gold then W.fx.live(b,H("FFF6B5")) end
+	b.MouseButton1Down:Connect(function() W.fx.weld(b,UDim2.fromScale(.5,.6),trim,.64) end)
+	b.SelectionGained:Connect(function() W.fx.glint(b,trim) end)
 end
-local function tab(parent,name,x,y,w,h,label,col,fn)
-	local primary=name=="Jogar"
-	local b=hit(parent,name,x,y,w,h,fn)
-	local base=primary and gold or (name=="PvP" and H("77354F") or H("16548D"))
-	tile(b,w,h,base,primary and H("FFF2A5") or col)
-	local side=math.floor(math.min(h*1.06,w*(primary and .35 or .36)))
-	local show=primary or w>=96
-	local start=5
-	if show then
-		local art=primary and "Fist" or (name=="PvP" and "Duel" or "Cup")
-		local icon=W.icon(b,art,2,(h-side)/2-5,side)
-		icon.Name="Icone"..name
-		icon.Rotation=primary and -10 or 5
-		start=side+3
+local function playButton(parent,x,y,w,h,fn)
+	local b=hit(parent,"Jogar",x,y,w,h,fn)
+	tile(b,w,h,gold,H("FFF2A5"))
+	local side=math.floor(math.min(h*1.1,w*.38))
+	W.fx.hub(b,side*.5,h*.46,side*1.21)
+	local icon=W.icon(b,"Piston",side*.06,(h-side)/2-4,side*.89)
+	icon.Name,icon.Rotation="IconeJogar",-10
+	L(b,"JOGAR",side+8,2,w-side-28,h-9,math.floor(h*.61),black,W.title,true).Name="LegendaJogar"
+	W.stripes(b,w-22,h*.32,10,W.rust)
+	if not Input.TouchEnabled and w>=200 then
+		local cap=F(b,w-40,-6,31,24,black,4)
+		W.line(cap,gold)
+		L(cap,gamepad() and "Y" or "3",1,0,29,24,18,gold,W.code,true)
 	end
-	local size=primary and h*.57 or h*.45
-	local text=L(b,label,start,2,w-start-(primary and 20 or 5),h-9,size,primary and black or white,W.title,true)
-	text.Name="Legenda"..name
-	if primary then W.stripes(b,w-22,h*.32,10,W.rust) end
 	return b
 end
-local function railButton(parent,name,x,y,w,h,fn)
-	local b=hit(parent,name,x,y,w,h,fn)
-	local inventory=name=="Inventário"
-	tile(b,w,h,inventory and H("11729A") or graph,inventory and cyan or edge)
-	local side=math.min(h*.90,w*.84)
-	local art=W.icon(b,inventory and "Case" or "Gear",(w-side)/2,(h-side)/2-2,side)
-	art.Name="Icone"..name
+
+local buttons={
+	["Robôs"]={"Helmet","Robots",H("155586"),cyan},
+	["Inventário"]={"Crate","Tools",H("11729A"),cyan},
+	Loja={"Shovel","Store",H("734126"),gold},
+	["Missões"]={"Belt","Missions",H("8D3042"),H("FF8991")},
+	Ranking={"Cup","Ranking",H("3C4168"),gold},
+	Mais={"Gear","More",graph,edge},
+	Ajustes={"Gear","Settings",graph,edge},
+}
+local function shortcut(parent,id,x,y,w,h,mobile,open)
+	local theme=buttons[id]
+	local b=hit(parent,id,x,y,w,h,function() open(theme[2]) end)
+	tile(b,w,h,theme[3],theme[4])
+	local gear=theme[1]=="Gear"
+	local bottom=id=="Ajustes" and 0 or (mobile and 20 or 26)
+	local side=math.floor(math.min(w*.88,h-bottom-7))
+	local art=W.icon(b,theme[1],math.floor((w-side)/2),math.floor((h-bottom-side)/2)-3,side)
+	art.Name="Icone"..id
+	if gear then W.fx.spin(art,9) end
+	if bottom>0 then
+		local label=mobile and id=="Inventário" and "Itens" or id
+		local tag=L(b,label,3,h-bottom-4,w-6,bottom,mobile and 14 or 17,white,W.black,true)
+		tag.Name,tag.TextStrokeTransparency="Legenda"..id,.36
+	end
+	if not mobile and (id=="Inventário" or id=="Ranking") then
+		local cap=F(b,id=="Ranking" and -4 or w-18,0,22,20,black,4)
+		W.line(cap,theme[4])
+		local bag=id=="Inventário"
+		L(cap,gamepad() and (bag and "↓" or "↑") or (bag and "B" or "R"),0,0,22,20,15,white,W.code,true)
+	end
 	return b
 end
--- Um único alvo de toque para as duas linhas, com a carga logo abaixo da sucata.
-local function balance(parent,width,compact,margin,n,cap,credits,counter,open)
-	local w=compact and 118 or 136
-	local h=compact and 74 or 96
-	local top=compact and 5 or 8
-	local bar=hit(parent,"Saldo",width-w-margin,top,w,h,open)
-	local body=F(bar,0,0,w,h,W.ink,11)
+
+-- Área livre da barra do Roblox. Se não couber, desça para a área segura do jogo.
+local function balance(parent,rail,width,small,n,cap,credits,counter,open)
+	local w=math.min(width-16,small and math.clamp(width-280,188,232) or 310)
+	local h=small and 46 or 62
+	local top=small and 9 or 14
+	local left,right=math.min(164,width*.22),width-6
+	local free=Gui.TopbarInset
+	if free and free.Width>0 then
+		left=math.max(0,free.Min.X-rail.AbsolutePosition.X)+6
+		right=math.min(width,free.Max.X-rail.AbsolutePosition.X)-6
+	end
+	local below=right-left<w or width<452
+	if below then left,right=0,width end
+	local x=math.clamp(math.floor((width-w)/2),left,math.max(left,right-w))
+	local bar=hit(below and parent or rail,"Saldo",x,top,w,h,function() open("Tools") end)
+	local body=F(bar,0,0,w,h,W.ink,9)
 	W.plate(body,cyan)
-	W.screenPrint(body,3,4,w-6,h-8,W.blue,.2)
-	local pad=compact and 6 or 9
-	local icon=compact and 25 or 35
-	local start=pad+icon+5
-	local span=w-start-pad
-	local split=compact and 41 or 53
-	local fs=compact and 17 or 20
-	R.icon(bar,6,pad,4,icon)
-	local amount=L(bar,"",start,3,span,compact and 25 or 33,fs,white,W.code)
+	W.screenPrint(body,3,4,w-6,h-8,W.blue,.26)
+	local pad=small and 8 or 13
+	local icon=small and 25 or 35
+	local split=math.floor(w*.5)
+	local fs=small and 17 or 22
+	local thick=small and 5 or 7
+	local y=h-thick-(small and 5 or 7)
+	local offset=pad+icon+3
+	R.icon(bar,0,pad,math.floor((y-icon)/2),icon)
+	local value=L(bar,"",offset,2,split-offset-4,y-4,fs,gold,W.code,true)
+	value.Name="TotalCreditos"
+	counter("credits",value,credits)
+	F(bar,split,7,2,y-13,graph).Rotation=12
+	R.icon(bar,6,split+pad,math.floor((y-icon)/2),icon)
+	local amount=L(bar,"",split+offset,2,w-split-offset-pad,y-4,fs,white,W.code,true)
 	amount.Name="TotalSucata"
 	counter("scrap",amount,n)
-	local thick=compact and 5 or 6
 	local track=w-2*pad
-	local y=split-thick-(compact and 5 or 7)
 	F(bar,pad,y,track,thick,W.metal,3).Name="Trilho"
 	if n>0 then
 		F(bar,pad,y,math.max(thick,track*math.min(1,n/cap)),thick,n>=cap and red or cyan,3).Name="Carga"
 	end
-	F(bar,pad,split,track,1,W.steel)
-	R.icon(bar,0,pad,split+math.floor((h-split-icon)/2),icon)
-	local value=L(bar,"",start,split,span,h-split,fs,W.hot,W.code)
-	value.Name="TotalCreditos"
-	counter("credits",value,credits)
-	return h+top
+	for i=1,11 do F(bar,pad+math.floor(track*i/12),y,2,thick,W.ink).Rotation=17 end
+	return bar,below and h+top or math.max(0,h+top-(parent.AbsolutePosition.Y-rail.AbsolutePosition.Y)),x
 end
+
 function HUD.draw(parent,rail,size,jump,n,cap,credits,counter,open,duel)
 	local sw,sh=size.X,size.Y
-	local compact=sh<480 or sw<840
-	local margin=compact and 7 or 12
-	local bottom=balance(rail,sw,compact,margin,n,cap,credits,counter,function() open("Tools") end)
-	local rh=compact and 44 or 66
-	local rw=compact and 54 or 79
-	local rx,ry=sw-margin-rw,bottom+8
-	-- Em telas muito baixas, preserve a área de toque do pulo à direita.
-	local across=jump and ry+rh*2+10>jump.y
-	local right=sw-margin
-	if across and ry+rh+4>jump.y then right=math.min(right,jump.x-8) end
-	local bag=railButton(rail,"Inventário",across and right-2*rw-6 or rx,ry,rw,rh,function() open("Tools") end)
-	local gear=railButton(rail,"Ajustes",across and right-rw or rx,across and ry or ry+rh+6,rw,rh,function() open("Settings") end)
-	local available=sw-2*margin
+	local mobile=jump and true or sw<720 or sh<420
+	local margin=mobile and 8 or 17
+	local bar,bottom,barX=balance(parent,rail,sw,mobile,n,cap,credits,counter,open)
+	local h=mobile and math.clamp(math.floor(sh*.20),52,72) or math.clamp(math.floor(sh*.122),76,99)
+	if jump then h=math.max(44,math.min(h,math.floor((math.min(sh-108,jump.y)-16)/2))) end
+	local w=mobile and h+6 or math.max(96,h+11)
+	local gap=mobile and 6 or 11
+	local step=h+gap
+	local right=sw-margin-w
+	local top=math.floor((sh-3*step+gap)*.5)
+	if mobile then
+		top=math.clamp(math.floor(sh*.055),7,34)
+		if jump then top=math.max(3,math.min(top,jump.y-2*step,sh-2*step-(sh<500 and 108 or 198))) end
+		if barX<2*w+2*gap+margin then top=math.max(top,bottom+gap) end
+	end
+	local function add(id,x,y) return shortcut(parent,id,x,y,w,h,mobile,open) end
+	local robot=add("Robôs",margin,top)
+	local bag=add("Inventário",mobile and margin+w+gap or margin,mobile and top or top+step)
+	local store=add("Loja",margin,top+(mobile and step or 2*step))
+	local quests=add("Missões",right,top)
+	local across=jump and top+step+h+4>jump.y
+	local side=add(mobile and "Mais" or "Ranking",across and right-w-gap or right,across and top or top+step)
+	local settings
+	if not mobile then settings=shortcut(parent,"Ajustes",sw-margin-62,sh-margin-57,62,57,false,open) end
+
+	local main=mobile and math.clamp(math.floor(sw*.255),152,217) or math.clamp(math.floor(sw*.19),232,286)
+	local tall=mobile and math.clamp(math.floor(sh*.175),48,63) or math.clamp(math.floor(sh*.116),68,87)
+	local base=sh-margin-3
 	if jump then
-		-- Reserva espaço simétrico para o analógico e para o pulo em paisagem.
-		available=math.min(available,sw*.64,2*(jump.x-sw/2-10))
+		local room=2*math.min(sw*.5-113,jump.x-sw*.5-10)
+		if room<144 then base=math.min(base,jump.y-9,sh-113) else main=math.min(main,room) end
 	end
-	local gap=compact and 8 or 12
-	local lift=compact and 1 or 2
-	local maxW=compact and 378 or 590
-	local raised=jump and available<252
-	if raised then available=sw-2*margin end
-	local total=math.min(maxW,available)
-	local main=math.floor(total*.396)
-	local wing=math.floor((total-main-2*gap)/2)
-	local center=math.floor((sw-main)/2)
-	local h=compact and 49 or 78
-	local smallH=compact and 44 or 64
-	local base=sh-margin-4
-	if raised then base=math.min(base,jump.y-9) end
-	local y=base-h-lift
-	local career=tab(parent,"Carreira",center-gap-wing,base-smallH,wing,smallH,"CARREIRA",cyan,function() duel("Campaign") end)
-	local play=tab(parent,"Jogar",center,y,main,h,"JOGAR",gold,function() duel("Home") end)
-	local pvp=tab(parent,"PvP",center+main+gap,base-smallH,wing,smallH,"PvP",red,function() duel("PvP") end)
-	play.NextSelectionLeft,play.NextSelectionRight=career,pvp
-	career.NextSelectionRight,pvp.NextSelectionLeft=play,play
-	gear.NextSelectionDown,pvp.NextSelectionUp=pvp,gear
+	local y=base-tall
+	local play=playButton(parent,math.floor((sw-main)/2),y,main,tall,function() duel("Home") end)
+	play.NextSelectionLeft,play.NextSelectionRight,play.NextSelectionUp=store,settings or side,bar
+	bar.NextSelectionLeft,bar.NextSelectionRight,bar.NextSelectionDown=robot,quests,play
+	robot.NextSelectionUp,quests.NextSelectionUp=bar,bar
+	quests.NextSelectionDown,side.NextSelectionUp,side.NextSelectionDown=side,quests,settings or play
+	store.NextSelectionDown,store.NextSelectionRight=play,play
+	robot.NextSelectionDown,store.NextSelectionUp=mobile and store or bag,mobile and robot or bag
+	bag.NextSelectionDown,bag.NextSelectionRight=store,quests
 	if across then
-		bag.NextSelectionRight,gear.NextSelectionLeft=gear,bag
-		bag.NextSelectionDown=play
-	else
-		bag.NextSelectionDown,gear.NextSelectionUp=gear,bag
+		quests.NextSelectionLeft,side.NextSelectionRight=side,quests
+		side.NextSelectionUp,quests.NextSelectionDown=bar,play
 	end
-	local hintW=math.min(256,sw-2*(margin+rw+10))
-	return math.floor((sw-hintW)/2),y-(compact and 45 or 58),hintW,bottom
+	if mobile then
+		robot.NextSelectionRight,bag.NextSelectionLeft,bag.NextSelectionUp=bag,robot,bar
+	else
+		bag.NextSelectionUp=robot
+		settings.NextSelectionUp,settings.NextSelectionLeft=side,play
+	end
+	local hintW=math.min(256,sw-2*(margin+10))
+	return math.floor((sw-hintW)/2),y-(mobile and 46 or 55),hintW,bottom
 end
 
 function HUD.clear()
@@ -155,7 +195,7 @@ function HUD.settings(gui,refresh,close,rank)
 	p.Position,p.AnchorPoint=UDim2.fromScale(.5,.5),Vector2.new(.5,.5)
 	W.make("UIScale",p,{Scale=math.min(1.3,(sz.X-14)/414,(sz.Y-14)/289)})
 	W.plate(p,cyan)
-	W.icon(p,"Gear",14,10,45)
+	W.fx.spin(W.icon(p,"Gear",14,10,45),14)
 	L(p,"CONFIGURAÇÕES",70,12,229,44,26,white,W.black)
 	W.button(p,"Sair",313,10,82,52,W.red,close).Name="FecharAjustes"
 	local function toggle(key,txt,y,active,fn)
@@ -167,7 +207,7 @@ function HUD.settings(gui,refresh,close,rank)
 		L(b,active and "SIM" or "NÃO",241,0,51,55,15,active and cyan or W.dim,W.code,true)
 		return b
 	end
-	local first=toggle("Movimento","Animações da HUD",72,motion,function() motion=not motion end)
+	local first=toggle("Movimento","Animações da HUD",72,motion,function() motion=not motion W.fx.set(motion) end)
 	toggle("Auto","Giro automático na Montagem",137,auto,function() auto=not auto Assembly.setAuto(auto) end)
 	W.button(p,"Ver classificação",18,209,378,57,gold,rank,black).Name="Ranking"
 	if gamepad() then Gui.SelectedObject=first end
