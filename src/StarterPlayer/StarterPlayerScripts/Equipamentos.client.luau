@@ -97,6 +97,9 @@ local function finish(part,shine)
 	end
 	return part
 end
+-- Teto do pacote local, em MB. O cliente tem cerca de 78 MB para malhas criadas em jogo; Ferro
+-- Velho e robôs de combate têm prioridade. Os assets publicados não entram nessa conta.
+local QUOTA,COST,spent=8,.0005,0
 -- Molde: lista de {parte, osso, deslocamento}. As cópias compartilham malha e mapas.
 local function mold(key)
 	local data=library[key]
@@ -113,6 +116,10 @@ local function mold(key)
 	end
 	-- O pacote local usa sempre a malha econômica; a malha cheia fica para os assets publicados.
 	local lean=data.leve
+	local weight=0
+	for _,p in lean or data.partes do weight+=p[4]*COST end
+	assert(spent+weight<=QUOTA,"reservado aos robôs")
+	spent+=weight
 	local buf=read(lean and key.."Leve" or key)
 	local u16=buffer.readu16
 	local list={}
@@ -233,11 +240,16 @@ end
 
 ---------------------------------------------------------------- peças do jogo em exposição
 local slots={"Head","Torso","Core","LeftArm","RightArm","LeftLeg","RightLeg"}
-local palette={rgb(150,34,30),rgb(38,110,190),rgb(196,150,40),rgb(120,126,132)}
-local function piece(key,tier,color,style,fit)
+local slow=false -- sem memória para a carenagem: não espera de novo a cada peça
+local function piece(key,tier,style,fit)
 	local parts={}
 	for _,s in slots do parts[s]=tier end
-	local m=Robot.piece(scene,{style=style,color=color,number=9,decal=1,parts=parts},key)
+	-- Cada cor de robô ocupa outra malha inteira no cliente: as peças expostas usam a cor padrão,
+	-- compartilhada, e só são medidas depois que a carenagem chega.
+	local m=Robot.piece(scene,{style=style,number=9,decal=1,parts=parts},key)
+	local limit=os.clock()+8
+	while not m:GetAttribute("Malha") and os.clock()<limit and not slow do task.wait(.1) end
+	slow=not m:GetAttribute("Malha")
 	local e=m:GetExtentsSize()
 	m:ScaleTo(math.min(fit.Y/e.Y,fit.X/math.max(e.X,e.Z)))
 	local item={model=m,list={}}
@@ -265,19 +277,19 @@ local function exhibit()
 	for _,z in {-9.4,-1.1} do for s,y in {2.09,4.4,6.65} do for k=-1,1 do
 		i+=1
 		if (i+s)%2==0 and not (light and i%4==1) then
-			local it=piece(({"LeftArm","Head","RightLeg","Torso","Core","RightArm","LeftLeg"})[(i-1)%7+1],(i-1)%5+1,palette[i%4+1],i%3+1,V(2.1,1.75,0))
+			local it=piece(({"LeftArm","Head","RightLeg","Torso","Core","RightArm","LeftLeg"})[(i-1)%7+1],(i-1)%5+1,i%3+1,V(2.1,1.75,0))
 			shift(it,base*F(27,0,z)*Y(-90)*F(k*2.45,y+it.size.Y/2,-.1)*Y(-14*k))
 			breathe()
 		end
 	end end end
 	for n,key in {"Head","RightArm","Core"} do
-		local it=piece(key,3,palette[2],1,V(1.15,1.05,0))
+		local it=piece(key,3,1,V(1.15,1.05,0))
 		for _,q in it.list do q[1].Material,q[1].Color,q[1].Transparency=Enum.Material.Neon,rgb(70,190,230),.84 end
 		holo[n]=it
 		if light then break end
 	end
-	cargo=piece("RightArm",2,palette[1],1,V(1.5,.95,0))
-	printed=piece("Core",3,palette[3],1,V(1.9,1.2,0))
+	cargo=piece("RightArm",2,1,V(1.5,.95,0))
+	printed=piece("Core",3,1,V(1.9,1.2,0))
 	flush()
 end
 
@@ -292,6 +304,9 @@ local function portrait(model)
 	until workspace.CurrentCamera.CameraType~=Enum.CameraType.Scriptable
 	local root=model.PrimaryPart
 	if not root or (root.Position-V(600,1,-3)).Magnitude>1 then return end
+	local wait=os.clock()+8
+	while not model:GetAttribute("Malha") and os.clock()<wait do task.wait(.1) end
+	if not model.Parent then return end
 	local copy=model:Clone()
 	copy.Name="Exposição"
 	for _,o in copy:GetDescendants() do
@@ -654,7 +669,7 @@ for _,o in shop:GetDescendants() do
 	if key then reserves[key]=reserves[key] or {} table.insert(reserves[key],o) end
 end
 local started=os.clock()
-local failures=0
+local failures,kept=0,0
 local function install(key)
 	local ok,err=pcall(function()
 		local list=mold(key)
@@ -671,8 +686,11 @@ local function install(key)
 			end
 		end
 	else
-		failures+=1
-		warn("Equipamento indisponível "..key..": "..tostring(err))
+		if tostring(err):find("reservado aos robôs",1,true) then kept+=1
+		else
+			failures+=1
+			warn("Equipamento indisponível "..key..": "..tostring(err))
+		end
 	end
 	task.wait()
 	clock=os.clock()
@@ -722,14 +740,19 @@ local limit=os.clock()+45
 while yard and not yard:GetAttribute("FundicaoPronta") and os.clock()<limit do task.wait(.2) end
 clock=os.clock()
 started=clock
-local order={"Plataforma","Braco","Piso","Empena","Vao","Portico","Vitrine","Teto","Claraboia","Anel","Bancada","Auxiliar","Loja",
-	"Fabrica","Cabecote","Totem","Anelteto","Ferr1","Ferr2","Ferr3","Porta","Armario","Carrinho","Cabos"}
+local order={"Plataforma","Braco","Auxiliar","Vitrine","Piso","Totem","Cabecote","Empena","Vao","Portico","Teto","Claraboia","Anel",
+	"Bancada","Loja","Fabrica","Anelteto","Ferr1","Ferr2","Ferr3","Porta","Armario","Carrinho","Cabos"}
 for _,key in order do install(key) end
 glasswork()
-local ok,err=pcall(exhibit)
-if not ok then warn("Exposição da oficina: "..tostring(err)) end
+-- As peças da loja pedem a carenagem de um robô: só entram quando a oficina não disputa memória.
+if published then
+	local ok,err=pcall(exhibit)
+	if not ok then warn("Exposição da oficina: "..tostring(err)) end
+end
 for _,key in order do
 	if not bare[key] then continue end
+	if not published and spent+library[key].cor^2*4e-6>QUOTA then bare[key]=nil continue end
+	spent+=library[key].cor^2*4e-6
 	local mark=#held
 	local done,result=pcall(surface,key,library[key],light)
 	if not done and not light then
@@ -750,5 +773,7 @@ for _,key in order do
 end
 scene:SetAttribute("Modo",light and "leve" or "completo")
 scene:SetAttribute("Falhas",failures)
+scene:SetAttribute("Reservas",kept)
+scene:SetAttribute("Origem",published and "publicados" or "pacote local")
 scene:SetAttribute("Segundos",math.floor((os.clock()-started)*10)/10)
 shop:SetAttribute("EquipamentosProntos",true)
