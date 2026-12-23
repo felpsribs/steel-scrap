@@ -11,7 +11,7 @@ local function loadFile(path)
 	return luau.load(fs.readFile("src/"..path..".luau"),{environment=env,debugName=path})()
 end
 local C=loadFile("ReplicatedStorage/Steel/Config")
-local data={shovel=1,credits=45,trophies=0,scrap={0,0,0,0,0},name=1,paint=1,number=7,decal=1,style=1,parts={},bag={}}
+local data={shovel=1,credits=45,trophies=0,scrap={0,0,0,0,0},name=1,paint=1,number=7,decal=1,robot="Rebite",garage={},parts={},bag={}}
 for _,s in C.Slots do data.parts[s.key]=1 data.bag[s.key]={1,0,0,0,0} end
 data.elo=C.PvP.initial
 data.pvpWins,data.pvpLosses,data.campaignWins,data.campaignLosses=0,0,0,0
@@ -108,7 +108,7 @@ local remote={OnClientEvent=event()}
 local strikes,digs={},{}
 function remote:FireServer(kind,...)
 	assert(kind~="Station" and kind~="Travel","Atalho de viagem ativo")
-	if kind=="Craft" or kind=="ApplyBuild" or kind=="Rename" or kind=="ForgeModel" or kind=="MountModel" or kind=="Travel" or kind=="Fight" or kind=="Customize" then self.request={kind,...} end
+	if kind=="BuyRobot" or kind=="EquipRobot" or kind=="Craft" or kind=="ApplyBuild" or kind=="Rename" or kind=="ForgeModel" or kind=="MountModel" or kind=="Travel" or kind=="Fight" or kind=="Customize" then self.request={kind,...} end
 	if kind=="Cavar" then table.insert(digs,...) end
 	if kind=="QTE" then table.insert(strikes,{...}) end
 	if kind=="Ready" then self.entries=(self.entries or 0)+1 end
@@ -789,13 +789,29 @@ press("Cor2")
 press("Aba3")
 frame()
 assert(remote.preview==1)
+press("Aba4")
+press("RobotOnix")
+local saldo=data.credits
+data.credits=0
+press("RobotRessaca")
+remote.request=nil
+press("AcaoRobo")
+assert(not remote.request)
+data.credits=900
+press("RobotOnix")
+press("AcaoRobo")
+assert(not remote.request)
+press("AcaoRobo")
+assert(remote.request[1]=="BuyRobot" and remote.request[2]=="Onix")
+data.credits=saldo
+press("Aba3")
 press("poseNext")
 frame()
 assert(remote.preview==2 and not data.pose)
 press("Aplicar")
 assert(remote.request[1]=="ApplyBuild")
 local draft=remote.request[2]
-assert(draft.pose==2 and draft.paint==2 and draft.models.LeftArm=="Broca")
+assert(draft.pose==2 and draft.paint==2 and draft.models.LeftArm=="Broca" and draft.robot=="Rebite")
 remote.request=nil
 press("Restaurar")
 press("Aplicar")

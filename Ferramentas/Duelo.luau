@@ -105,16 +105,34 @@ local function update(phase,deadline)
 end
 update("Intro",8.55)
 assert(cam.CameraType==r.Enum.CameraType.Scriptable and text("ENTRADA"))
+local curtain=gui:FindFirstChild("CorteEntrada",true)
+local lights=world.LutadoresLocais
+assert(curtain and curtain.BackgroundTransparency<.01)
+time=1.8 render(.016)
+assert(curtain.BackgroundTransparency==1 and lights.PrincipalEntrada.Light.Brightness>1)
+local firstLight=lights.RecorteEntrada.Light.Color
+assert(firstLight.B>firstLight.R)
 time=3.5 render(.016)
 assert(text("Sobrecarga"))
+time=4.5 render(.016)
+assert(curtain.BackgroundTransparency<.01)
 time=7.7 render(.016)
 assert(text("Guarda de aço"))
+local secondLight=lights.RecorteEntrada.Light.Color
+assert(secondLight.R>secondLight.B)
 command=nil
 press("J")
 assert(not command)
 time=8.56 update("Count",10.86)
 assert(not gui:FindFirstChild("RodaEmotes",true).Visible and text("PRIMEIRO A 3") and text("0%%"))
+assert(not lights:FindFirstChild("PrincipalEntrada") and not lights:FindFirstChild("RecorteEntrada"))
+time=9.25 render(.016)
+assert(not gui:FindFirstChild("CorteEntrada",true) and cam.FocoNoRingue.InFocusRadius==10)
+time=10.85 render(.016)
+local startShot=cam.CFrame
 time=11 update("Fight",56)
+assert((startShot.Position-cam.CFrame.Position).Magnitude<.001)
+print("PASS | Entrada com recortes azul e vermelho, corte coberto, limpeza da luz e chegada ao ombro")
 -- O placar por quedas mantém o retorno visual do dano e da carga da suprema.
 local meter=text("^0%%$").Parent
 assert(meter:FindFirstChild("cog"))
@@ -277,6 +295,37 @@ print("PASS | Saída central, quatro emotes por X, toque e controle, recuperaç�
 print("PASS | Guarda em 100% e 63%, esquiva durante a defesa, recuperação por teclado, controle e botão")
 local View=modules.BoxingView
 local origin=r.Vector3.new(1200,3,0)
+for _,fps in {30,60,120} do
+ for _,pause in {.019,.031,.057,.08} do
+  local scene={freezeAt=1,pause=pause}
+  local last=1
+  for i=0,fps do
+   local t=1+i/fps
+   local vt=View.clock(scene,t)
+   assert(vt>=last-.000001 and vt<=t)
+   if t<=1+pause then assert(math.abs(vt-1)<.000001) end
+   last=vt
+  end
+  assert(last==2 and not scene.freezeAt)
+ end
+end
+for _,size in {{800,360},{874,402},{1180,820},{1920,1080},{1288,646},{390,844}} do
+ local screen=r.Vector2.new(size[1],size[2])
+ for side=1,2 do
+  local scene={state={phase="Count"},side=side,presenting=1,pos={modules.Ring.origin(1),modules.Ring.origin(2)}}
+  local previous
+  for j=0,138 do
+   local view,focus=View.shot(scene,origin,screen,1/60,j/60)
+   if previous then assert((view.Position-previous.Position).Magnitude<.55) end
+   assert((focus-view.Position).Magnitude>6)
+   previous=view
+  end
+  scene.state.phase="Fight"
+  local shoulder=View.shot(scene,origin,screen,1/60,0)
+  assert((previous.Position-shoulder.Position).Magnitude<.001)
+ end
+end
+print("PASS | Pausa sem salto no relógio e passagem para o combate em seis formatos de tela")
 local n=0
 for _,size in {r.Vector2.new(1280,720),r.Vector2.new(812,375),r.Vector2.new(390,844)} do
  for side=1,2 do
@@ -331,6 +380,43 @@ for _,watching in {false,true} do
  B.receive({kind="Exit"})
 end
 print("PASS | 24 cordas visíveis, emotes, contagem pública de 1 a 10 e cronômetro privado")
+-- O último DOWN pode durar dez segundos antes de ser confirmado.
+-- Quem assiste de qualquer canto deve ver o mesmo vencedor no mesmo tempo.
+local pose=modules.Robot.pose
+local calls={}
+modules.Robot.pose=function(model,action,t,...)
+ table.insert(calls,{action,t})
+ return pose(model,action,t,...)
+end
+for _,winner in {1,2,0} do
+ B.receive({kind="Start",a=a,b=b,side=1,pvp=true,watching=true})
+ local x,y=table.clone(state),table.clone(state)
+ x.pos,y.pos=modules.Ring.origin(1),modules.Ring.origin(2)
+ x.dir,y.dir=r.Vector3.zero,r.Vector3.zero
+ local start=time
+ if winner==2 then x.hp,x.action,x.start,x.finish=0,"KO",start-11,start-10 end
+ local result={kind="State",match=1,at=start,round=1,phase="End",final=true,a=x,b=y,
+  decision=winner==2 and "K.O.!" or winner==1 and "POR PONTOS" or "EMPATE",
+  winner=winner~=0 and winner or nil,untilTime=start+C.Combat.finish}
+ B.receive(result)
+ for _,p in {-.1,.1,.5,.99} do
+  time=start+C.Combat.fallTime+p*(C.Combat.finish-C.Combat.fallTime)
+  table.clear(calls)
+  render(1/60)
+  local show=p>0 and winner~=0
+  assert(gui:FindFirstChild("Contagem",true).Visible==not show)
+  assert(#calls==2)
+  for i,call in calls do
+   if show and i==winner then
+    assert(call[1]=="Victory" and math.abs(call[2]-p)<.001)
+    assert((cam.Focus.Position-origin-result[i==1 and "a" or "b"].pos).Magnitude<6)
+   else assert(call[1]~="Victory") end
+  end
+ end
+ B.receive({kind="Exit"})
+end
+modules.Robot.pose=pose
+print("PASS | Câmera e gesto do vencedor por pontos e contagem, empate sem comemoração")
 B.receive({kind="Start",a=a,b=b,side=1,pvp=true,watching=true})
 update("Intro",time+8.55)
 assert(text("01   /   AZUL") and not text("VOCÊ"))

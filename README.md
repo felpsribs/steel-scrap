@@ -2,6 +2,16 @@
 
 Abra **Steel Scrap.rbxl** no Roblox Studio e inicie com **F5**. Esta revisão da Etapa 5 Polimento usa a oficina real e mantém o escopo anterior à etapa 6. O kit inicial mantém Gancho, Martelo, Impulso, Arranque, Mira, Couraça e Dínamo comuns, 45 CR e a pá original.
 
+## Robôs da oficina
+
+[Rebite no Studio](Arte/Robos/Entrada.jpg) · [Coleção no Blender](Arte/Robos/Colecao.png) · [Modelos editáveis](Arte/Robos/Boxeadores.blend)
+
+O chassi inicial é **Rebite**, com visor em grade, luvas de bronze e turbina nas costas. Em **Oficina → Montagem → Visuais → Chassi / Skin**, escolha **Ressaca**, **Ônix**, **Centurião**, **Shogun**, **Fornalha** ou **Bastião** e selecione **Aplicar**. As seis skins ficam disponíveis desde o início. A primeira amostra em **Cores** recupera a pintura de fábrica do modelo. O antigo Padrão continua disponível como **Clássico**. Veloz, Pesado e Titã mantêm os números salvos. A troca preserva os atributos e o equipamento do jogador.
+
+Cada corpo usa 15 malhas rígidas de Blender ligadas aos motores de combate. A broca, a marreta e o pistão substituem a luva do lado equipado. O cliente monta as carenagens em sequência, compartilha cópias da mesma pintura e mantém a versão simplificada se faltar memória ou acesso a EditableMesh. As prévias de peças isoladas na Fabricação continuam mostrando o encaixe original.
+
+A modelagem seguiu as orientações de escala e pivôs do guia de malhas do RoDesigner. Para reproduzir os arquivos de arte, execute `blender -b --factory-startup -P Ferramentas/Boxeadores.py` na raiz. O comando sobrescreve a cena Blender, a prévia e os pacotes de malhas. Para incorporar os pacotes ao jogo, execute `lune run Ferramentas/Gerar`. A suíte `Robos` valida as faces, cores, articulações, índices salvos e atributos dos lutadores.
+
 ## Ferro Velho • Doca 09
 
 Em **F5 → Jogar**, o Quebra-Mar aparece apoiado no antebraço sobre a mesa de desmonte. Passe pela direita para alcançar a oficina de luzes ciano. Os lacres amarelos identificam as pilhas que aceitam escavação. O servidor continua validando distância, reserva, capacidade e entrega da coleta.
@@ -63,6 +73,10 @@ O Inventário traz o título e o botão **Sair** no próprio painel, acima dos m
 6. Abra **JOGAR** com o botão central, a tecla 3 ou Y no controle. Em **Campanha**, escolha Caldeira e clique em **Lutar**. Para enfrentar outra pessoa, selecione **PvP** e confirme em **Entrar na fila**.
 
 ### Combate
+
+Na entrada, a câmera acompanha cada robô até a pose e abre o plano para mostrar os dois cantos. A luz azul ou vermelha acompanha o robô pelo box. Os refletores da apresentação se apagam antes da contagem. Com a opção de movimento reduzido do Roblox, a câmera evita o giro de apresentação, os cortes da suprema e o tremor de impacto.
+
+O cliente combina a posição dos pés, do tronco e das luvas ao interromper um movimento. O servidor continua definindo o instante de contato. A ficha de entrada usa os tempos do guia Motion do RoDesigner, com 250 ms para entrar e 180 ms para sair.
 
 A câmera acompanha o adversário por cima do ombro direito. Use W e S para controlar a distância e A e D para circular. Quando seu robô cair, aperte **Espaço** repetidamente, pressione **A** no controle ou toque no painel **Levantar**. Você tem 10 segundos para encher a barra. O painel mostra o tempo restante e a segunda queda exige mais esforço. Segurar o botão conta uma vez. O adversário e os espectadores veem a contagem de 1 a 10, interrompida assim que o robô começa a levantar. Se o tempo acabar ou se você cair pela terceira vez, a luta termina por nocaute.
 
@@ -141,7 +155,7 @@ No Studio, o salvamento continua desligado por padrão. Use uma experiência de 
 
 ## Validação
 
-Consulte Resultados.txt para a execução local das 18 suítes com Lune 0.11.2. Elas incluem o fluxo de dois jogadores simulados, 64 combinações de montagem e chassi, oito poses, 100 lutas da campanha e 288 duelos simulados. As verificações cobrem os 19 conjuntos isolados, as duas interfaces, o zoom, a validação da montagem completa e os nomes. Os testes usam simulações de filtro, controle e recibos. A expulsão de SameID é esperada no teste de perfil aberto em duplicidade.
+Consulte Resultados.txt para a execução local das 19 suítes com Lune 0.11.2. Elas incluem o fluxo de dois jogadores simulados, 64 combinações de montagem e chassi, oito poses, 100 lutas da campanha e 288 duelos simulados. As verificações cobrem os 19 conjuntos isolados, as duas interfaces, o zoom, a validação da montagem completa e os nomes. Os testes usam simulações de filtro, controle e recibos. A expulsão de SameID é esperada no teste de perfil aberto em duplicidade.
 
 A suíte Duelo cobre o enquadramento dos dois jogadores, a câmera sob o telão e os cortes da suprema em três proporções de tela. A suíte Armas testa guarda, esquiva, contra-ataque, recuperação entre quedas e suprema. Cada confronto entre pares de braços tem 48 partidas com três estratégias e lados alternados. Os resultados em Resultados.txt servem de referência para ajustar o equilíbrio em partidas reais.
 

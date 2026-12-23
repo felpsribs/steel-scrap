@@ -644,7 +644,7 @@ function Fight.handle(player, action, param)
 		if room.phase~="Fight" or time>=room.deadline or type(param)~="table" or param.match~=room.id
 			or param.round~=room.round or type(param.id)~="number" or not C.Emotes[param.id] then return end
 		local f=room[room[1].player==player and 1 or 2]
-		if f.action~="Idle" or f.holding or (f.emoteAt and time-f.emoteAt<1.8) then return end
+		if f.action~="Idle" or f.holding or (f.emoteAt and time-f.emoteAt<C.EmoteDuration) then return end
 		f.emote,f.emoteAt=param.id,time
 		sync(room,time)
 		return

@@ -65,14 +65,42 @@ C.Poses = {
 }
 -- Quatro setores no sentido horário. A provocação é exclusiva da luta.
 C.Emotes = {C.Poses[1],C.Poses[2],C.Poses[3],{name="Pode vir",action="Beckon"}}
+C.EmoteDuration = 1.8
 C.Entrance = {walk=2.4, pose=1.65, lead=.45, countdown=2.3}
 function C.poseId(value)
 	return type(value)=="number" and C.Poses[value] and value or 1
 end
 C.Names = {"Rebite","Estopim","Trovão","Centelha","Grampo","Pavio","Forja","Catraca","Marreta","Curto","Dínamo","Ruptura"}
-C.Styles = {"Padrão","Veloz","Pesado","Titã"}
+-- Identificadores estáveis no perfil. A ordem da vitrine não altera a posse.
+C.RobotOrder={"Rebite","Ressaca","Onix","Centuriao","Shogun","Fornalha","Bastiao"}
+C.Robots={
+	Rebite={name="Rebite",rig=1,paint=rgb(179,188,194),price=0},
+	Ressaca={name="Ressaca",rig=4,paint=rgb(86,159,174),price=250},
+	Onix={name="Ônix",rig=1,paint=rgb(40,39,54),price=350},
+	Centuriao={name="Centurião",rig=2,paint=rgb(237,171,34),price=450},
+	Shogun={name="Shogun",rig=4,paint=rgb(73,66,162),price=550},
+	Fornalha={name="Fornalha",rig=4,paint=rgb(183,45,57),price=650},
+	Bastiao={name="Bastião",rig=3,paint=rgb(38,98,161),price=750},
+}
 C.Decals = {"Faixas","Cruz","Losango"}
 C.Paints = {rgb(236,95,32),rgb(21,179,189),rgb(248,189,43),rgb(205,48,55),rgb(135,93,216),rgb(215,225,221),rgb(55,153,85),rgb(48,61,79)}
+function C.paintColor(robot,paint)
+	return if paint==1 then (C.Robots[robot] or C.Robots.Rebite).paint else C.Paints[paint]
+end
+-- O servidor e a prévia da oficina começam com o mesmo kit.
+function C.starter(id)
+	local d={robot=id,paint=1,number=7,pose=1,decal=1,parts={},models={},bag={},forged={}}
+	for _,slot in C.Slots do
+		local key=slot.key
+		d.parts[key]=1
+		d.bag[key]={1,0,0,0,0}
+		if C.kind(key) then
+			d.forged[key]={}
+			d.models[key]="Base"
+		end
+	end
+	return d
+end
 -- O jogador já recebe todas as peças comuns. A refinaria sempre gera ao menos uma incomum.
 C.Recipe = {cost=5,price=12, odds={0,490,360,125,25}}
 C.Plans = {{cost=2,price=4},{cost=7,price=20},{cost=14,price=53},{cost=23,price=105},{cost=32,price=240}}
@@ -256,8 +284,11 @@ function C.stats(d)
 	}
 end
 function C.fighter(d)
-	return {pose=C.poseId(d.pose),name=(d.robotName or C.Names[d.name]).." #"..string.format("%02d",d.number),
-		spec={style=d.style,color=C.Paints[d.paint],number=d.number,decal=d.decal,parts=table.clone(d.parts),models=table.clone(d.models or {})},
+	local robot=C.Robots[d.robot] and d.robot or "Rebite"
+	local description=C.Robots[robot]
+	local name=d.robotName or (robot=="Rebite" and C.Names[d.name]) or description.name
+	return {pose=C.poseId(d.pose),name=name.." #"..string.format("%02d",d.number),
+		spec={style=description.rig,robot=robot,color=C.paintColor(robot,d.paint),number=d.number,decal=d.decal,parts=table.clone(d.parts),models=table.clone(d.models or {})},
 		stats=C.stats(d)}
 end
 -- Etapa 3. Parâmetros provisórios de classificação e busca, independentes dos troféus.
@@ -294,10 +325,11 @@ function C.rank(points)
 end
 function C.foe(i)
  local f=C.Foes[i]
+ local robot=({"Fornalha","Centuriao","Bastiao","Onix"})[i]
  local parts={}
  for _,slot in ipairs(C.Slots) do parts[slot.key]=f.tier end
  return {name=f.name,pose=C.poseId(1+i%#C.Poses),
   stats={hp=f.hp,damage=f.damage,defense=f.defense,speed=f.speed,energy=f.energy},
-  spec={style=f.style,color=Color3.fromHex(f.color),number=i*11,decal=1+i%3,parts=parts}}
+  spec={robot=robot,style=C.Robots[robot].rig,color=Color3.fromHex(f.color),number=i*11,decal=1+i%3,parts=parts}}
 end
 return C

@@ -120,7 +120,7 @@ function Forge.draw(gui,d,send,refresh)
 		return obj
 	end
 	local entry=C.Slots[slot]
-	local heading=detail~=nil and entry.name or (quality and "QUALIDADES" or "MODELOS")
+	local heading=C.Robots[d.robot or "Rebite"].name
 	local space=R.stock(strip,d,width,small,detail~=nil,heading)
 	if detail~=nil then
 		local spec,title,tag,desc,price,mats,has,ready=recipe(d,entry,detail)
@@ -176,7 +176,7 @@ function Forge.draw(gui,d,send,refresh)
 	end
 	page=math.min(page,pages)
 	local left=width-(pages>1 and 164 or 0)-(kind and 148 or 0)
-	local label=space>16 and entry.name or entry.name.."  •  "..(quality and "Qualidades" or "Modelos")
+	local label=space>16 and entry.name or heading.."  •  "..entry.name
 	local showHint=left>=454
 	L(strip,label,0,rowY,showHint and left-226 or left,45,21,gold,W.black)
 	if showHint then L(strip,"Em estoque / necessário",left-223,rowY,213,45,16,dim,W.bold,true) end

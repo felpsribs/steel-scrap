@@ -7,8 +7,34 @@ local function ease(x)
 	return x*x*(3-2*x)
 end
 
-function View.shot(s,center,size,dt,elapsed)
+-- Pausa apenas o intervalo que de fato caiu entre dois quadros. A pose
+-- recupera o atraso suavemente, sem pular o recuo em telas de 30 Hz.
+function View.clock(s,t)
+	local hit=s.freezeAt
+	if not hit then return t end
+	local dt=math.max(0,t-hit)
+	local pause=s.pause
+	local recover=ease((dt-pause)/(.09+pause*1.55))
+	if recover>=1 then s.freezeAt=nil return t end
+	return t-math.min(dt,pause)*(1-recover)
+end
+
+function View.shot(s,center,size,dt,elapsed,victory)
 	local data=s.state
+	if victory then
+		-- Corte após a queda. Deixa o adversário fora do eixo da lente
+		-- mesmo quando os dois terminam de pé na decisão por pontos.
+		local winner=data.winner
+		local base=center+s.pos[winner]
+		local front=(s.pos[3-winner]-s.pos[winner]).Unit
+		local side=front:Cross(Vector3.yAxis)
+		local arc=s.reduced and .5 or ease(victory/.84)
+		local angle=(data.a.hp>0 and data.b.hp>0 and 1.05 or .7)-.31*arc
+		local radius=math.max(12.6-1.1*arc,9/math.max(.35,size.X/math.max(1,size.Y)))
+		local eye=base+(front*math.cos(angle)+side*math.sin(angle))*radius+V(0,3.8-arc,0)
+		local focus=base+V(0,4.9+arc*.62,0)
+		return CFrame.lookAt(eye,focus),focus,57
+	end
 	local a=center+s.pos[s.side]
 	local b=center+s.pos[3-s.side]
 	local gap=(b-a).Magnitude
@@ -24,8 +50,24 @@ function View.shot(s,center,size,dt,elapsed)
 	local eye=a-axis*(9.8+far*1.4+narrow*6)+right*(9.5-far*1.3-narrow*3)+V(0,9.6+far*.5+narrow*3,0)
 	local focus=a:Lerp(b,.48+.20*far)+V(0,3.88+.56*far,0)
 	local fov=61+13*narrow
+	if data.phase=="Count" and s.presenting and not s.reduced then
+		-- Plano aberto de ambos os cantos que termina exatamente no ombro.
+		local blend=ease((elapsed-.09)/1.83)
+		local wide=center-axis*(9+17*narrow)+right*(22-13*narrow)+V(0,14.4,0)
+		eye=wide:Lerp(eye,blend)+right*(2.2*math.sin(blend*math.pi))
+		focus=(center+V(0,4,0)):Lerp(focus,blend)
+		fov+=(1-blend)*(6+8*narrow)
+	end
+	-- Filtra o deslocamento do corpo no avanço e no recuo. A mira dos
+	-- lutadores continua sendo a direção real calculada no ringue.
+	if data.phase=="Fight" and s.eye and (s.eye-eye).Magnitude<6 then
+		eye=s.eye:Lerp(eye,1-math.exp(-dt*24))
+		focus=s.focus:Lerp(focus,1-math.exp(-dt*32))
+	end
+	s.eye,s.focus=eye,focus
 	local view=CFrame.lookAt(eye,focus)
 	if data.phase=="Ultimate" then
+		if s.reduced then return view,focus,fov end
 		local p=center+s.pos[data.movie]
 		local q=center+s.pos[3-data.movie]
 		local front=(q-p).Unit
@@ -61,7 +103,7 @@ function View.shot(s,center,size,dt,elapsed)
 		local i=mine.hp<=0 and s.side or 3-s.side
 		local back=(s.pos[i]-s.pos[3-i]).Unit
 		local point=center+s.pos[i]+back*1.38+V(0,1,0)
-		local up=CFrame.Angles(0,elapsed*.078-.46,0):VectorToWorldSpace(back)
+		local up=CFrame.Angles(0,(s.reduced and 0 or elapsed*.078)-.46,0):VectorToWorldSpace(back)
 		local high=point+V(0,12.65-.13*math.min(elapsed,10),0)-up*1.45
 		local k=ease((elapsed-.34)/.82)
 		local down=i==1 and data.a or data.b

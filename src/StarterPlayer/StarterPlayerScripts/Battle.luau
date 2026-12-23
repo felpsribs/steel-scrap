@@ -274,21 +274,35 @@ local function drawCinema(s)
 			Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.05), NumberSequenceKeypoint.new(1, 1) }) })
 		table.insert(s.vignette, frame)
 	end
-	s.box, s.red = 0, 0
+	s.red = 0
 end
 
 local function drawIntro(s)
 	s.hud.Visible = false
-	s.blue,s.gold = aqua,amber
+	s.blue,s.rivalColor = aqua,red
+	s.reduced=not visual.motion()
+	-- Dois projetores locais. A luz ambiente da arena continua intacta.
+	local function spotlight(name,tint)
+		local mount=make("Part",s.bots,{Name=name,Anchored=true,Transparency=1,Size=V(.1,.1,.1),
+			CanCollide=false,CanTouch=false,CanQuery=false,CastShadow=false})
+		make("SpotLight",mount,{Name="Light",Face=Enum.NormalId.Front,Angle=86,
+			Color=tint,Range=17,Brightness=0,Shadows=false})
+		return mount
+	end
+	local cover=panel(s.layer,U(0,-80,0,-80),U(1,160,1,160),W.deep)
+	cover.Name,cover.ZIndex="CorteEntrada",12
+	local streak=visual.sprite(cover,"beam",U(.5,0,.5,0),U(.94,0,0,28),aqua,1)
+	s.show={key=spotlight("PrincipalEntrada",C("FFEDD5")),rim=spotlight("RecorteEntrada",aqua),
+		cover=cover,streak=streak,vents=s.vents,glint=visual.glint}
 	for _,bar in ipairs(s.bars) do
 		bar.Visible = true
 		bar.Size = U(1,240,.073,0)
 	end
-	s.box = .073
 	local plate = panel(s.layer,U(.045,0,.88,0),U(.30,0,.23,0),ink,5)
 	W.plate(plate,aqua)
 	W.screenPrint(plate,5,6,119,54,W.blue,.27)
 	s.plate = plate
+	s.show.scale=make("UIScale",plate,{Scale=1})
 	plate.AnchorPoint = Vector2.new(0,1)
 	make("UISizeConstraint",plate,{MaxSize=Vector2.new(320,112),MinSize=Vector2.new(126,64)})
 	s.edge = panel(plate,U(),U(0,4,1,0),aqua)
@@ -687,7 +701,7 @@ local function impact(s,effect)
 	elseif effect.counter then notice(s,3-index,"CONTRA-ATAQUE!",C("FF483B")) end
 	local point=contact(s,index,effect.hand)
 	local clock=os.clock()
-	if not effect.flurry then s.freezeUntil=clock+feel.stop end
+	if not effect.flurry then s.freezeAt,s.pause=now(),feel.stop end
 	s.trauma=math.min(1,s.trauma+(effect.flurry and .18 or feel.trauma))
 	s.damp=feel.damp
 	s.flash[index],s.flashColor[index]=clock+.086,color
@@ -739,7 +753,7 @@ local function update(s,data)
 		s.emotes.Visible=false
 		if s.watching and not prev then s.pos={data.a.pos,data.b.pos} end
 		s.beat=0
-		s.lag=0
+		s.freezeAt=nil
 		s.bell=data.phase=="Fight" and not (s.watching and not prev) and (not prev or prev.phase~="Ultimate")
 		if data.phase=="End" then
 			s.tapAt=nil
@@ -872,10 +886,11 @@ local function position(s,data,dt,t,clock)
 		end
 		local length=delta.Magnitude
 		local strength=fight and math.min(1,length/math.max(.001,dt*5)) or 0
-		gait.weight+=(strength-gait.weight)*math.min(1,dt*16)
+		gait.weight+=(strength-gait.weight)*(1-math.exp(-dt*17))
 		if length>.001 then
-			gait.phase+=math.min(.6,length)*math.pi/1.85
-			gait.dir=root:VectorToObjectSpace(delta.Unit)
+			gait.phase+=math.min(18*dt,length)*math.pi/1.85
+			local travel=root:VectorToObjectSpace(delta.Unit)
+			gait.dir=gait.dir:Lerp(travel,1-math.exp(-dt*23))
 		end
 	end
 end
@@ -897,13 +912,17 @@ local function render(s, dt)
 	local ending=data.phase=="End"
 	local movie=data.phase=="Ultimate"
 	local remaining=math.max(0,data.untilTime-t)
-	if movie then elapsed=Config.Combat.movie-remaining end
-	if clockNow<s.freezeUntil then s.lag=math.min(s.lag+dt,.08)
-	else s.lag=math.max(0,s.lag-dt*.43) end
-	local vt=t-s.lag
-	s.vt=vt
+	-- A contagem pode terminar muito depois da queda. O prazo final é
+	-- comum aos lutadores e a quem começou a assistir no meio da luta.
+	local victory
+	if ending and data.final and data.winner then
+		local duration=Config.Combat.finish-Config.Combat.fallTime
+		if remaining<=duration then victory=1-remaining/duration end
+	end
+	if movie then elapsed=Config.Combat.movie-remaining
+	elseif data.phase=="Count" then elapsed=math.max(0,Config.Entrance.countdown-remaining) end
+	local vt=View.clock(s,t)
 	s.top.Visible=not movie
-	s.exit.Visible=true
 	s.pad.Visible=not s.watching and data.phase=="Fight"
 	if s.stick then
 		s.stick.Visible,s.touch.Visible=s.pad.Visible,s.pad.Visible
@@ -920,8 +939,8 @@ local function render(s, dt)
 		if word==data.decision then beat=elapsed end
 	elseif s.bell and elapsed<.73 then word="FIGHT!" end
 	s.title.Text=word
-	s.title.Visible=word~=""
-	s.pop.Scale=1+.37*math.exp(-13*beat)
+	s.title.Visible=word~="" and not victory
+	s.pop.Scale=s.reduced and 1 or 1+.29*math.exp(-13*beat)
 	if word~="" and s.lastWord~=word and tonumber(word) then sound(s,"volume_slider.ogg",.38,1.25) end
 	s.lastWord=word
 	for _,key in s.keys do
@@ -939,17 +958,20 @@ local function render(s, dt)
 		end
 		whiteFlash=math.max(0,1-elapsed/.32,1-math.abs(elapsed-1.4)/.16,1-math.abs(elapsed-6.5)/.18,1-remaining/.18)
 	end
-	s.whiteout.BackgroundTransparency=1-math.clamp(whiteFlash,0,1)
+	s.whiteout.BackgroundTransparency=1-math.clamp(whiteFlash,0,s.reduced and .08 or .56)
 	for i,f in {data.a,data.b} do
 		local action=f.action
 		local progress=math.clamp((vt-f.start)/math.max(.01,(f.motion or f.finish)-f.start),0,1)
 		if movie then
 			if i==data.movie then action,progress=strike,part
 			else action,progress="Hit",.2+.08*math.sin(elapsed*31) end
-		elseif action=="Idle" and f.emote and vt-f.emoteAt<1.6 then
+		elseif victory and data.winner==i then
+			action,progress="Victory",victory
+		elseif data.phase=="Fight" and action=="Idle" and f.emote then
 			local age=vt-f.emoteAt
-			action=Config.Emotes[f.emote].action
-			progress=math.clamp(math.min(age,1.6-age)/.65,0,1)
+			if age>=0 and age<Config.EmoteDuration then
+				action,progress=Config.Emotes[f.emote].action,age/Config.EmoteDuration
+			end
 		elseif action=="Left" then action=f.hand or action
 		elseif action=="Right" then action="Cross"
 		elseif action=="Block" then progress=.5
@@ -968,7 +990,8 @@ local function render(s, dt)
 		gait.evade=(gait.evade or 0)*math.exp(-dt*22)
 		if action=="Dodge" then
 			local u=math.clamp((progress-.39)/.61,0,1)
-			gait.evade=math.min(1,progress/.31)*(1-u*u*(3-2*u))
+			local v=math.min(1,progress/.31)
+			gait.evade=v*v*(3-2*v)*(1-u*u*(3-2*u))
 		end
 		Robot.pose(s.models[i],action,progress,vt,clockNow-s.hit[i],gait)
 		animateHands(s.hands[i],action=="Cross" and "Right" or action:gsub("Skill$",""),progress)
@@ -989,10 +1012,10 @@ local function render(s, dt)
 	elseif s.avatars then
 		for obj in pairs(s.avatars) do obj.LocalTransparencyModifier = 1 end
 	end
-	for _,bar in s.bars do bar.Visible=false end
+	if s.show then Entrada.reveal(s,data.phase=="Count" and s.presenting and elapsed or 1) end
 	s.red=math.max(0,s.red-dt*1.7)
 	for _,edge in s.vignette do edge.BackgroundTransparency=1-math.max(ending and .48 or 0,s.red) end
-	local view,focus,fov=View.shot(s,center,viewport,dt,elapsed)
+	local view,focus,fov=View.shot(s,center,viewport,dt,elapsed,victory)
 	for rail,normal in s.rails do
 		local distance=(view.Position-center):Dot(normal)/Config.Ring.scale
 		local fade=math.clamp((distance-10.8)/2.4,0,1)
@@ -1001,12 +1024,12 @@ local function render(s, dt)
 	end
 	-- Tremor por trauma²: deslocamento e rotação no espaço da câmera, amortecidos por golpe.
 	s.trauma = math.max(0, s.trauma - s.damp * dt)
-	local shake = s.trauma * s.trauma
+	local shake = s.reduced and 0 or s.trauma * s.trauma
 	local noise = clockNow * 31
 	local jolt = CFrame.new(math.noise(noise, 1.3) * .9 * shake, math.noise(noise, 2.7) * .7 * shake, 0)
 		* CFrame.Angles(0, 0, math.noise(noise, 4.1) * math.rad(5) * shake)
 	s.kick *= math.exp(-10 * dt)
-	cam.FieldOfView = fov + s.kick
+	cam.FieldOfView = fov + (s.reduced and 0 or s.kick)
 	cam.CFrame = view * jolt
 	cam.Focus = CFrame.new(focus)
 	s.depth.FocusDistance=(view.Position-focus).Magnitude
@@ -1018,10 +1041,11 @@ local function start(packet)
 	s.info, s.side, s.pvp = { packet.a, packet.b }, packet.side, packet.pvp
 	s.lado = { packet.side == 1 and -1 or 1, packet.side == 1 and 1 or -1 }
 	s.pos={Ring.origin(1),Ring.origin(2)}
-	s.gait={{phase=0,weight=0,dir=Vector3.zero},{phase=0,weight=0,dir=Vector3.zero}}
+	s.gait={{phase=0,weight=0,dir=Vector3.zero,continuous=true},{phase=0,weight=0,dir=Vector3.zero,continuous=true}}
 	s.models, s.ropes, s.hit, s.hands, s.glows = {}, {}, {-10, -10}, {}, {}
-	s.trauma, s.damp, s.kick, s.lag = 0, 2, 0, 0
-	s.freezeUntil, s.flash, s.flashColor = 0, {0, 0}, {paper, paper}
+	s.vents={}
+	s.trauma, s.damp, s.kick = 0, 2, 0
+	s.flash, s.flashColor = {0, 0}, {paper, paper}
 	s.camera = PlayerCamera.begin()
 	s.depth=make("DepthOfFieldEffect",workspace.CurrentCamera,{Name="FocoNoRingue",FarIntensity=.45,
 		NearIntensity=0,FocusDistance=15,InFocusRadius=10})
@@ -1029,7 +1053,9 @@ local function start(packet)
 	if world then
 		local arena = world:FindFirstChild("Arena") or world
 		for _, obj in ipairs(arena:GetDescendants()) do
-			if obj:IsA("BasePart") and (obj:GetAttribute("FrontRope") or
+			if obj:IsA("ParticleEmitter") and obj.Name=="Partida" and obj.Parent.Name=="Vapor" then
+				table.insert(s.vents,obj)
+			elseif obj:IsA("BasePart") and (obj:GetAttribute("FrontRope") or
 				((obj.Name=="Guarda" or obj.Name=="Escudo laminado" or obj.Name=="Trava de impacto" or obj.Name=="Alerta")
 				and (obj.Position-center).Magnitude<15*Config.Ring.scale)) then
 				s.ropes[obj] = obj.LocalTransparencyModifier

@@ -19,6 +19,7 @@ local Gui=game:GetService("GuiService")
 local accent=W.ice
 local slate=W.ink
 local tab,slot,draft,focus,zoom,poseStart,editor,box,typed
+local browsing,confirmBuy
 local scope,scroller,panel,model,shot,view,rotateBtn,built,layout
 local cameraInset=Vector2.zero
 local auto=true
@@ -66,8 +67,9 @@ function Assembly.clear()
 	editor,typed,draft=nil,nil,nil
 end
 local function restore(d)
-	draft={parts=table.clone(d.parts),models=table.clone(d.models or {})}
-	for _,k in {"paint","number","style","decal","pose"} do draft[k]=d[k] or 1 end
+	browsing,confirmBuy=d.robot or "Rebite",false
+	draft={robot=browsing,parts=table.clone(d.parts),models=table.clone(d.models or {})}
+	for _,k in {"paint","number","decal","pose"} do draft[k]=d[k] or 1 end
 	yaw,goal,zoom,poseStart=0,0,1,os.clock()
 	setSpin(auto)
 end
@@ -233,7 +235,8 @@ local function options(panel,d,w,refresh,compact)
 		title(panel,"PINTURA DA CARROCERIA",2,w)
 		local sw=(w+8)/4
 		local chipH=compact and 50 or 55
-		for i,color in C.Paints do
+		for i in C.Paints do
+			local color=C.paintColor(draft.robot,i)
 			local active=i==draft.paint
 			local chip=button(panel,"Cor"..i,active and "✓" or "",(i-1)%4*sw,(compact and 32 or 36)+math.floor((i-1)/4)*(chipH+10),sw-8,chipH,color,function()
 				draft.paint=i
@@ -258,13 +261,31 @@ local function options(panel,d,w,refresh,compact)
 				refresh()
 			end
 		end,enabled and ice or dim)
-		cycle("style",C.Styles,"CHASSI",96)
-		cycle("pose",C.Poses,"POSE DE ENTRADA",195)
-		button(panel,"Repetir","Repetir entrada",0,279,w,46,metal,function()
+		cycle("pose",C.Poses,"POSE DE ENTRADA",96)
+		button(panel,"Repetir","Repetir entrada",0,184,w,46,metal,function()
 			poseStart,goal=os.clock(),0
 			setSpin(false)
 		end,ice)
-		return 338
+		return 242
+	elseif tab==4 then
+		title(panel,"GARAGEM    •    "..d.credits.." CR",0,w)
+		L(panel,"Cada robô tem suas próprias peças.",0,25,w,24,16,dim,bold)
+		for i,id in C.RobotOrder do
+			local bot=C.Robots[id]
+			local current=id==draft.robot
+			local owned=d.garage and d.garage[id]
+			local selected=id==browsing
+			local y=55+57*(i-1)
+			local row=button(panel,"Robot"..id,"",0,y,w,49,selected and steelBg or metal,function()
+				browsing,confirmBuy=id,false
+				refresh()
+			end)
+			F(row,9,8,8,33,bot.paint,3)
+			L(row,bot.name,26,0,w-157,49,19,paper,black)
+			L(row,current and "Em uso" or owned and "Na garagem" or bot.price.." CR",w-130,0,124,49,16,(current or owned) and ice or hot,black,true)
+			if selected then W.line(row,accent,2) end
+		end
+		return 455
 	end
 	title(panel,"ENCAIXES   /   "..string.upper(C.Slots[slot].name),0,w)
 	local sw=(w+7)/7
@@ -380,7 +401,10 @@ function Assembly.draw(gui,d,send,refresh)
 	local vw,vh=stacked and w or w-side,stacked and math.floor(h*.48) or h
 	local height=stacked and h-vh or h
 	local stamp=size.X.."x"..size.Y
-	local candidate=table.clone(draft)
+	if draft.robot~=(d.robot or "Rebite") then restore(d) end
+	local previewOther=tab==4 and browsing~=draft.robot
+	local owned=previewOther and d.garage and d.garage[browsing]
+	local candidate=table.clone(previewOther and (owned or C.starter(browsing)) or draft)
 	candidate.name=d.name
 	local spec=C.fighter(candidate).spec
 	local id=specKey(spec)
@@ -409,7 +433,7 @@ function Assembly.draw(gui,d,send,refresh)
 	local header=F(panel,12,12,headerW,69,ink,7)
 	header.BackgroundTransparency=.05
 	W.plate(header,accent)
-	L(header,C.fighter(d).name,12,4,headerW-21,30,22,accent,black)
+	L(header,previewOther and C.Robots[browsing].name or C.fighter(d).name,12,4,headerW-21,30,22,accent,black)
 	local pilot=Players.LocalPlayer.DisplayName or "Piloto"
 	L(header,headerW<174 and pilot or "Piloto  •  "..pilot,12,36,headerW-21,25,17,paper,bold)
 	rotateBtn=button(panel,"Giro",spin and "Pausar giro" or "Girar",toolsX,12,122,50,metal,function() setSpin(not spin) end,ice)
@@ -420,7 +444,7 @@ function Assembly.draw(gui,d,send,refresh)
 	low.BackgroundTransparency=.05
 	W.plate(low,ice)
 	L(low,pad() and "LB RB  giro   /   LT RT  zoom" or (Input.TouchEnabled and "Arraste para girar  •  + / −" or "Arraste para girar  •  Role para zoom"),12,3,vw-48,22,15,dim,bold,true)
-	stats(low,draft,4,31,vw-32,48)
+	stats(low,candidate,4,31,vw-32,48)
 	local pane=F(panel,stacked and 0 or vw,stacked and vh or 0,side+1,height+1,slate)
 	pane.Active=true
 	W.plate(pane,ice)
@@ -428,12 +452,12 @@ function Assembly.draw(gui,d,send,refresh)
 	W.screenPrint(pane,0,0,side,75,W.blue,.27)
 	F(pane,0,0,side,3,ice)
 	local cw=side-32
-	local tw=(cw-16)/3
-	for i,txt in {"Cores","Braços","Visuais"} do
+	local tw=(cw-18)/4
+	for i,txt in {"Cores","Peças","Visuais","Robôs"} do
 		local active=tab==i
-		button(pane,"Aba"..i,txt,16+(i-1)*(tw+8),11,tw,51,active and ice or metal,function()
+		button(pane,"Aba"..i,txt,16+(i-1)*(tw+6),11,tw,51,active and ice or metal,function()
 			if i~=tab then
-				tab,scrollY=i,0
+				tab,scrollY,confirmBuy=i,0,false
 				if i==3 then poseStart,goal=os.clock(),0 setSpin(false) end
 				refresh()
 			end
@@ -455,6 +479,32 @@ function Assembly.draw(gui,d,send,refresh)
 	current:GetPropertyChangedSignal("CanvasPosition"):Connect(function()
 		if current==scroller then scrollY=current.CanvasPosition.Y end
 	end)
+	if tab==4 then
+		local item=C.Robots[browsing]
+		local canPay=d.credits>=item.price
+		local label=if not previewOther then "Em uso" elseif owned then "Equipar "..item.name
+			elseif not canPay then "Faltam "..(item.price-d.credits).." CR"
+			elseif confirmBuy then "Confirmar "..item.price.." CR" else "Comprar "..item.price.." CR"
+		local enabled=previewOther and (owned or canPay)
+		button(pane,"AcaoRobo",label,16,height-64,cw*.65-4,51,enabled and hot or metal,function()
+			if not enabled then return end
+			if owned then send("EquipRobot",browsing)
+			elseif confirmBuy then
+				confirmBuy=false
+				send("BuyRobot",browsing)
+				refresh()
+			else
+				confirmBuy=true
+				refresh()
+			end
+		end,enabled and ink or dim)
+		button(pane,"Atual",confirmBuy and "Cancelar" or "Atual",20+cw*.65,height-64,cw*.35-4,51,metal,function()
+			if not confirmBuy then browsing=draft.robot end
+			confirmBuy=false
+			refresh()
+		end)
+		return
+	end
 	local dirty=false
 	for k,value in draft do
 		if specKey(value)~=specKey(d[k] or (k=="pose" and 1 or {})) then dirty=true break end

@@ -36,7 +36,7 @@ d.online=true
 assert(N.receipt(d,"teste",ok) and d.renames==0 and d.savedName=="Novo")
 assert(N.receipt(d,"outra",ok) and d.renames==1)
 print("PASS | Escolha gratuita, recusa, indisponibilidade, reentrada, persistência v1 e repetição do recibo")
-local build={paint=3,pose=2,style=1,decal=2,number=0,models=table.clone(d.models),parts=table.clone(d.parts),robotName="Injetado",credits=8}
+local build={paint=3,pose=2,robot="Rebite",decal=2,number=0,models=table.clone(d.models),parts=table.clone(d.parts),robotName="Injetado",credits=8}
 build.models.RightArm="Broca"
 assert(not E.act(d,"ApplyBuild",build) and d.paint==1 and d.number==7)
 d.forged.RightArm.Broca=true
