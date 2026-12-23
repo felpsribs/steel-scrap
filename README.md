@@ -64,6 +64,10 @@ O Inventário traz o título e o botão **Sair** no próprio painel, acima dos m
 
 ### Combate
 
+Na entrada, a câmera acompanha cada robô até a pose e abre o plano para mostrar os dois cantos. A luz azul ou vermelha acompanha o robô pelo box. Os refletores da apresentação se apagam antes da contagem. Com a opção de movimento reduzido do Roblox, a câmera evita o giro de apresentação, os cortes da suprema e o tremor de impacto.
+
+O cliente combina a posição dos pés, do tronco e das luvas ao interromper um movimento. O servidor continua definindo o instante de contato. A ficha de entrada usa os tempos do guia Motion do RoDesigner, com 250 ms para entrar e 180 ms para sair.
+
 A câmera acompanha o adversário por cima do ombro direito. Use W e S para controlar a distância e A e D para circular. Quando seu robô cair, aperte **Espaço** repetidamente, pressione **A** no controle ou toque no painel **Levantar**. Você tem 10 segundos para encher a barra. O painel mostra o tempo restante e a segunda queda exige mais esforço. Segurar o botão conta uma vez. O adversário e os espectadores veem a contagem de 1 a 10, interrompida assim que o robô começa a levantar. Se o tempo acabar ou se você cair pela terceira vez, a luta termina por nocaute.
 
 Quem se levanta recupera toda a vida. O adversário mantém a vida restante. Ambos conservam a carga da suprema. Aos 210 segundos de combate ativo, o desempate considera quedas e depois a porcentagem de vida.

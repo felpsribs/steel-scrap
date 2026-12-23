@@ -105,16 +105,34 @@ local function update(phase,deadline)
 end
 update("Intro",8.55)
 assert(cam.CameraType==r.Enum.CameraType.Scriptable and text("ENTRADA"))
+local curtain=gui:FindFirstChild("CorteEntrada",true)
+local lights=world.LutadoresLocais
+assert(curtain and curtain.BackgroundTransparency<.01)
+time=1.8 render(.016)
+assert(curtain.BackgroundTransparency==1 and lights.PrincipalEntrada.Light.Brightness>1)
+local firstLight=lights.RecorteEntrada.Light.Color
+assert(firstLight.B>firstLight.R)
 time=3.5 render(.016)
 assert(text("Sobrecarga"))
+time=4.5 render(.016)
+assert(curtain.BackgroundTransparency<.01)
 time=7.7 render(.016)
 assert(text("Guarda de aço"))
+local secondLight=lights.RecorteEntrada.Light.Color
+assert(secondLight.R>secondLight.B)
 command=nil
 press("J")
 assert(not command)
 time=8.56 update("Count",10.86)
 assert(not gui:FindFirstChild("RodaEmotes",true).Visible and text("PRIMEIRO A 3") and text("0%%"))
+assert(not lights:FindFirstChild("PrincipalEntrada") and not lights:FindFirstChild("RecorteEntrada"))
+time=9.25 render(.016)
+assert(not gui:FindFirstChild("CorteEntrada",true) and cam.FocoNoRingue.InFocusRadius==10)
+time=10.85 render(.016)
+local startShot=cam.CFrame
 time=11 update("Fight",56)
+assert((startShot.Position-cam.CFrame.Position).Magnitude<.001)
+print("PASS | Entrada com recortes azul e vermelho, corte coberto, limpeza da luz e chegada ao ombro")
 -- O placar por quedas mantém o retorno visual do dano e da carga da suprema.
 local meter=text("^0%%$").Parent
 assert(meter:FindFirstChild("cog"))
@@ -277,6 +295,37 @@ print("PASS | Saída central, quatro emotes por X, toque e controle, recuperaç�
 print("PASS | Guarda em 100% e 63%, esquiva durante a defesa, recuperação por teclado, controle e botão")
 local View=modules.BoxingView
 local origin=r.Vector3.new(1200,3,0)
+for _,fps in {30,60,120} do
+ for _,pause in {.019,.031,.057,.08} do
+  local scene={freezeAt=1,pause=pause}
+  local last=1
+  for i=0,fps do
+   local t=1+i/fps
+   local vt=View.clock(scene,t)
+   assert(vt>=last-.000001 and vt<=t)
+   if t<=1+pause then assert(math.abs(vt-1)<.000001) end
+   last=vt
+  end
+  assert(last==2 and not scene.freezeAt)
+ end
+end
+for _,size in {{800,360},{874,402},{1180,820},{1920,1080},{1288,646},{390,844}} do
+ local screen=r.Vector2.new(size[1],size[2])
+ for side=1,2 do
+  local scene={state={phase="Count"},side=side,presenting=1,pos={modules.Ring.origin(1),modules.Ring.origin(2)}}
+  local previous
+  for j=0,138 do
+   local view,focus=View.shot(scene,origin,screen,1/60,j/60)
+   if previous then assert((view.Position-previous.Position).Magnitude<.55) end
+   assert((focus-view.Position).Magnitude>6)
+   previous=view
+  end
+  scene.state.phase="Fight"
+  local shoulder=View.shot(scene,origin,screen,1/60,0)
+  assert((previous.Position-shoulder.Position).Magnitude<.001)
+ end
+end
+print("PASS | Pausa sem salto no relógio e passagem para o combate em seis formatos de tela")
 local n=0
 for _,size in {r.Vector2.new(1280,720),r.Vector2.new(812,375),r.Vector2.new(390,844)} do
  for side=1,2 do

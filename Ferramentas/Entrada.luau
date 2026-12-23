@@ -29,6 +29,7 @@ local function point(m,side,arm)
 	for _,id in seq do base*=m[side..id].C0 end
 	return base.Position
 end
+local transitions=0
 for style=1,4 do
 	local spec={style=style,parts={},color=C.Paints[1],number=7,decal=1}
 	for _,slot in C.Slots do spec.parts[slot.key]=style end
@@ -56,6 +57,30 @@ for style=1,4 do
 	end
 	local down,braced=grounded(0),grounded(.9)
 	assert(braced.Y>down.Y+.2 and braced.Y<idle.Y)
+	-- Interrupções no meio da pose, inclusive com a mão ainda estendida.
+	-- Compara a distância no primeiro quadro e a posição final no contato.
+	for _,fps in {30,60,120} do
+		for _,from in {"Cross","Overdrive","Dodge","Block","Stunned"} do
+			local function arm(active,action,t,clock)
+				Robot.pose(bot,action,t,clock,1,active)
+				return point(m,"Right",true)
+			end
+			local previous={weight=0,phase=0,dir=V(),continuous=true,slip=-1,brace=from=="Block" and 1 or 0}
+			local frozen=arm(previous,from,.57,1)
+			previous.brace=0
+			local dt=1/fps
+			local jab=C.Moves.Left
+			local direct={weight=0,phase=0,dir=V()}
+			local unblended=arm(direct,"Right",dt/jab.time,1+dt)
+			local after=arm(previous,"Right",dt/jab.time,1+dt)
+			assert((after-frozen).Magnitude<(unblended-frozen).Magnitude*.65,from)
+			local contact=1+jab.contact*jab.time
+			local target=arm(direct,"Right",jab.contact,contact)
+			local reached=arm(previous,"Right",jab.contact,contact)
+			assert((reached-target).Magnitude<.001,"Contato atrasado")
+			transitions+=1
+		end
+	end
 	local previous={}
 	for j=0,120 do
 		local t=j/120
@@ -83,6 +108,7 @@ for style=1,4 do
 	end
 	bot:Destroy()
 end
+print("PASS |",transitions,"interrupções a 30, 60 e 120 Hz, com a luva no alvo no contato")
 print("PASS | Provocação Pode vir e apoio das manoplas durante a recuperação nos quatro chassis")
 print("PASS | Quatro chassis, apoio a cada amostra, três poses distintas e reserva")
 for _,side in {1,2} do
@@ -112,6 +138,19 @@ for _,side in {1,2} do
 		local dist=(base.Position.X-1200)*s.lado[idx]
 		assert(dist>=29*C.Ring.scale-8.001 and dist<=29*C.Ring.scale+.001)
 		assert((center-base.Position):Dot(base.LookVector)>0)
+	end
+	camera.ViewportSize=r.Vector2.new(390,844)
+	for _,reduced in {false,true} do
+		s.reduced=reduced
+		for _,remaining in {.25,duration*.5+.25} do
+			Entrada.apply(s,camera,remaining,duration-remaining,trace,C)
+			local root=called[1].PrimaryPart.CFrame
+			for _,x in {-4.6,4.6} do
+				local p=camera.CFrame:PointToObjectSpace(root*V(x,6.84,-1.03))
+				local half=-p.Z*math.tan(math.rad(camera.FieldOfView*.5))*390/844
+				assert(math.abs(p.X)<half,"Luva fora do quadro na vertical")
+			end
+		end
 	end
 	Entrada.finish(s,center)
 	assert(not s.plate and s.hud.Visible)

@@ -25,9 +25,11 @@ PASS | Migração v1, ordem livre antiga, bônus, limites do par, Elo, desistên
 PASS | Dois lobbies, fila sem bot, mesma sala, reserva de uso único, intruso e expiração
 
 ## Duelo
+PASS | Entrada com recortes azul e vermelho, corte coberto, limpeza da luz e chegada ao ombro
 PASS | Barras espelhadas, dano e carga da suprema no placar por quedas
 PASS | Saída central, quatro emotes por X, toque e controle, recuperação confirmada e alerta final
 PASS | Guarda em 100% e 63%, esquiva durante a defesa, recuperação por teclado, controle e botão
+PASS | Pausa sem salto no relógio e passagem para o combate em seis formatos de tela
 PASS | 192 enquadramentos de luta, nocaute sob o telão e suprema nos dois lados
 PASS | 24 cordas visíveis, emotes, contagem pública de 1 a 10 e cronômetro privado
 PASS | Toque curto e longo para os dois braços sem botões de habilidade
@@ -37,6 +39,7 @@ PASS | Battle, cancelamento, legendas, bloqueio de comandos, golpe e restauraç�
 PASS | Oficina real, 30 enquadramentos, cinco pontos visíveis por vista, câmera e personagem restaurados
 
 ## Entrada
+PASS | 60 interrupções a 30, 60 e 120 Hz, com a luva no alvo no contato
 PASS | Provocação Pode vir e apoio das manoplas durante a recuperação nos quatro chassis
 PASS | Quatro chassis, apoio a cada amostra, três poses distintas e reserva
 PASS | 1.622 amostras de câmera, jogador antes do rival nos dois lados, corte para o ringue

@@ -118,7 +118,7 @@ end
 -- Quatro passadas em oito studs. Distância e apoio usam a mesma curva.
 function Robot.walkDistance(t)
 	t = math.clamp(t,0,1)
-	return 8*(t-.065*sin(2*math.pi*t))
+	return 8*(t-sin(2*math.pi*t)/(2*math.pi))
 end
 
 local function footfall(s, stance, t)
@@ -141,12 +141,44 @@ function Robot.entrance(model, poses, id, progress, clock)
 	Robot.pose(model,pose.action,progress,clock)
 end
 
+-- Na interrupção, conserva as metas da última pose visível e resolve de novo
+-- os cotovelos e joelhos. Interpolar cada motor isolado soltaria os pés do chão.
+local function beginBlend(gait,action,t,clock)
+	if not gait or not gait.continuous then return end
+	local pose=gait.pose
+	if not pose then
+		pose={current={},source={}}
+		gait.pose=pose
+	elseif pose.action~=action or (t<.15 and pose.progress>.8 and action~="KO") then
+		for k,v in pose.current do pose.source[k]=v end
+		pose.at=pose.clock
+		pose.duration=if action=="Hit" or action=="Broken" then .046
+			elseif action=="Idle" or action=="KO" then .105
+			elseif action=="Dodge" then .056 else .078
+	end
+	pose.action,pose.progress,pose.clock=action,t,clock
+	pose.mix=pose.at and smooth(0,pose.duration,clock-pose.at) or 1
+	if action=="Left" or action=="Right" or action=="Cross" or action=="LeftSkill" or action=="RightSkill" then
+		-- Até num pacote atrasado, a luva chega inteira no primeiro contato.
+		pose.mix=max(pose.mix,smooth(.07,.265,t))
+	end
+	return pose
+end
+
+local function target(pose,key,goal)
+	if not pose then return goal end
+	if pose.mix<1 and pose.source[key] then goal=pose.source[key]:Lerp(goal,pose.mix) end
+	pose.current[key]=goal
+	return goal
+end
+
 function Robot.pose(model,action,t,clock,hitAge,gait)
 	local r = rigs[model]
 	if not r then return end
 	t, clock = math.clamp(t or 0,0,1), clock or 0
 	if t ~= t then t = 0 end
 	if clock ~= clock or math.abs(clock) == math.huge then clock = 0 end
+	local blend=beginBlend(gait,action,t,clock)
 	local style = r.style
 	local dims = chassis[style]
 	local tempo = clock * pulse[style]
@@ -186,8 +218,9 @@ function Robot.pose(model,action,t,clock,hitAge,gait)
 	end
 	local guard = gait and gait.brace or (action=="Block" and window(t,0,.15,.83,1) or 0)
 	local dodge = gait and gait.evade or 0
+	local slip=gait and gait.slip or 0
 	if action == "Dodge" then
-		dodge = t < .31 and backOut(t/.31) or 1-smooth(.39,1,t)
+		dodge = t < .31 and backOut(smooth(0,.31,t)) or 1-smooth(.39,1,t)
 	end
 	local hit = action == "Hit" and window(t,0,.12,.19,1) or 0
 	-- A pancada pode chegar enquanto o outro braço ainda soca. O recuo
@@ -223,7 +256,11 @@ function Robot.pose(model,action,t,clock,hitAge,gait)
 	local tremor = guard*(sin(clock*31)*.6+sin(clock*47)*.4)*.02
 		+ charge*(sin(clock*57)*.5+sin(clock*43)*.5)*.03
 
-	local straight = hand == 1 and 1 or .72 -- o direto gira mais o quadril que o jab
+	local straight = cross and 1.07 or .76
+	-- O quadril inicia a rotação, o ombro ultrapassa a linha do golpe e o
+	-- punho descreve um arco menor na volta. O pico da extensão fica no contato.
+	local lead=hand*window(t,.08,.34,.48,.82)
+	local recoil=hand*bump(t,.56,.98)
 	local twist = .10*idle + hand*straight*(.50*punch+.11*over-.24*wind)
 		- .30*charge + .14*power - .28*hit - .10*jolt
 	local x = (.11+(style==2 and .095 or 0))*sway - .73*dodge + .13*hand*punch + .6*tremor
@@ -237,17 +274,15 @@ function Robot.pose(model,action,t,clock,hitAge,gait)
 		- .17*guard + .29*hit - .24*dodge + .22*jolt + fallAngle*fall - .20*slump - .06*settle
 	pitch-=.27*restart
 	y+=.16*restart
-	local roll = .10*dodge + .025*sway-.095*turn
+	local roll = -.27*slip*dodge + .025*sway-.095*turn
 	x+=.34*turn
 	z+=.39*stumble
 	y-=.22*stumble
 	twist+=.29*turn
 	pitch+=.16*stumble
 	if gait then
-		local slip=gait.slip or 0
 		x+=(.73+slip*1.02)*dodge
 		z+=.19*dodge*(1-math.abs(slip))
-		roll-=(.1+.32*slip)*dodge
 		pitch-=.09*idle
 		if hand~=0 then z-=.14*punch end
 		y-=.17*idle
@@ -283,15 +318,19 @@ function Robot.pose(model,action,t,clock,hitAge,gait)
 		pitch+=.08*gait.dir.Z*footWeight
 		roll-=.07*gait.dir.X*footWeight
 	end
-	local pelvis = C(x,y,z)*A(pitch*.46,twist*.60,roll)
-	local chest = C(x,y,z)*A(pitch-.025*breath+.05*wobble,twist,.27*dodge-.17*hit+.03*sway-.16*turn+tremor)
+	local pelvis = target(blend,"hips",C(x,y,z)*A(pitch*.46,twist*.60+.105*lead,roll))
+	twist+=.065*lead-.07*recoil
+
+	local chest = C(x,y,z)*A(pitch-.025*breath+.05*wobble,twist,(.05-.29*slip)*dodge-.17*hit+.03*sway-.16*turn+tremor+.033*lead)
 		*C(0,2.03+.02*breath,0)
+	chest=target(blend,"chest",chest)
 	drive(r.pelvis,CFrame.identity,pelvis)
 	drive(r.chest,pelvis,chest)
 	local nk = neck[style]
-	r.head.C0 = C(0,nk[1],nk[2])*A(-pitch*.63+.32*hit-.28*guard+.30*jolt+.12*wobble
+	local neckPose = C(0,nk[1],nk[2])*A(-pitch*.63+.32*hit-.28*guard+.30*jolt+.12*wobble
 		+.77*fall-.38*slump+.06*charge+.02*breath,
 		-twist*.82+.05*sway+.33*turn,-.1*hit-.19*turn+.10*slump)
+	r.head.C0=target(blend,"head",neckPose)
 	local head = chest*r.head.C0
 	for i=1,2 do
 		local s = i==1 and -1 or 1
@@ -305,9 +344,9 @@ function Robot.pose(model,action,t,clock,hitAge,gait)
 		-- Impulso com o pé de trás sobre a ponta, queda apoiada no
 		-- calcanhar. Girar nesses contatos evita que a sola flutue.
 		-- Na esquiva o peso passa para a perna de dentro e o outro calcanhar sobe.
-		local step = s==1 and (.27*punch+.39*power+.18*dodge) or .05*charge
+		local step = (s==1 and (.27*punch+.39*power) or .05*charge)+.13*(1-s*slip)*dodge
 		local pivot = V(0,-.47,fall>0 and .695 or -1.195)
-		local base = C(s*(dims[2]+.30+.45*fall),.47,s*stride[style]-1.1*fall)*A(0,-s*(.16+.35*fall),0)
+		local base = C(s*(dims[2]+.30+.45*fall+.19*dodge),.47,s*stride[style]-1.1*fall)*A(0,-s*(.16+.35*fall)+.14*lead,0)
 		if walking then
 			local dz, lift = footfall(s,stride[style],t)
 			base = C(s*(dims[2]+.30),.47+.58*lift,dz)*A(-.16*lift,-s*.16,0)
@@ -322,7 +361,7 @@ function Robot.pose(model,action,t,clock,hitAge,gait)
 			local travel=gait.dir*(.66*sin(phase)*footWeight)
 			base=C(travel+V(0,.36*lift,0))*base*A(-.15*lift,0,0)
 		end
-		local sole = base*C(pivot)*A(.75*fall-step,0,0)*C(-pivot)
+		local sole = target(blend,side.foot,base*C(pivot)*A(.75*fall-step,0,0)*C(-pivot))
 		local ankle = sole.Position
 		-- Ao ceder, os joelhos também se fecham para dentro.
 		local knee,heel = chain(hip,ankle,V(s*(.24-.34*slump),0,-1),1.63,1.61)
@@ -389,8 +428,12 @@ function Robot.pose(model,action,t,clock,hitAge,gait)
 			:Lerp(pos+V(s*.49,-.24,.85),math.min(.8,stumble*.56)*(1-guard*.8))
 			:Lerp(V(x+s*1.72,y+.92,z-.42),slump)
 			:Lerp(V(s*(3.24-.61*restart),1.08,1.40+.49*restart),fall)
-		pos += V(tremor*s,tremor*.7,0)
-		local pole = V(s*(.53+.72*pull+.85*charge+.69*fall),-1+.78*fall,.32)
+		if hand==s then
+			local arc=bump(t,.57,.98)
+			pos+=V(s*(cross and .56 or .23)*arc,-.26*arc,-.05*arc)
+		end
+		pos=target(blend,side.fist,pos+V(tremor*s,tremor*.7,0))
+		local pole = target(blend,side.arm,V(s*(.53+.72*pull+.85*charge+.69*fall),-1+.78*fall,.32))
 		local elbow,palm,bend = chain(shoulder,pos,pole,1.68,2.13)
 		local arm,fore = segment(shoulder,elbow),segment(elbow,palm)
 		local extend = max(strikeW,power)
@@ -403,6 +446,7 @@ function Robot.pose(model,action,t,clock,hitAge,gait)
 				fist = fist:Lerp(CFrame.lookAt(palm,palm+reach)*A(0,0,-s*.32),extend)
 			end
 		end
+		fist=C(palm)*target(blend,side.fore,fist.Rotation)
 		drive(side.arm,chest,arm)
 		drive(side.fore,arm,fore)
 		drive(side.fist,fore,fist)
