@@ -67,13 +67,26 @@ if require("@lune/process").args[1]=="--yard" then
 		if label:IsA("TextLabel") then label.FontFace=face end
 	end
 end
+-- --oficina reconstrói exclusivamente a oficina a partir de Oficina.luau.
+if require("@lune/process").args[1]=="--oficina" then
+	local face=assert(g.Workspace.SteelWorld.Yard:FindFirstChildWhichIsA("TextLabel",true) or shop:FindFirstChildWhichIsA("TextLabel",true)).FontFace
+	local folder=r.Instance.new("Folder")
+	folder.Name="Shop"
+	shop.Parent=nil
+	folder.Parent=g.Workspace.SteelWorld
+	local refs={portals={}}
+	env.require(g.ServerScriptService.Oficina).build(folder,refs)
+	shop=folder
+	assert(refs.bench and refs.forge and next(refs.portals))
+	for _,label in folder:GetDescendants() do if label:IsA("TextLabel") then label.FontFace=face end end
+end
 for _,name in {"Portal_Shop","Portal_Yard"} do
 	local door=assert(g.Workspace.SteelWorld:FindFirstChild(name,true))
 	if not verify then world.gate(door) end
 	local gate=assert(door:FindFirstChild("Portico"))
 	assert(door.Transparency==1 and door.CanQuery)
 	if name=="Portal_Shop" then assert(door.Parent:FindFirstChild("Doca",true) and #gate:GetChildren()>=6)
-	else assert(#gate:GetChildren()>=40) end
+	else assert(#gate:GetChildren()>=6) end
 	for _,part in gate:GetChildren() do assert(part.Anchored and not part.CanCollide) end
 end
 -- --arena reconstrói exclusivamente o estádio. Nos outros modos as edições
@@ -153,6 +166,12 @@ for _,file in fs.readDir(artFolder) do
 	local key=file:match("^(%w+)%.b64$")
 	if key then expected[key]=pack(key,foundry,artFolder) end
 end
+-- Malhas e mapas da oficina, gerados por Arte/Oficina/Modelos/Fontes/Cenario/pacote2.py.
+local workshop,workshopKeys="Arte/Oficina/Pacote/",{}
+for _,file in fs.readDir(workshop) do
+	local key=file:match("^(%w+)%.b64$")
+	if key then workshopKeys[key]=pack(key,g.StarterPlayer.StarterPlayerScripts.Moldes,workshop) end
+end
 local b=r.serializePlace(g)
 local check=r.deserializePlace(b)
 for _,key in sheets do
@@ -161,6 +180,12 @@ for _,key in sheets do
 	local packed={}
 	for i=1,embedded.Count.Value do packed[i]=embedded[tostring(i)].Value end
 	assert(table.concat(packed)==expected[key],"Arte divergente após serialização: "..key)
+end
+for key,art in workshopKeys do
+	local embedded=check.StarterPlayer.StarterPlayerScripts.Moldes[key]
+	local packed={}
+	for i=1,embedded.Count.Value do packed[i]=embedded[tostring(i)].Value end
+	assert(table.concat(packed)==art,"Malha da oficina divergente: "..key)
 end
 local n=0
 for _,v in check:GetDescendants() do

@@ -34,16 +34,16 @@ Ambiente.Presets = {
 		raios = { Intensity = 0.055, Spread = 0.72 },
 		foco = { FarIntensity = 0.16, NearIntensity = 0, FocusDistance = 48, InFocusRadius = 78 },
 	},
-	-- Oficina 09. A luz neutra do teto preserva as cores do lutador.
+	-- Oficina: laboratório noturno. A luz vem das calhas e dos refletores, não do céu.
 	Shop = {
-		luz = { ClockTime = 14, Brightness = 1.5, Ambient = rgb(108,116,126), OutdoorAmbient = rgb(137,154,175),
-			ColorShift_Top = rgb(215,234,255), ColorShift_Bottom = rgb(42,60,74),
-			EnvironmentDiffuseScale = 0.4, EnvironmentSpecularScale = 0.56, ExposureCompensation = 0.22 },
-		ar = { Density = 0.22, Offset = 0, Color = rgb(178,208,230), Decay = rgb(65,85,102), Glare = 0, Haze = 0.35 },
-		bloom = { Intensity = 0.17, Size = 18, Threshold = 1.3 },
-		cor = { Contrast = 0.055, Saturation = -0.06, Brightness = 0, TintColor = rgb(248,252,255) },
+		luz = { ClockTime = 20.5, Brightness = 0, Ambient = rgb(58,62,70), OutdoorAmbient = rgb(58,62,70),
+			ColorShift_Top = rgb(0,0,0), ColorShift_Bottom = rgb(0,0,0),
+			EnvironmentDiffuseScale = 0.25, EnvironmentSpecularScale = 0.7, ExposureCompensation = 0.25 },
+		ar = { Density = 0, Offset = 0, Color = rgb(178,208,230), Decay = rgb(65,85,102), Glare = 0, Haze = 0 },
+		bloom = { Intensity = 0.35, Size = 20, Threshold = 1.6 },
+		cor = { Contrast = 0.1, Saturation = -0.02, Brightness = 0, TintColor = rgb(255,252,248) },
 		raios = { Intensity = 0, Spread = 0.6 },
-		foco = { FarIntensity = 0.1, NearIntensity = 0, FocusDistance = 26, InFocusRadius = 39 },
+		foco = { FarIntensity = 0.06, NearIntensity = 0, FocusDistance = 26, InFocusRadius = 42 },
 	},
 	-- Arena X1: arquibancadas frias, centro neutro, cantos azul e vermelho. A pintura dos
 	-- robôs vem da luz principal e dos contraluzes, não do ambiente.

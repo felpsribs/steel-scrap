@@ -1,3 +1,6 @@
 *.rbxl.lock
 *.rbxlx.lock
 *.rbxl.bak
+
+# Cópias locais de segurança (o mapa original está no histórico do Git)
+Arte/Oficina/Backup/

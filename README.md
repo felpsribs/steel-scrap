@@ -90,6 +90,12 @@ Use **Jogar → Assistir** para acompanhar uma luta do mesmo servidor. O jogo d�
 
 A largura do ringue entre lados paralelos é de 33,6 studs. A escala do estádio, a área de combate e os tempos de recuperação ficam em `Config.Ring` e `Config.Combat`. Para reconstruir o estádio depois de editar a geometria, use `lune run Ferramentas/Gerar --arena`. Esse modo substitui o conteúdo da pasta Arena e atualiza a câmera do editor. O comando normal mantém as edições do mapa.
 
+### Cenário da oficina
+
+O mapa (`src/ServerScriptService/Oficina.luau`) guarda colisão, telas, luzes e uma versão simples de cada volume. No cliente, `Equipamentos.client.luau` troca esses volumes pelos 24 modelos e anima braços, anel, auxiliar, bancada e fabricação. Os modelos vêm do pacote `Arte/Oficina/Pacote`, gerado por `pacote2.py` a partir das malhas econômicas de `leve.py`. Se existir `ReplicatedStorage.OficinaModelos.<Nome>`, o asset publicado tem preferência.
+
+O Roblox limita a memória de malhas criadas no cliente. O Ferro Velho carrega primeiro e a oficina usa o que sobra, por isso o pacote precisa continuar pequeno. Após mudar `Oficina.luau`, regenere com `Gerar --oficina`. No celular, as luzes caem de 26 para 15 no mapa, sem sombra dinâmica. Para simular, ative o atributo `ModoLeve` em `SteelWorld.Shop` antes do F5.
+
 ### Controles da oficina
 
 No controle, LB e RB giram o robô, LT e RT ajustam o zoom na Montagem. Use A para selecionar e B para sair. No teclado, X fecha a estação. No celular em paisagem, arraste o robô e deslize a lista da lateral para ver as opções abaixo.
