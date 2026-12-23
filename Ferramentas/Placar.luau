@@ -47,10 +47,14 @@ for _,side in {1,2} do
 		local bar=side==1 and g.AzulPV or g.VermelhoPV
 		assert(math.abs(bar.Size.X.Scale-.14)<.001)
 	end
-	state.phase,state.winner,state.b.wins,state.a.hp="End",2,1,0
+	state.phase,state.movie,state.untilTime="Ultimate",2,now+10.2
 	send(state)
-	for _,g in boards do assert(g.Rodape.Text==(side==2 and "AZUL VENCEU" or "VERMELHO VENCEU")) end
-	presentation.receive({kind="Result",score=side==1 and "0 × 2" or "2 × 0",won=side==2})
+	for _,g in boards do assert(g.Titulo.Text=="SUPREMA!" and g.Rodape.Text==b.name) end
+	state.phase,state.winner,state.b.wins,state.a.hp="End",2,3,0
+	state.movie,state.decision=nil,"K.O.!"
+	send(state)
+	for _,g in boards do assert(g.Titulo.Text=="K.O.!" and g.Rodape.Text==(side==2 and "AZUL VENCEU" or "VERMELHO VENCEU")) end
+	presentation.receive({kind="Result",score=side==1 and "0 × 3" or "3 × 0",won=side==2})
 	for _,g in boards do assert(g.Rodape.Text==(side==2 and "VITÓRIA AZUL" or "VITÓRIA VERMELHA")) end
 	presentation.receive({kind="Exit"})
 	for _,g in boards do assert(g.Azul.Text=="STEEL" and g.Tempo.Text=="X1") end

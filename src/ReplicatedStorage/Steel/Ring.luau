@@ -27,7 +27,19 @@ end
 
 function Ring.speed(stats,action)
 	local scale=action=="Block" and R.guardSpeed or (C.Moves[action] and C.Moves[action].contact and R.punchSpeed or 1)
+	if action=="Broken" or action=="Exhausted" or action=="Stunned" then scale=.1 end
+	if action=="Dodge" then scale=.22 end
 	return stats.speed*R.speed*scale
+end
+
+-- Distância integrada da esquiva e do pequeno avanço do soco. Usada
+-- tanto no relógio do servidor quanto na interpolação local.
+function Ring.burst(f,t0,t1)
+	if not f.burst then return Vector3.zero end
+	local length=f.action=="Dodge" and R.dashTime or math.max(.01,(f.motion-f.start)*.5)
+	local x=math.clamp((t0-f.start)/length,0,1)
+	local y=math.clamp((t1-f.start)/length,0,1)
+	return f.burst*((1-x)^2-(1-y)^2)
 end
 
 -- Cada lutador conserva seu lado do plano de contato. Não se empurra um rival

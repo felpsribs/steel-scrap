@@ -52,7 +52,24 @@ O Inventário traz o título e o botão **Sair** no próprio painel, acima dos m
 3. Feche a Montagem, caminhe até a impressora e abra **Fabricação**. Cada cartão mostra a peça isolada. Toque na imagem para ampliá-la e comparar seu saldo com o custo. Selecione **Catálogo** para voltar. O botão **Fabricar** confirma o gasto e coloca a peça no inventário daquele lado.
 4. Para o primeiro projeto, junte 8 chapas, 2 engrenagens e 70 CR para uma perna Leve. Para obter créditos, venda sucata excedente ou vença na campanha. Use **Ver qualidades** para melhorar um encaixe ou acessar a Refinaria. A qualidade continua disponível ao trocar o modelo.
 5. Saia da Fabricação e volte a pé ao console de Montagem. Na aba **Braços**, selecione a perna correspondente, marque o modelo Leve e aplique. Confira a velocidade e a defesa. Para usar o mesmo modelo nos dois lados, fabrique um por lado.
-6. Com os painéis fechados, selecione **Jogar** (3 no teclado ou Y no controle) e escolha Campanha ou PvP. Clique com o botão esquerdo ou direito para o golpe do respectivo braço. Segure por 0,45 s para disparar a habilidade. No controle, use LT ou RT. No celular, segure o botão do braço. Guarda em F, esquiva em Espaço e especial em X.
+6. Abra **JOGAR** com o botão central, a tecla 3 ou Y no controle. Em **Campanha**, escolha Caldeira e clique em **Lutar**. Para enfrentar outra pessoa, selecione **PvP** e confirme em **Entrar na fila**.
+
+### Combate
+
+A câmera acompanha o adversário por cima do ombro direito. Use W e S para controlar a distância e A e D para circular. O primeiro a derrubar o adversário três vezes vence. Após a contagem, só quem caiu recupera toda a vida. Ambos conservam a carga da suprema. Aos 210 segundos de combate ativo, o desempate considera quedas e depois a porcentagem de vida.
+
+| Ação | PC | Controle |
+|---|---|---|
+| Jab com mãos alternadas | Clique esquerdo, segure para encadear | LT |
+| Cruzado forte | Clique direito | RT |
+| Guarda | Segure F | LB |
+| Esquiva | Espaço com direção ou sem direção para recuar | A |
+| Suprema com carga cheia | Q ou X | Y |
+| Habilidades de cada braço | Segure 1 ou 2 por 0,45 s | Segure X ou RB |
+
+No celular, use o direcional e os botões da luta. Toque no círculo com a carga completa para usar a suprema. O primeiro soco precisa acertar sem bloqueio para iniciar a sequência. A guarda branca se esgota ao bloquear e recupera resistência quando você a solta. Ataque durante a preparação de um golpe ou após uma esquiva perfeita para contra-atacar. A parte branca da barra de vida pode se recuperar após uma pausa. Um golpe forte anula essa recuperação.
+
+### Controles da oficina
 
 No controle, LB e RB giram o robô, LT e RT ajustam o zoom na Montagem. Use A para selecionar e B para sair. No teclado, X fecha a estação. No celular em paisagem, arraste o robô e deslize a lista da lateral para ver as opções abaixo.
 
@@ -76,16 +93,16 @@ Custos e atributos são provisórios. O dano abaixo é bruto com equipamento com
 
 | Modelo | CR | Chapa | Engrenagem | Cobalto | Atributos de referência |
 |---|---:|---:|---:|---:|---|
-| Marreta | 150 | 14 | 4 | 2 | 24 de dano, 7,5 studs, 1,21 s, 26 EN |
-| Broca | 110 | 10 | 4 | 1 | 16 de dano, 6,9 studs, 0,65 s, 14 EN |
-| Punho de pistão | 80 | 9 | 3 | 0 | 13 de dano, 7 studs, 0,55 s, 13 EN |
+| Marreta | 150 | 14 | 4 | 2 | 7 ou 18 de dano, 7,5 studs, 9 ou 19 EN |
+| Broca | 110 | 10 | 4 | 1 | 6 ou 15 de dano, 6,9 studs, 8 ou 18 EN |
+| Punho de pistão | 80 | 9 | 3 | 0 | 6 ou 14 de dano, 7 studs, 8 ou 18 EN |
 | Leve | 70 | 8 | 2 | 0 | −2 pontos percentuais de defesa e +2 de velocidade |
 | Industrial | 100 | 10 | 4 | 0 | +2 pontos percentuais de defesa e +1 de velocidade |
 | Blindada | 150 | 14 | 4 | 2 | +6 pontos percentuais de defesa e −1 de velocidade |
 
 - **Impacto sísmico** custa 36 EN e causa 34 de dano bruto. Um acerto direto empurra o alvo até 3,6 studs, respeitando os limites do ringue.
-- **Perfuração** custa 30 EN. São quatro impactos de 6, com 55% de penetração de defesa. A guarda deixa passar 72% do dano.
-- **Sobrecarga** custa 31 EN. São três socos de 9. Sair do alcance ou esquivar durante a sequência pode evitar os impactos seguintes.
+- **Perfuração** custa 30 EN. São quatro impactos de 6, com 55% de penetração de defesa. A guarda deixa passar 20% do dano.
+- **Sobrecarga** custa 31 EN. São três socos de 7. Sair do alcance ou esquivar durante a sequência pode evitar os impactos seguintes.
 
 Projetos de qualidade gastam primeiro a sucata de menor valor. A Refinaria calcula as probabilidades somente entre as qualidades ainda não obtidas, respeita o piso do material e recusa o pedido se nada novo puder sair. O servidor verifica bancada, distância, inventário, custo e lado antes do débito.
 
@@ -99,9 +116,9 @@ No Studio, o salvamento continua desligado por padrão. Use uma experiência de 
 
 Consulte Resultados.txt para a execução local das 18 suítes com Lune 0.11.2. Elas incluem o fluxo de dois jogadores simulados, 64 combinações de montagem e chassi, oito poses, 100 lutas da campanha e 288 duelos simulados. As verificações cobrem os 19 conjuntos isolados, as duas interfaces, o zoom, a validação da montagem completa e os nomes. Os testes usam simulações de filtro, controle e recibos. A expulsão de SameID é esperada no teste de perfil aberto em duplicidade.
 
-No teste de armas, cada confronto teve 48 partidas distribuídas entre três estratégias e lados alternados. A Marreta venceu a Broca em 27, o Pistão venceu a Marreta em 26 e o Pistão venceu a Broca em 28. Contra o kit de fábrica, as armas novas venceram 32, 41 e 43 vezes, respectivamente para Marreta, Broca e Pistão. A diferença de força merece acompanhamento em PvP real. O teste mede pares iguais de cada arma, sem representar todas as combinações mistas ou jogadores humanos.
+A suíte Duelo cobre o enquadramento dos dois jogadores, a câmera sob o telão e os cortes da suprema em três proporções de tela. A suíte Armas testa guarda, esquiva, contra-ataque, recuperação entre quedas e suprema. Cada confronto entre pares de braços tem 48 partidas com três estratégias e lados alternados. Os resultados em Resultados.txt servem de referência para ajustar o equilíbrio em partidas reais.
 
-A estimativa de créditos por minuto supõe vendas integrais e seis segundos entre atividades. O piloto simulado venceu todas as lutas de campanha. Essas condições favorecem o combate. As receitas exigem sucata comum e engrenagens do Ferro Velho, que as vitórias não fornecem. Os prêmios existentes foram mantidos.
+A estimativa de créditos por minuto supõe vendas integrais e seis segundos entre atividades. Essas condições favorecem o combate. As receitas exigem sucata comum e engrenagens do Ferro Velho, que as vitórias não fornecem. Os prêmios existentes foram mantidos.
 
 A suíte Enquadramento verifica 30 vistas da oficina em seis resoluções, incluindo a visibilidade de cinco pontos do robô e a restauração da câmera. A suíte Interface simula a entrada, a navegação por controle, o bloqueio do HUD, o enquadramento em cinco telas, o renascimento e os seis saldos e as ações do Inventário. A suíte Testar verifica as interações próximas e distantes, os antigos pedidos de teleporte e a entrada de jogadores em trânsito. O gerador confere os dois pórticos e os scripts incorporados ao arquivo.
 

@@ -1,7 +1,6 @@
 -- Arena particular para cada dupla. O servidor recebe ações e direções,
 -- e os dois clientes desenham as poses a partir do mesmo relógio de partida.
--- v4: sensação de impacto (hit-stop, tremor com rotação, FOV, câmera lenta no KO),
--- efeitos no ponto real de contato e o jogador local sempre à esquerda.
+local View=require(script.Parent:WaitForChild("BoxingView"))
 local Players = game:GetService("Players")
 local Run = game:GetService("RunService")
 local Input = game:GetService("UserInputService")
@@ -40,13 +39,6 @@ local ink, steel, line = W.ink, W.steel, W.edge
 local paper, dim, amber, aqua, red = W.paper, W.dim, W.hot, W.ice, W.red
 local black, bold, code = Enum.Font.GothamBlack, Enum.Font.GothamBold, Enum.Font.Code
 local center = V(1200, 3, 0)
-local moves = {
-	{ "Left", "ESQUERDO", "M1", Config.Moves.Left.cost, 3, "LT" },
-	{ "Right", "DIREITO", "M2", Config.Moves.Right.cost, 4, "RT" },
-	{ "Dodge", "ESQUIVA", "ESPAÇO", Config.Moves.Dodge.cost, 5, "A" },
-	{ "Block", "DEFENDER", "F", Config.Moves.Block.cost, 16, "LB" },
-	{ "Special", "ESPECIAL", "X", Config.Moves.Special.cost, 15, "Y" },
-}
 -- Peso de cada golpe: congelamento (s), trauma da câmera e amortecimento por segundo.
 local FEEL = {
 	Left = { stop = 0.05, trauma = 0.30, damp = 2.6, sparks = 14 },
@@ -144,6 +136,7 @@ end
 local function teardown(s)
 	if s.unbind then s.unbind() end
 	if s.render then s.render:Disconnect() end
+	if s.depth then s.depth:Destroy() end
 	if s.bots then s.bots:Destroy() end
 	if s.display and s.display.Parent then
 		s.display.Text, s.display.TextColor3 = s.originalText, s.originalColor
@@ -188,20 +181,10 @@ end
 local function move(id)
 	local s = session
 	if s and not s.done and s.state and s.state.phase == "Fight" and not s.confirm then
-		press(s, (id:gsub("Skill$","")))
-		local mine = s.side == 1 and s.state.a or s.state.b
-		-- Um toque pouco antes da recuperação prepara o próximo golpe.
-		-- O servidor ainda decide se o golpe é válido e cobra seu custo.
-		local remaining = mine.finish - now()
-		if remaining <= 0 then
-			s.prepared = nil
-			s.shortage = nil
-			if mine.energy<Config.move(s.info[s.side].spec,id).cost then s.shortage=now()+.65 end
-			-- A energia na tela pode estar até um pacote atrasada.
-			remote:FireServer("Fight", "Move", id)
-		elseif remaining <= 0.18 then
-			s.prepared = id
-		end
+		local mine=s.side==1 and s.state.a or s.state.b
+		if mine.action=="Block" or mine.finish-now()>Config.Combat.buffer then return end
+		press(s,id)
+		remote:FireServer("Fight","Move",id)
 	end
 end
 
@@ -268,58 +251,6 @@ local function open()
 	return s
 end
 
--- Barras espelhadas. O rastro claro conserva por um instante o dano recebido.
-local function meter(parent,y,h,right,color,life)
-	local anchor=right and 1 or 0
-	local back=panel(parent,U(0,10,0,y),U(1,-20,0,h),W.deep,2)
-	outline(back,life and color or line,.25)
-	local function strip(tint)
-		local obj=panel(back,U(anchor,0,0,0),U(1,0,1,0),tint,2)
-		obj.AnchorPoint=Vector2.new(anchor,0)
-		return obj
-	end
-	local delayed=life and strip(C("FFF0CD")) or nil
-	local fill=strip(color)
-	W.shade(fill,C("FFFFFF"),life and C("FFCCA2") or C("83CAFF"),90)
-	panel(fill,U(0,0,0,1),U(1,0,0,2),paper).BackgroundTransparency=.51
-	if life then
-		for i=1,9 do
-			local tick=panel(back,U(i/10,0,0,0),U(0,i%2==0 and 2 or 1,1,0),ink)
-			tick.Rotation=right and 20 or -20
-			tick.BackgroundTransparency=.57
-		end
-	end
-	return fill,delayed
-end
-
-local function scoreboard(s,side)
-	local right,mine=s.lado[side]==1,side==s.side
-	local align=right and Enum.TextXAlignment.Right or Enum.TextXAlignment.Left
-	local tint=mine and aqua or C("FF6377")
-	local hud=panel(s.top,U(right and .5 or 0,right and 42 or 0,0,0),U(.5,-42,0,69),ink,10)
-	W.plate(hud,tint)
-	visual.sprite(hud,"beam",U(right and .8 or .2,0,0,2),U(.4,0,0,24),tint,.21)
-	panel(hud,U(right and 1 or 0,right and -4 or 0,0,4),U(0,4,1,-8),tint,2)
-	local prefix=mine and "VOCÊ   ·   " or (s.pvp and "RIVAL   ·   " or "BOT   ·   ")
-	local name=label(hud,prefix..s.info[side].name,U(0,right and 42 or 10,0,4),U(1,-52,0,19),black,19,paper,align)
-	W.setFont(name,W.black)
-	local dots={}
-	for i=1,2 do
-		local offset=10+(i-1)*14
-		local dot=panel(hud,U(right and 0 or 1,right and offset or -offset-8,0,8),U(0,8,0,8),line,1)
-		dot.Rotation=45
-		dots[i]=dot
-	end
-	local life,delayed=meter(hud,24,15,right,tint,true)
-	local energy=meter(hud,43,6,right,amber,false)
-	local threshold=moves[5][4]/s.info[side].stats.energy
-	panel(energy.Parent,U(right and 1-threshold or threshold,-1,0,-1),U(0,2,1,2),paper)
-	local stats=label(hud,"",U(0,9,0,50),U(1,-18,0,15),code,15,paper,align)
-	return {right=right,life=life,delayed=delayed,energy=energy,stats=stats,dots=dots,tint=tint}
-end
-
--- Faixas de cinema e vinheta vermelha ficam abaixo do HUD. Estendem-se além
--- da área segura para cobrir também o recorte da tela.
 local function drawCinema(s)
 	s.bars = {}
 	for i, y in ipairs({0, 1}) do
@@ -363,84 +294,150 @@ local function drawIntro(s)
 	s.gesture = label(s.caption,"",U(.02,0,0,0),U(.96,0,1,0),bold,16,ink)
 end
 
-local function drawHUD(s)
-	s.hud = panel(s.layer, U(), U(1, 0, 1, 0))
-	s.top = panel(s.hud, U(0.5, 0, 0, 54), U(1, -26, 0, 74))
-	s.top.AnchorPoint = Vector2.new(0.5, 0)
-	s.boards = { scoreboard(s, 1), scoreboard(s, 2) }
-	local clock = panel(s.top, U(0.5, -35, 0, 0), U(0, 70, 0, 101), ink, 6)
-	W.plate(clock,amber)
-	visual.spin(visual.sprite(clock,"cog",U(.5,0,0,30),U(0,61,0,61),amber,.79,0),-18)
-	s.round = label(clock, "1 / 3", U(0, 5, 0, 5), U(1, -10, 0, 15), code, 15, amber)
-	s.time = label(clock, "45", U(0, 4, 0, 19), U(1, -8, 0, 33), black, 32)
-	button(clock, "SAIR", U(0, 3, 0, 53), U(1, -6, 0, 44), steel, function() askExit(s) end)
-	s.banner = panel(s.hud, U(0.5, 0, 0.49, 0), U(0.82, 0, 0, 87), ink, 6)
-	s.banner.AnchorPoint = Vector2.new(0.5, 0.5)
-	s.banner.BackgroundTransparency = 0.05
-	W.plate(s.banner,amber)
-	W.screenPrint(s.banner,6,4,260,79,W.blue,.28)
-	make("UISizeConstraint", s.banner, { MaxSize = Vector2.new(352, 87) })
-	s.title = label(s.banner, "", U(0, 8, 0, 8), U(1, -16, 0, 44), black, 40)
-	W.setFont(s.title,W.title)
-	s.subtitle = label(s.banner, "", U(0, 8, 0, 56), U(1, -16, 0, 20), bold, 16, amber)
-	local pad = panel(s.hud, U(0.5, 0, 1, -19), U(1, -24, 0, 63))
-	pad.AnchorPoint = Vector2.new(0.5, 1)
-	local feedback = label(pad, "", U(.5,0,0,-27), U(0,195,0,20), bold, 14, red)
-	feedback.AnchorPoint = Vector2.new(.5,0)
-	feedback.TextStrokeTransparency = .2
-	s.feedback = feedback
-	s.pad, s.keys, s.keyById = pad, {}, {}
-	for i, item in ipairs(moves) do
-		local special = item[1] == "Special"
-		local btn = button(pad, nil, U((i-1)*0.2, 3, 0, 0), U(0.2, -6, 1, 0), ink, function() end)
-		btn.Selectable=false
-		btn:SetAttribute("KitRole","action")
-		-- A cor é desenhada a cada quadro; o retorno do toque vem da escala e do brilho.
-		btn.AutoButtonColor = false
-		local scale = make("UIScale", btn, { Scale = 1 })
-		local edge = outline(btn, line)
-		edge.Thickness=2
-		local shell=visual.key(btn,ink,special and amber or aqua,63)
-		if shell then edge.Transparency=1 end
-		if special then visual.live(btn,amber) end
-		local title = label(btn, item[2], U(0, 3, 0, 9), U(1, -6, 0, 21), black, 17, special and amber or paper)
-		local icon = W.icon(btn,item[5],3,2,43,special and amber or aqua)
-		local binding = Input.GamepadEnabled and not Input.KeyboardEnabled and item[6] or item[3]
-		local hintKey=Input.TouchEnabled and "" or "["..binding.."] "
-		local rule=Config.move(s.info[s.side].spec,item[1])
-		local cost=hintKey..rule.cost.." EN"
-		if i<=2 then
-			if not Input.TouchEnabled then title.Text=binding.."  "..(i==1 and "ESQ." or "DIR.") end
-			local id=Config.model(s.info[s.side].spec,item[1].."Arm")
-			local arm=Config.Models[id]
-			if arm then title.Text=hintKey..(id=="Pistao" and "Pistão" or arm.name) end
-			cost=rule.cost.." EN  •  Segure\n"..Config.move(s.info[s.side].spec,item[1].."Skill").name
-		end
-		if i==4 then cost=hintKey.."Segure" end
-		local hint = label(btn, cost, U(0, 3, 0, 32), U(1, -6, 0, 19), bold, 14, dim)
-		local track = panel(btn, U(0, 6, 1, -7), U(1, -12, 0, 4), W.deep,2)
-		local fill = panel(track, U(), U(1, 0, 1, 0), special and amber or aqua)
-		local key = { shell=shell,btn = btn, edge = edge, title = title, hint = hint, fill = fill, icon = icon,
-			scale = scale, held = false, flash = 0 }
-		key.baseHint=cost
-		key.cost=rule.cost
-		s.keys[i] = key
-		s.keyById[item[1]] = key
-	end
-	if Input.TouchEnabled then
-		local stick=panel(s.hud,U(0,18,1,-18),U(0,100,0,100),ink,100)
-		stick.Name,stick.AnchorPoint,stick.Active="Direcional",Vector2.new(0,1),true
-		stick.BackgroundTransparency=.33
-		outline(stick,aqua,.25)
-		local knob=panel(stick,U(.5,0,.5,0),U(.42,0,.42,0),aqua,100)
-		knob.AnchorPoint=Vector2.new(.5,.5)
-		knob.BackgroundTransparency=.18
-		s.stick,s.knob=stick,knob
-	end
-	s.bindPad()
+local white,cyan,gold,violet=C("FFFFFF"),C("52DEFF"),C("FFCA39"),C("BA72FF")
+local function lettering(parent,value,pos,size,max,tint,weight)
+	local obj=label(parent,value,pos,size,black,max,tint or white)
+	make("UIStroke",obj,{Color=C("15101E"),Thickness=weight or 2})
+	return obj
 end
 
--- Área livre da barra do Roblox em coordenadas do HUD (nil se não houver barra).
+local function shield(s,i)
+	local ui=make("BillboardGui",s.models[i],{Name="Guarda",Adornee=s.models[i].Torso.Tronco,
+		Size=U(0,41,0,47),AlwaysOnTop=true,Enabled=false,LightInfluence=0})
+	local rows={}
+	for j=1,15 do
+		local width=math.floor(38-21*math.max(0,(j-7)/8)^2-12*math.max(0,(j-12)/3))
+		local row=panel(ui,U(.5,-width/2,0,3*j-2),U(0,width,0,3),ink)
+		local inner=panel(row,U(0,2,0,0),U(1,-4,1,0),white)
+		local fill=panel(inner,U(0,3,0,0),U(1,-6,1,0),white)
+		if j==1 or j>13 then inner.BackgroundColor3=ink end
+		rows[j]=fill
+	end
+	return {ui=ui,rows=rows}
+end
+
+local function board(s,i)
+	local left=i==s.side
+	local anchor=left and 1 or 0
+	local base=panel(s.top,U(.5,left and -55 or 55,0,0),U(.5,-55,1,0))
+	base.AnchorPoint=Vector2.new(anchor,0)
+	local accent=left and aqua or red
+	W.plate(base,accent)
+	visual.sprite(base,"beam",U(left and .2 or .8,0,0,2),U(.4,0,0,24),accent,.21)
+	local name=lettering(base,s.info[i].name,U(0,8,0,1),U(1,-16,.34,0),19)
+	name.TextXAlignment=left and Enum.TextXAlignment.Left or Enum.TextXAlignment.Right
+	local function bar(y,h,tint,energy)
+		local outer=panel(base,U(anchor,0,y,0),U(energy and .52 or 1,0,h,0),white,3)
+		outer.AnchorPoint=Vector2.new(anchor,0)
+		outline(outer,ink).Thickness=2
+		W.shade(outer,white,C("7E8598"))
+		local bg=panel(outer,U(0,2,0,2),U(1,-4,1,-4),C("211F2C"),2)
+		local function fill(color)
+			local part=panel(bg,U(anchor,0,0,0),U(1,0,1,0),color,2)
+			part.AnchorPoint=Vector2.new(anchor,0)
+			return part
+		end
+		local trace=not energy and fill(white)
+		local val=fill(tint)
+		W.shade(val,white,energy and C("72B3EA") or C("B62742"))
+		panel(val,U(0,0,0,1),U(1,0,.18,0),white).BackgroundTransparency=.73
+		if energy then
+			for j=1,2 do
+				panel(bg,U(j/3,-1,0,0),U(0,2,1,0),ink).Rotation=left and 27 or -27
+			end
+		else
+			for j=1,9 do
+				local tick=panel(bg,U(j/10,0,0,0),U(0,j%2==0 and 2 or 1,1,0),ink)
+				tick.Rotation=left and 20 or -20
+				tick.BackgroundTransparency=.57
+			end
+		end
+		local cap=panel(outer,U(1-anchor,-2,-.045,0),U(0,6,1.09,0),white,2)
+		cap.Rotation=left and -37 or 37
+		return val,trace
+	end
+	local life,trace=bar(.39,.29,C("FF3849"))
+	return {life=life,delayed=trace,energy=bar(.78,.19,cyan,true),shield=shield(s,i)}
+end
+
+local function drawHUD(s)
+	s.hud=panel(s.layer,U(),U(1,0,1,0))
+	s.top=panel(s.hud,U(.5,0,0,8),U(1,-42,0,66))
+	s.top.AnchorPoint=Vector2.new(.5,0)
+	s.boards={board(s,1),board(s,2)}
+	s.score=lettering(s.top,"0 - 0",U(.5,-52,0,.0),U(0,104,.66,0),37,white,3)
+	lettering(s.top,"PRIMEIRO A "..Config.Combat.target,U(.5,-52,.62,0),U(0,104,.29,0),12)
+	local exit=button(s.hud,nil,U(1,-49,0,58),U(0,40,0,36),ink,function() askExit(s) end)
+	exit.BackgroundTransparency=.39
+	label(exit,"SAIR",U(),U(1,0,1,0),bold,12)
+	s.exit=exit
+	s.title=lettering(s.hud,"",U(.5,0,.4,0),U(.65,0,.17,0),110,white,4)
+	s.title.AnchorPoint=Vector2.new(.5,.5)
+	s.title.Rotation=-6
+	W.shade(s.title,C("FFF9AE"),C("FF8700"))
+	s.pop=make("UIScale",s.title,{Scale=1})
+	s.pad=panel(s.hud,U(.5,0,1,-12),U(0,106,0,119))
+	s.pad.AnchorPoint=Vector2.new(.5,1)
+	s.padScale=make("UIScale",s.pad,{Scale=1})
+	s.keys,s.keyById={},{}
+	local padMode=Input.GamepadEnabled and not Input.KeyboardEnabled
+	local function key(parent,id,x,y,d,tint,hint)
+		local btn=button(parent,nil,U(0,x,0,y),U(0,d,0,d),ink,function() end)
+		btn.Selectable,btn.AutoButtonColor,btn.BackgroundTransparency=false,false,.26
+		local edge=outline(btn,tint)
+		edge.Thickness=2
+		local title=lettering(btn,hint,U(.03,0,0,0),U(.94,0,1,0),id=="Special" and 24 or 12)
+		local k={btn=btn,title=title,edge=edge,tint=tint,flash=-10,id=id}
+		if id~="Special" then
+			k.shell=visual.key(btn,ink,tint,d)
+			if k.shell then edge.Transparency=1 end
+		end
+		table.insert(s.keys,k)
+		s.keyById[id]=k
+		return k
+	end
+	local q=key(s.pad,"Special",19,0,68,white,"0%")
+	q.btn.UICorner.CornerRadius=UDim.new(.5,0)
+	visual.spin(visual.sprite(q.btn,"cog",U(.5,0,.5,0),U(0,61,0,61),amber,.79,0),-18)
+	local rim=panel(q.btn,U(.5,-22,.5,-22),U(0,44,0,44),nil,100)
+	outline(rim,white,.36)
+	q.hint=padMode and "Y" or "Q"
+	s.arc={}
+	for j=1,60 do
+		local a=math.pi*(j-.5)/30
+		local seg=panel(q.btn,U(.5,30*math.sin(a)-1.9,.5,-30*math.cos(a)-2),U(0,3.8,0,4),gold)
+		seg.Rotation=6*j-3
+		s.arc[j]=seg
+	end
+	for j,id in {"LeftSkill","RightSkill"} do
+		local k=key(s.pad,id,7+48*(j-1),78,41,j==1 and C("FF5252") or cyan,padMode and (j==1 and "X" or "RB") or tostring(j))
+		k.title.Size=U(0,22,0,20)
+		k.title.Position=U(0,-7,0,-7)
+		k.title.ZIndex=2
+		W.icon(k.btn,j+2,6,6,30,k.tint)
+		k.fill=panel(k.btn,U(.1,0,1,-5),U(),k.tint)
+	end
+	if Input.TouchEnabled then
+		s.stick=panel(s.hud,U(0,12,1,-12),U(0,100,0,100),ink,100)
+		s.stick.AnchorPoint,s.stick.Active=Vector2.new(0,1),true
+		s.stick.BackgroundTransparency=.43
+		outline(s.stick,cyan,.25)
+		s.knob=panel(s.stick,U(.5,0,.5,0),U(.42,0,.42,0),cyan,100)
+		s.knob.AnchorPoint=Vector2.new(.5,.5)
+		s.touch=panel(s.hud,U(1,-10,1,-12),U(0,130,0,130))
+		s.touch.AnchorPoint=Vector2.new(1,1)
+		key(s.touch,"Left",0,70,60,gold,"LEVE")
+		key(s.touch,"Right",70,70,60,red,"FORTE")
+		key(s.touch,"Block",0,0,60,cyan,"GUARDA")
+		key(s.touch,"Dodge",70,0,60,white,"ESQUIVA")
+		s.touchScale=make("UIScale",s.touch,{Scale=1})
+		s.stickScale=make("UIScale",s.stick,{Scale=1})
+	end
+	s.bindPad()
+	s.whiteout=panel(s.layer,U(0,-100,0,-100),U(1,200,1,200),white)
+	s.whiteout.BackgroundTransparency=1
+end
+
 local function topbar(s)
 	local ok, rect = pcall(function() return GuiService.TopbarInset end)
 	if not ok or typeof(rect) ~= "Rect" or rect.Height <= 0 then return nil end
@@ -448,56 +445,19 @@ local function topbar(s)
 	return rect.Min.X - origin.X, rect.Max.X - origin.X, rect.Max.Y - origin.Y
 end
 
--- A área útil exclui os recortes físicos (ScreenInsets) e a barra do Roblox
--- (GuiService.TopbarInset). No retrato, os cinco comandos ficam em duas fileiras.
-local function layout(s, size)
-	local left, right, below = topbar(s)
-	local signature = string.format("%d:%d:%s:%s:%s", size.X, size.Y, tostring(left), tostring(right), tostring(below))
-	if signature == s.size then return end
-	s.size = signature
-	local wide = size.X >= 790 and size.Y < 510 or size.X >= 1430
-	local short = size.X >= 550 and size.X < 790 and size.Y < 510
-	local top = (wide or short) and 10 or 56
-	local width = math.max(230, math.min(1040, size.X - (wide and 370 or short and 204 or 20)))
-	local shift = short and 84 or 0
-	if below then
-		left = math.max(left, 184)
-		right = math.min(right, size.X-6)
-		if width + 8 <= right - left then
-			-- Cabe entre os botões do Roblox: centraliza no vão livre da barra.
-			top, shift = 6, (left + right) / 2 - size.X / 2
-		else
-			top, shift = math.max(top, below + 6), 0
-		end
-	end
-	s.top.Position, s.top.Size = U(.5,shift,0,top), U(0,width,0,74)
-	local rows = size.X < 575 and size.Y >= 500
-	local bottom = size.Y < 510 and 9 or 18
-	local padWidth = math.max(230, math.min(size.X - 14, 960))
-	local padHeight = rows and 133 or 63
-	local padShift=0
+local function layout(s,size)
+	local _,_,below=topbar(s)
+	local w=math.min(1100,size.X*.64)
+	local h=math.clamp(size.Y*.10,50,74)
+	local y=size.X-w>=390 and 7 or math.max(6,below or 54)
+	s.top.Position=U(.5,0,0,y)
+	s.top.Size=U(0,math.min(size.X-18,math.max(w,440)),0,h)
+	s.exit.Position=U(1,-46,0,math.max(57,y+h+4))
+	s.padScale.Scale=math.clamp(size.Y/780,.69,1.15)
 	if s.stick then
-		local diameter=math.clamp(size.Y*.26,78,130)
-		s.stick.Size=U(0,diameter,0,diameter)
-		local reserve=diameter+34
-		padWidth=math.min(padWidth,size.X-reserve-12)
-		padShift=reserve*.5
-	end
-	s.pad.Position, s.pad.Size = U(.5,padShift,1,-bottom), U(0,padWidth,0,padHeight)
-	s.topEdge, s.bottomEdge = top+74, bottom+padHeight
-	for i, key in ipairs(s.keys) do
-		-- Socos e especial em cima, esquiva e guarda embaixo.
-		local second = rows and (i == 3 or i == 4)
-		local count = rows and (second and 2 or 3) or 5
-		local col = rows and (i > 2 and (i-3) or (i-1)) or i-1
-		key.btn.Position = U(col/count,3,0,second and 70 or 0)
-		key.btn.Size = U(1/count,-6,0,63)
-		key.icon.Visible = padWidth/count >= 123
-		local margin = key.icon.Visible and 50 or 5
-		local arm=i<=2
-		key.icon.Position=UDim2.fromOffset(5,arm and 5 or 7)
-		key.title.Position, key.title.Size = U(0,margin,0,arm and 4 or 7), U(1,-margin-4,0,21)
-		key.hint.Position, key.hint.Size = U(0,margin,0,arm and 24 or 29), U(1,-margin-4,0,arm and 31 or 23)
+		local scale=math.clamp(size.X/397,.72,1.1)
+		s.touchScale.Scale,s.stickScale.Scale=scale,scale
+		s.padScale.Scale=math.min(scale,s.padScale.Scale+.14)
 	end
 end
 
@@ -530,7 +490,7 @@ local function animateHands(hands, action, phase)
 			glove.top.Position = V(0, power and .75 or .42, -.43)
 			glove.bottom.Position = V(0, power and -.55 or -.24, -.43)
 			glove.trail.Lifetime = power and .22 or .105
-			glove.trail.Color = power and ColorSequence.new(paper, amber) or ColorSequence.new(paper, glove.tint)
+			glove.trail.Color = power and ColorSequence.new(white,cyan) or ColorSequence.new(white,violet)
 		end
 		glove.trail.Enabled = (power or action==side) and phase>launch and phase<.67
 		glove.lamp.Enabled = power and phase<.78
@@ -562,10 +522,19 @@ local function effects(s)
 			Speed = NumberRange.new(14, 30), SpreadAngle = Vector2.new(65, 65),
 			Acceleration = V(0, -42, 0), Drag = 4, EmissionDirection = Enum.NormalId.Front }
 		local fx = { point = point }
+		fx.ring=emitter(point,{Texture=TEX.."explosion01_shockwave_main.dds",LightEmission=1,
+			Lifetime=NumberRange.new(.17),Speed=NumberRange.new(0),Transparency=NumberSequence.new(.08,1)})
+		fx.star=make("BillboardGui",point,{Size=U(0,1,0,1),LightInfluence=0,AlwaysOnTop=true})
+		fx.rays={}
+		for ray=1,6 do
+			local beam=panel(fx.star,U(.5,0,.5,0),U(.04,0,ray%2==0 and 1 or .58,0),white,8)
+			beam.AnchorPoint=Vector2.new(.5,.5)
+			beam.Rotation=ray*30+13
+			beam.BackgroundTransparency=1
+			fx.rays[ray]=beam
+		end
 		fx.sparks = emitter(point, table.clone(spark))
 		fx.sparks.Color = ColorSequence.new(C("FFF4D6"), amber)
-		fx.blue = emitter(point, table.clone(spark))
-		fx.blue.Color = ColorSequence.new(C("E8FFFF"), aqua)
 		fx.flash = emitter(point, { Texture = TEX .. "sparkles_main.dds", LightEmission = 1,
 			Size = NumberSequence.new(2.6, 0), Lifetime = NumberRange.new(.07, .1), Speed = NumberRange.new(0),
 			Color = ColorSequence.new(paper), Rotation = NumberRange.new(0, 360) })
@@ -574,7 +543,7 @@ local function effects(s)
 			Lifetime = NumberRange.new(.5, .8), Speed = NumberRange.new(8, 16), SpreadAngle = Vector2.new(50, 50),
 			Acceleration = V(0, -55, 0), EmissionDirection = Enum.NormalId.Front })
 		fx.smoke = emitter(point, { Texture = TEX .. "smoke_main.dds", LightInfluence = .8,
-			Color = ColorSequence.new(C("2C2A28")), Size = NumberSequence.new(1, 3.6),
+			Color = ColorSequence.new(C("D6D2FF")), Size = NumberSequence.new(1, 3.6),
 			Transparency = NumberSequence.new(.5, 1), Lifetime = NumberRange.new(.6, 1.1),
 			Speed = NumberRange.new(1, 3), SpreadAngle = Vector2.new(70, 70), Drag = 2,
 			EmissionDirection = Enum.NormalId.Front })
@@ -601,11 +570,11 @@ end
 
 -- Ponto real do contato: luva do atacante perto do alvo, senão o núcleo do alvo voltado
 -- para o atacante, senão o deslocamento fixo da v3.
-local function contact(s, target)
+local function contact(s, target, hand)
 	local attacker = 3 - target
 	local f = attacker == 1 and s.state.a or s.state.b
 	local model = s.models[attacker]
-	local action = f and f.action:gsub("Skill$","")
+	local action = hand or f.action:gsub("Skill$","")
 	local tip
 	if action == "Left" or action == "Right" then
 		tip = gloveTip(model, action)
@@ -621,163 +590,159 @@ local function contact(s, target)
 	return ref, action
 end
 
-local function impact(s, effect)
-	local index, result = effect.target, effect.result
-	if result=="Miss" then
-		if index~=s.side then s.missed=now()+.53 end
-		return
-	end
-	local side = s.lado[index]
-	local point, action = contact(s, index)
-	local kind = result == "Block" and "Block" or (effect.heavy and "Special" or (action == "Right" and "Right" or "Left"))
-	local feel = FEEL[kind]
-	local tint=effect.weapon=="Broca" and Color3.fromRGB(100,255,183)
-		or effect.weapon=="Pistao" and aqua or effect.weapon=="Marreta" and amber
-	local color = result == "Hit" and (tint or (effect.heavy and amber or paper)) or aqua
-	local cam = workspace.CurrentCamera
-	if not cam then return end
-	local view = cam:WorldToViewportPoint(point + V(side * 1.2, 1.2, 0))
-	local x = math.clamp(view.X,74,math.max(74,s.hud.AbsoluteSize.X-74))
-	local y = math.max(view.Y,(s.topEdge or 0)+24)
-	local value = result == "Dodge" and "ESQUIVA" or (result == "Block" and "GUARDA  " or "") .. "−" .. effect.damage
-	local text = label(s.hud, value, U(0, x, 0, y), U(0, 148, 0, 32), black, effect.heavy and 30 or 23, color)
-	text.AnchorPoint = Vector2.new(0.5, 0.5)
-	text.TextStrokeTransparency = 0.1
-	-- O número nasce grande (1,4) e assenta em 1, depois sobe e some.
-	local pop = make("UIScale", text, { Scale = 1.4 })
-	animate(pop, 0.16, { Scale = 1 }, Enum.EasingStyle.Back)
-	animate(text, 0.69, { Position = U(0, x + side * 13, 0, y - 47),
-		TextTransparency = 1, TextStrokeTransparency = 1 })
-	Debris:AddItem(text, 0.75)
-	if result == "Dodge" then
-		sound(s, "action_jump.mp3", .24, 1.38)
-		return
-	end
-	local clock = os.clock()
-	-- Congela o relógio local das poses por alguns quadros (hit-stop).
-	s.freezeUntil = math.max(s.freezeUntil, clock + feel.stop)
-	local amount = feel.trauma + (result == "Hit" and index == s.side and .1 or 0)
-	if amount >= s.trauma * .5 then s.damp = feel.damp end
-	s.trauma = math.min(1, s.trauma + amount)
-	s.flash[index] = clock + .08
-	s.flashColor[index] = result == "Hit" and paper or aqua
-	if result == "Hit" then
-		s.hit[index] = s.vt or now()
-		s.kick = -3
-		if index == s.side then s.red = math.max(s.red, effect.heavy and .8 or .55) end
-		sound(s, "action_jump_land.mp3", 0.70, effect.heavy and 0.64 or 0.91)
-		if effect.heavy then sound(s, "impact_explosion_03.mp3", 0.34, 1.25) end
-	else
-		sound(s, "action_jump_land.mp3", 0.43, 1.34)
-	end
-	local fx = s.fx and s.fx[index]
-	if not fx then return end
-	local from = s.models[3-index] and s.models[3-index].PrimaryPart
-	local dir = from and (point - from.Position) or V(side, 0, 0)
-	dir = V(dir.X, 0, dir.Z)
-	dir = (dir.Magnitude > .01 and dir.Unit or V(side, 0, 0)) + V(0, .35, .45)
-	fx.point.WorldCFrame = CFrame.lookAt(point, point + dir)
-	if result == "Hit" then
-		fx.sparks:Emit(feel.sparks)
-		if feel.oil then fx.oil:Emit(feel.oil) end
-		if feel.smoke then fx.smoke:Emit(feel.smoke) end
-	else
-		fx.blue:Emit(feel.sparks)
-	end
-	fx.flash:Emit(kind == "Special" and 2 or 1)
-	fx.light.Color = color
-	fx.light.Brightness = kind == "Special" and 6 or (result == "Hit" and 3.5 or 2)
-	animate(fx.light, .16, { Brightness = 0 })
+local function notice(s,i,value,color)
+	local left=i==s.side
+	local x=left and .15 or .85
+	local obj=lettering(s.hud,value,U(x,0,.56,0),U(.27,0,.061,0),30,color,2)
+	obj.AnchorPoint=Vector2.new(.5,.5)
+	obj.Rotation=left and -6 or 6
+	local pop=make("UIScale",obj,{Scale=1.26})
+	animate(pop,.17,{Scale=1},Enum.EasingStyle.Back)
+	animate(obj,.94,{Position=U(x,0,.45,0),TextTransparency=1})
+	animate(obj.UIStroke,.94,{Transparency=1})
+	Debris:AddItem(obj,1)
 end
 
-local function update(s, data)
-	local prev = s.state
-	s.state = data
-	if not prev or prev.phase ~= data.phase then
+local function impact(s,effect)
+	local index,result=effect.target,effect.result
+	if result=="Miss" then return end
+	if result=="Dodge" then
+		if effect.perfect then notice(s,index,"ESQUIVA PERFEITA!",cyan) end
+		sound(s,"action_jump.mp3",.24,1.38)
+		return
+	end
+	local guard=result=="Block" or result=="Break"
+	local power=result=="Ultimate" or effect.finale
+	local kind=power and "Special" or guard and "Block" or effect.heavy and "Right" or "Left"
+	local feel=FEEL[kind]
+	local color=power and cyan or (guard or effect.flurry) and violet or gold
+	if result=="Break" then notice(s,index,"GUARDA QUEBRADA!",violet)
+	elseif result=="Ultimate" then notice(s,3-index,"SUPREMA!",cyan)
+	elseif effect.counter then notice(s,3-index,"CONTRA-ATAQUE!",C("FF483B")) end
+	local point=contact(s,index,effect.hand)
+	local clock=os.clock()
+	if not effect.flurry then s.freezeUntil=clock+feel.stop end
+	s.trauma=math.min(1,s.trauma+(effect.flurry and .18 or feel.trauma))
+	s.damp=feel.damp
+	s.flash[index],s.flashColor[index]=clock+.086,color
+	s.hit[index]=s.vt or now()
+	if not guard then
+		s.kick=effect.heavy and -5 or -2
+		if index==s.side then s.red=math.max(s.red,effect.heavy and .66 or .28) end
+		sound(s,"action_jump_land.mp3",.67,effect.heavy and .65 or (effect.hand=="Left" and .95 or 1.09))
+		if effect.heavy then sound(s,"impact_explosion_03.mp3",.34,1.25) end
+	else
+		sound(s,"action_jump_land.mp3",.47,1.52)
+	end
+	local fx=s.fx[index]
+	local dir=(s.pos[index]-s.pos[3-index]).Unit
+	fx.point.WorldCFrame=CFrame.lookAt(point,point-dir+V(0,.22,0))
+	local radius=power and 235 or effect.heavy and 143 or 89
+	fx.star.Size=U(0,radius*.42,0,radius*.42)
+	animate(fx.star,.15,{Size=U(0,radius,0,radius)})
+	for j,beam in fx.rays do
+		beam.BackgroundColor3=j%2==0 and color or white
+		beam.BackgroundTransparency=.05
+		animate(beam,.18,{BackgroundTransparency=1})
+	end
+	fx.sparks.Color=ColorSequence.new(white,color)
+	fx.sparks:Emit(feel.sparks)
+	fx.ring.Color=ColorSequence.new(white,color)
+	fx.ring.Size=NumberSequence.new(.8,power and 14 or effect.heavy and 8 or 4.3)
+	fx.ring:Emit(1)
+	fx.flash:Emit(power and 3 or 1)
+	if feel.oil then fx.oil:Emit(feel.oil) end
+	if feel.smoke then fx.smoke:Emit(feel.smoke) end
+	fx.light.Color=color
+	fx.light.Brightness=power and 7 or 3.5
+	animate(fx.light,.16,{Brightness=0})
+end
+
+local function update(s,data)
+	local prev=s.state
+	if s.match and data.match~=s.match then return end
+	if prev and prev.seq and data.seq and data.seq<=prev.seq then return end
+	s.state=data
+	if not prev or prev.phase~=data.phase then
 		s.resetInput()
-		if data.phase=="Count" then s.viewAxis,s.lens=nil,nil end
-		s.prepared = nil
-		s.change = now()
-		if data.phase == "End" then
-			sound(s, "impact_explosion_03.mp3", 0.29, 0.75)
-			if data.a.hp == 0 or data.b.hp == 0 then
-				-- Nocaute: câmera lenta (×0,3 por 0,8 s) e dois cortes de câmera.
-				local clock = os.clock()
-				s.koAt, s.slowUntil = clock, clock + .8
-				s.trauma, s.damp = math.min(1, s.trauma + .6), 1.1
+		s.change=data.at
+		s.beat=0
+		s.lag=0
+		s.bell=data.phase=="Fight" and (not prev or prev.phase~="Ultimate")
+		if data.phase=="End" then
+			sound(s,"impact_explosion_03.mp3",.29,.75)
+			s.trauma,s.damp=.65,1.6
+		elseif s.bell then
+			sound(s,"volume_slider.ogg",.63,1.7)
+		elseif prev and prev.phase=="Ultimate" then
+			s.blast=data.at
+		end
+	end
+	local a,b=data.a,data.b
+	if s.side==2 then a,b=b,a end
+	s.score.Text=a.wins.." - "..b.wins
+	local q=s.keyById.Special
+	local meter=math.floor(a.meter or 0)
+	if meter>=100 and (s.meter or 0)<100 then
+		sound(s,"volume_slider.ogg",.5,1.98)
+		visual.weld(q.btn,U(.5,0,.5,0),amber,.87)
+		visual.glint(q.btn,amber)
+	end
+	s.meter=meter
+	q.title.Text=meter>=100 and q.hint or meter.."%"
+	q.title.TextColor3=meter>=100 and gold or white
+	for j,seg in s.arc do seg.Visible=j<=.6*meter end
+	for i,f in {data.a,data.b} do
+		local old=prev and (i==1 and prev.a or prev.b)
+		local board,stats=s.boards[i],s.info[i].stats
+		local life=math.clamp(f.hp/stats.hp,0,1)
+		if board.hp~=life then
+			if board.hp and life<board.hp then
+				-- A vida do jogador parte do centro e se estende para a esquerda.
+				local mine=i==s.side
+				local position=U(mine and 1-life or life,0,.5,0)
+				visual.weld(board.life.Parent,position,mine and life>=.25 and aqua or red,
+					math.clamp((board.hp-life)*4,.45,1.05))
 			end
-		else
-			s.koAt = nil
-			if data.phase == "Fight" then
-				sound(s, "volume_slider.ogg", 0.63, 1.7)
+			board.hp=life
+			animate(board.life,.09,{Size=U(life,0,1,0)})
+			animate(board.delayed,.42,{Size=U(math.min(1,life+(f.recover or 0)/stats.hp),0,1,0)})
+		end
+		animate(board.energy,.08,{Size=U(f.energy/stats.energy,0,1,0)})
+		local guard=board.shield
+		guard.ui.Enabled=f.action=="Block"
+		if guard.ui.Enabled then
+			local level=(f.guard or 100)/Config.Combat.guardLife
+			for j,row in guard.rows do row.BackgroundColor3=j>15*(1-level) and white or ink end
+		end
+		if not old or old.start~=f.start or old.action~=f.action then
+			if f.action=="Exhausted" then notice(s,i,"VIGOR QUEIMADO!",cyan)
+			elseif f.action=="Dodge" then
+				local fx=s.fx[i]
+				fx.point.WorldCFrame=CFrame.new(center+f.pos+V(0,1.5,0))
+				fx.smoke:Emit(6)
+				sound(s,"action_jump.mp3",.20,1.64)
+			elseif f.aim then
+				sound(s,"action_jump.mp3",.17,f.action=="Left" and 1.75 or 1.08)
 			end
 		end
 	end
-	s.round.Text = data.round .. " / " .. Config.Combat.bestOf
-	for i, f in ipairs({data.a, data.b}) do
-		local board, max = s.boards[i], s.info[i].stats
-		local hp, energy = math.clamp(f.hp / max.hp, 0, 1), math.clamp(f.energy / max.energy, 0, 1)
-		board.life.BackgroundColor3 = hp < 0.25 and red or board.tint
-		if board.hp ~= hp then
-			if board.hp and hp<board.hp then
-				local position=U(board.right and 1-hp or hp,0,.5,0)
-				visual.weld(board.life.Parent,position,hp<.25 and red or board.tint,
-					math.clamp((board.hp-hp)*4,.45,1.05))
-			end
-			board.hp = hp
-			animate(board.life, 0.10, { Size = U(hp, 0, 1, 0) })
-			animate(board.delayed, 0.46, { Size = U(hp, 0, 1, 0) })
-		end
-		animate(board.energy, 0.14, { Size = U(energy, 0, 1, 0) })
-		board.stats.Text = string.format("Vida %d   ·   Energia %d", f.hp, math.floor(f.energy))
-		for j, dot in ipairs(board.dots) do dot.BackgroundColor3 = j <= f.wins and amber or line end
-	end
-	for _, effect in ipairs(data.effects or {}) do impact(s, effect) end
+	for _,effect in data.effects or {} do impact(s,effect) end
 end
 
--- Câmera de perseguição em três quartos. A mira usa o eixo entre robôs.
-local function framing(s,dt,cam,ko,elapsed)
-	local localPos=s.pos[s.side]
-	local enemyPos=s.pos[3-s.side]
-	local axis=(enemyPos-localPos).Unit
-	local d=(enemyPos-localPos).Magnitude
-	local mix=1-math.exp(-12*dt)
-	local dir=(s.viewAxis or axis):Lerp(axis,mix)
-	if dir.Magnitude<.1 or dir:Dot(axis)<.70 then dir=axis end
-	s.viewAxis=dir.Unit
-	local side=V(-s.viewAxis.Z,0,s.viewAxis.X)
-	local back=(-s.viewAxis*.59+side*.81).Unit
-	local mid=center+(localPos+enemyPos)*.5
-	local height,width=math.max(cam.ViewportSize.Y,1),math.max(cam.ViewportSize.X,1)
-	local fraction=math.clamp(1-(s.topEdge+s.bottomEdge)/height,.37,.91)
-	local radius=16.5+math.max(0,d-6.5)*.56
-	local eye=mid+back*radius+V(0,11.8+.25*d,0)
-	local focus=mid+V(0,4.05,0)
-	local lens=CFrame.lookAt(eye,focus)
-	-- Ajustar a lente às cabeças e aos pés de ambos sem passar sob o piso.
-	local k=.31
-	for _,p in s.pos do
-		local q=lens:PointToObjectSpace(center+p+V(0,4.1,0))
-		local depth=math.max(1,-q.Z-1)
-		k=math.max(k,(math.abs(q.Y)+4.5)/(depth*fraction),(math.abs(q.X)+3.4)*height/(depth*width*.9))
-	end
-	local fov=math.clamp(2*math.deg(math.atan(k)),36,95)
-	local offset=math.clamp((s.topEdge-s.bottomEdge)/height,-.2,.2)*k*radius
-	focus+=V(0,offset,0)
-	if ko then
-		local loser=center+s.pos[3-s.state.winner]
-		local zoom=math.min(1,elapsed/.85)
-		focus=focus:Lerp(loser+V(0,2.5,0),zoom*.65)
-		eye=eye:Lerp(loser+back*14+V(0,8,0),zoom*.58)
-	end
-	s.lens=s.lens and s.lens+(fov-s.lens)*mix or fov
-	for part,old in pairs(s.ropes) do
-		if part.Parent then
-			local v=part.Position-center
-			part.LocalTransparencyModifier=v:Dot(back)>4 and 1 or old
+local function ropes(s)
+	s.rails={}
+	for j=0,7 do
+		local base=CFrame.new(center)*CFrame.Angles(0,j*math.pi/4,0)
+		local normal=base.LookVector
+		for k=1,3 do
+			local rail=make("Part",s.bots,{Name="Corda",Anchored=true,CanCollide=false,CanTouch=false,
+				CanQuery=false,CastShadow=false,Material=Enum.Material.Neon,Size=V(10.12,.105,.105),
+				Color=k==3 and C("FF2347") or k==2 and C("B6C6E4") or C("2A63FF"),
+				CFrame=base*CFrame.new(0,k*1.24,-12.14)})
+			s.rails[rail]=normal
 		end
 	end
-	return eye,focus,s.lens
 end
 
 local function position(s,data,dt,t,clock)
@@ -792,18 +757,25 @@ local function position(s,data,dt,t,clock)
 		local f=i==1 and data.a or data.b
 		local speed=Ring.speed(s.info[i].stats,f.action)
 		local target=f.pos
+		if data.phase=="End" and f.hp<=0 then
+			-- Recolhe o corpo do limite das cordas durante a queda.
+			local back=(f.pos-(i==1 and data.b or data.a).pos).Unit*2.6
+			local down=math.clamp((t-data.at)*1.7,0,1)
+			if not data.final then down=math.min(down,math.max(0,data.untilTime-t)) end
+			target=f.pos:Lerp(Ring.clamp(f.pos+back)-back,down)
+		end
 		local p=previous[i]
 		if fight then
 			local input=i==mine and dir or f.dir
 			local lead=i==mine and math.min(.22,age*1.6) or age
-			target=Ring.walk(target,(i==1 and data.b or data.a).pos,input*speed*lead)
+			target=Ring.walk(target,(i==1 and data.b or data.a).pos,input*speed*lead+Ring.burst(f,data.at,data.at+age))
 			if i==mine then p=Ring.walk(p,s.pos[other],input*speed*math.min(.06,dt)) end
 		end
 		local alpha=1-math.exp(-(i==mine and 9 or 18)*dt)
-		if data.phase=="Count" or (target-p).Magnitude>4 then alpha=1 end
+		if data.phase=="Count" or (target-p).Magnitude>7 then alpha=1 end
 		s.pos[i]=Ring.clamp(p:Lerp(target,alpha))
 	end
-	if (s.pos[1]-s.pos[2]).Magnitude<Config.Ring.separation-.18 then
+	if fight and (s.pos[1]-s.pos[2]).Magnitude<Config.Ring.separation-.18 then
 		s.pos[1],s.pos[2]=data.a.pos,data.b.pos
 	end
 	for i=1,2 do
@@ -814,6 +786,7 @@ local function position(s,data,dt,t,clock)
 		s.models[i].PrimaryPart.CFrame=root
 		local delta=p-previous[i]
 		local gait=s.gait[i]
+		gait.slip=f.burst and root:VectorToObjectSpace(f.burst.Unit).X or 0
 		local length=delta.Magnitude
 		local strength=fight and math.min(1,length/math.max(.001,dt*5)) or 0
 		gait.weight+=(strength-gait.weight)*math.min(1,dt*16)
@@ -837,102 +810,78 @@ local function render(s, dt)
 	local viewport = cam.ViewportSize
 	position(s,data,dt,t,clockNow)
 	layout(s,s.hud.AbsoluteSize)
-	-- Relógio visual: para no hit-stop, anda a 0,3 no KO e depois alcança o servidor.
-	if clockNow < s.freezeUntil then
-		s.lag += dt
-	elseif clockNow < s.slowUntil then
-		s.lag += dt * .7
-	elseif s.lag > 0 then
-		s.lag = math.max(0, s.lag - dt * .5)
-	end
-	s.lag = math.min(s.lag, 1.5)
-	local vt = t - s.lag
-	s.vt = vt
-	local free = math.max(viewport.Y - s.topEdge - s.bottomEdge, 100)
-	local elapsed = t - s.change
-	local remaining = math.max(0, math.ceil(data.untilTime - t))
-	local fighting = data.phase == "Fight"
-	local ending = data.phase == "End"
-	local mine = s.side == 1 and data.a or data.b
-	local rival = s.side == 1 and data.b or data.a
-	-- A partida ocorre apenas para os dois clientes. O telão acompanha
-	-- o relógio do servidor sem replicar o placar de uma dupla às demais.
-	if s.display and s.display.Parent and (s.phase ~= data.phase or s.timer ~= remaining) then
-		s.phase, s.timer = data.phase, remaining
-		s.display.Text = fighting and string.format("%d   /   %02d   /   %d",mine.wins,remaining,rival.wins)
-			or (ending and (mine.wins.."   ×   "..rival.wins) or "ROUND   "..data.round)
-		s.display.TextColor3 = fighting and (remaining<=10 and red or paper) or amber
-	end
-	s.time.Text = fighting and string.format("%02d", remaining) or (ending and "—" or "45")
-	s.time.TextColor3 = fighting and remaining <= 10 and red or paper
-	if s.tick~=remaining and fighting and remaining<=10 then
-		s.tick=remaining
-		visual.glint(s.time,red)
-	end
-	-- Deixar o centro do ringue livre durante a queda.
-	s.banner.Visible = (ending and elapsed > .82) or data.phase == "Count" or (fighting and elapsed < .26)
-	if ending then
-		s.title.Text = data.decision
-		-- No X1 os dois robôs podem ter o mesmo nome: deixar claro quem venceu.
-		local quem = data.winner and (data.winner == s.side and "VOCÊ" or (s.pvp and "RIVAL" or nil))
-		s.subtitle.Text = data.winner and (s.info[data.winner].name .. (quem and ("  ·  " .. quem) or "") .. "  /  VENCEU O ROUND") or "PONTUAÇÃO IGUAL"
-	elseif fighting then
-		s.title.Text, s.subtitle.Text = "LUTEM!", "ROUND  " .. data.round
-	else
-		s.title.Text = "ROUND  " .. data.round
-		s.subtitle.Text = "MELHOR DE 3    /    " .. math.clamp(remaining, 1, 3)
-	end
-	s.banner.Position = U(.5, 0, 0, s.topEdge + math.max(47,free*(ending and .21 or .47)))
-	local warning = rival.action=="Special" and t<rival.start+.60*(rival.finish-rival.start)
-	s.feedback.Visible = fighting and (warning or (s.shortage or 0)>t or (s.missed or 0)>t)
-	s.feedback.Text = warning and "ESPECIAL INIMIGO!" or ((s.shortage or 0)>t and "ENERGIA INSUFICIENTE" or "FORA DO ALVO")
-	s.feedback.TextColor3 = warning and amber or red
-	if s.prepared and t >= mine.finish then
-		local id = s.prepared
-		s.prepared = nil
-		move(id)
-	end
-	for i, item in ipairs(moves) do
-		local key = s.keys[i]
-		local active = fighting and t < mine.finish and mine.action:gsub("Skill$","") == item[1]
-		local ready = fighting and t >= mine.finish and mine.energy >= key.cost
-		local color = i == 5 and amber or aqua
-		-- Retorno do toque: o botão encolhe e clareia por 0,16 s (ou enquanto pressionado).
-		local pressed = key.held and 1 or math.max(0, 1 - (clockNow - key.flash) / .16)
-		key.btn.BackgroundColor3 = (active and color or (ready and (i==5 and C("593224") or steel) or ink)):Lerp(paper, .3 * pressed)
-		if key.shell then
-			key.shell.ImageColor3=key.btn.BackgroundColor3
-			key.btn.Aro.ImageColor3=s.prepared==item[1] and paper or (ready and color or line)
+	local elapsed=math.max(0,t-s.change)
+	local ending=data.phase=="End"
+	local movie=data.phase=="Ultimate"
+	local remaining=math.max(0,data.untilTime-t)
+	if movie then elapsed=Config.Combat.movie-remaining end
+	if clockNow<s.freezeUntil then s.lag=math.min(s.lag+dt,.08)
+	else s.lag=math.max(0,s.lag-dt*.8) end
+	local vt=t-s.lag
+	s.vt=vt
+	s.top.Visible=not movie
+	s.pad.Visible=not movie and not ending
+	if s.display and s.display.Parent then s.display.Text=movie and "SUPREMA!" or s.score.Text end
+	local word=""
+	local beat=elapsed
+	if data.phase=="Count" then
+		word=tostring(math.ceil(remaining))
+		beat=math.ceil(remaining)-remaining
+	elseif ending then
+		if elapsed<1.85 or data.final then word=data.decision
+		elseif elapsed>=2.1 and remaining>1.05 then
+			word=tostring(math.floor(elapsed-2.1)+1)
+			beat=(elapsed-2.1)%1
 		end
-		if i==5 and ready and not key.ready then visual.weld(key.btn,U(.5,0,.5,0),amber,.87) end
-		key.ready=ready
-		key.scale.Scale = 1 - .07 * pressed
-		key.title.TextColor3 = active and ink or (ready and (i == 5 and amber or paper) or dim)
-		key.hint.TextColor3 = active and ink or (mine.energy < key.cost and red or dim)
-		key.edge.Color = s.prepared == item[1] and paper or (ready and color or line)
-		local progress = math.clamp((t - mine.start) / math.max(0.01, mine.finish - mine.start), 0, 1)
-		local charge=key.charge or 0
-		if charge>=1 and not key.charged then visual.weld(key.btn,U(.5,0,1,-5),color,.74) end
-		key.charged=charge>=1
-		if i<=2 then
-			local skill=Config.move(s.info[s.side].spec,item[1].."Skill")
-			key.hint.Text=charge>0 and (skill.name.."\n"..skill.cost.." EN") or key.baseHint
+	elseif s.bell and elapsed<.73 then word="FIGHT!" end
+	s.title.Text=word
+	s.title.Visible=word~=""
+	s.pop.Scale=1+.37*math.exp(-13*beat)
+	if word~="" and s.lastWord~=word and tonumber(word) then sound(s,"volume_slider.ogg",.38,1.25) end
+	s.lastWord=word
+	for _,key in s.keys do
+		local held=key.held or clockNow-key.flash<.13
+		key.btn.BackgroundColor3=held and key.tint or ink
+		if key.shell then key.shell.ImageColor3=key.btn.BackgroundColor3 end
+		if key.fill then
+			local charge=key.charge or 0
+			key.fill.Size=U(.8*charge,0,0,3)
+			if charge>=1 and not key.charged then visual.weld(key.btn,U(.5,0,1,-5),key.tint,.74) end
+			key.charged=charge>=1
 		end
-		key.fill.Size=U(charge>0 and charge or math.min(progress,mine.energy/key.cost),0,1,0)
 	end
-	for i = 1, 2 do
-		local f = i == 1 and data.a or data.b
-		local action = f.action
-		local progress = math.clamp((vt - f.start) / math.max(0.01, f.finish - f.start), 0, 1)
-		if action=="Block" and f.guarding then progress=.5 end
-		Robot.pose(s.models[i], action, progress, vt, vt - s.hit[i],s.gait[i])
-		animateHands(s.hands[i],action:gsub("Skill$",""),progress)
-		local glow = s.glows[i]
-		if glow then
-			glow.Enabled = true
-			glow.FillTransparency = clockNow < s.flash[i] and .72 or 1
-			glow.FillColor = s.flashColor[i]
+	local whiteFlash=math.max(0,1-(t-(s.blast or -10))/.37)
+	local strike,part,count
+	if movie then
+		strike,part,count=View.flurry(elapsed)
+		if count and count>s.beat then
+			s.beat=count
+			impact(s,{target=3-data.movie,result="Hit",hand=count%2==1 and "Left" or "Right",flurry=true})
 		end
+		whiteFlash=math.max(0,1-elapsed/.32,1-math.abs(elapsed-1.4)/.16,1-math.abs(elapsed-6.5)/.18,1-remaining/.18)
+	end
+	s.whiteout.BackgroundTransparency=1-math.clamp(whiteFlash,0,1)
+	for i,f in {data.a,data.b} do
+		local action=f.action
+		local progress=math.clamp((vt-f.start)/math.max(.01,(f.motion or f.finish)-f.start),0,1)
+		if movie then
+			if i==data.movie then action,progress=strike,part
+			else action,progress="Hit",.2+.08*math.sin(elapsed*31) end
+		elseif action=="Left" then action=f.hand or action
+		elseif action=="Right" then action="Cross"
+		elseif action=="Block" then progress=.5
+		elseif action=="KO" and not data.final then progress=math.min(progress,remaining/1.05) end
+		Robot.pose(s.models[i],action,progress,vt,vt-s.hit[i],s.gait[i])
+		animateHands(s.hands[i],action=="Cross" and "Right" or action:gsub("Skill$",""),progress)
+		local glow=s.glows[i]
+		local wind=i~=s.side and f.aim and progress<(action=="Special" and .60 or .5)
+		local aura=movie and i==data.movie
+		local flash=clockNow<s.flash[i]
+		glow.Enabled=true
+		glow.FillTransparency=flash and .54 or action=="Dodge" and .68 or (wind or aura) and .79 or 1
+		glow.FillColor=flash and s.flashColor[i] or wind and C("FF102A") or aura and violet or cyan
+		glow.OutlineTransparency=(flash or aura or wind) and .18 or .68
+		glow.OutlineColor=aura and cyan or flash and glow.FillColor or i==s.side and cyan or C("FF5861")
 	end
 	-- Avatares que surgirem no meio da luta também ficam ocultos.
 	if clockNow - (s.avatarCheck or 0) > 1 then
@@ -941,17 +890,13 @@ local function render(s, dt)
 	elseif s.avatars then
 		for obj in pairs(s.avatars) do obj.LocalTransparencyModifier = 1 end
 	end
-	-- Faixas de cinema na contagem e no nocaute. Vinheta vermelha quando você apanha.
-	local ko = ending and data.winner and (data.a.hp == 0 or data.b.hp == 0)
-	local cinematic = data.phase == "Count" or (ko and s.koAt and clockNow - s.koAt < 3.2)
-	s.box += ((cinematic and .085 or 0) - s.box) * math.min(1, dt * 7)
-	for _, bar in ipairs(s.bars) do
-		bar.Visible = s.box > .002
-		bar.Size = U(1, 240, s.box, 0)
+	for _,bar in s.bars do bar.Visible=false end
+	s.red=math.max(0,s.red-dt*1.7)
+	for _,edge in s.vignette do edge.BackgroundTransparency=1-math.max(ending and .48 or 0,s.red) end
+	local view,focus,fov=View.shot(s,center,viewport,dt,elapsed)
+	for rail,normal in s.rails do
+		rail.Transparency=(view.Position-center):Dot(normal)>11.6 and 1 or .14
 	end
-	s.red = math.max(0, s.red - dt * 1.7)
-	for _, edge in ipairs(s.vignette) do edge.BackgroundTransparency = 1 - s.red end
-	local eye,focus,fov=framing(s,dt,cam,ko,elapsed)
 	-- Tremor por trauma²: deslocamento e rotação no espaço da câmera, amortecidos por golpe.
 	s.trauma = math.max(0, s.trauma - s.damp * dt)
 	local shake = s.trauma * s.trauma
@@ -960,20 +905,24 @@ local function render(s, dt)
 		* CFrame.Angles(0, 0, math.noise(noise, 4.1) * math.rad(5) * shake)
 	s.kick *= math.exp(-10 * dt)
 	cam.FieldOfView = fov + s.kick
-	cam.CFrame = CFrame.lookAt(eye, focus) * jolt
+	cam.CFrame = view * jolt
 	cam.Focus = CFrame.new(focus)
+	s.depth.FocusDistance=(view.Position-focus).Magnitude
 end
 
 local function start(packet)
 	local s = open()
+	s.match=packet.match
 	s.info, s.side, s.pvp = { packet.a, packet.b }, packet.side, packet.pvp
 	s.lado = { packet.side == 1 and -1 or 1, packet.side == 1 and 1 or -1 }
 	s.pos={Ring.origin(1),Ring.origin(2)}
 	s.gait={{phase=0,weight=0,dir=Vector3.zero},{phase=0,weight=0,dir=Vector3.zero}}
 	s.models, s.ropes, s.hit, s.hands, s.glows = {}, {}, {0, 0}, {}, {}
 	s.trauma, s.damp, s.kick, s.lag = 0, 2, 0, 0
-	s.freezeUntil, s.slowUntil, s.flash, s.flashColor = 0, 0, {0, 0}, {paper, paper}
+	s.freezeUntil, s.flash, s.flashColor = 0, {0, 0}, {paper, paper}
 	s.camera = PlayerCamera.begin()
+	s.depth=make("DepthOfFieldEffect",workspace.CurrentCamera,{Name="FocoNoRingue",FarIntensity=.45,
+		NearIntensity=0,FocusDistance=15,InFocusRadius=10})
 	local world = workspace:FindFirstChild("SteelWorld")
 	if world then
 		local arena = world:FindFirstChild("Arena") or world
@@ -995,11 +944,12 @@ local function start(packet)
 	for i = 1, 2 do
 		local pos = center + V(s.lado[i] * 3.25, 0, 0)
 		s.models[i] = Robot.build(s.bots, CFrame.lookAt(pos, center), s.info[i].spec)
-		s.hands[i] = gauntlets(s.models[i], i==s.side and aqua or amber)
+		s.hands[i] = gauntlets(s.models[i], violet)
 		-- Lampejo branco de 80 ms no robô atingido.
 		s.glows[i] = make("Highlight", s.models[i], { Enabled = false, FillColor = paper,
 			FillTransparency = 1, OutlineTransparency = .26, OutlineColor = i==s.side and aqua or amber, DepthMode = Enum.HighlightDepthMode.Occluded })
 	end
+	ropes(s)
 	effects(s)
 	hideAvatars(s)
 	ambiance(true)

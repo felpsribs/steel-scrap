@@ -6,7 +6,8 @@ local R=require(Steel:WaitForChild("Config")).Ring
 local K,T,S=Enum.KeyCode,Enum.UserInputType,Enum.UserInputState
 local id="SteelScrapCombate"
 local bindings={
-	[K.F]="Block",[K.Space]="Dodge",[K.X]="Special",
+	[K.F]="Block",[K.Space]="Dodge",[K.X]="Special",[K.Q]="Special",
+	[K.One]="LeftSkill",[K.Two]="RightSkill",[K.ButtonX]="LeftSkill",[K.ButtonR1]="RightSkill",
 	[K.ButtonL2]="Left",[K.ButtonR2]="Right",[K.ButtonL1]="Block",
 	[K.ButtonA]="Dodge",[K.ButtonY]="Special",
 }
@@ -38,8 +39,8 @@ function Controls.attach(s,remote,move,exit,leave)
 			pressed[which]={at=os.clock(),token=token}
 			if which=="Block" then
 				send("Guard",true)
-			elseif which=="Left" or which=="Right" then
-				send("Wind",which)
+			elseif which=="LeftSkill" or which=="RightSkill" then
+				send("Wind",(which:gsub("Skill$","")))
 			else move(which) end
 		else
 			local state=pressed[which]
@@ -47,15 +48,13 @@ function Controls.attach(s,remote,move,exit,leave)
 			pressed[which]=nil
 			if key then key.held=false end
 			if which=="Block" then send("Guard",false)
-			elseif (which=="Left" or which=="Right") and not state.fired and ready(s) then
-				move(os.clock()-state.at>=R.hold and which.."Skill" or which)
 			end
 		end
 	end
 	local function clear()
 		if s.state and s.state.phase=="Fight" and not s.done then
 			if pressed.Block then send("Guard",false) end
-			if pressed.Left or pressed.Right then send("Wind","Reset") end
+			if pressed.LeftSkill or pressed.RightSkill then send("Wind","Reset") end
 			if lastDir.Magnitude>0 then drive(Vector3.zero,os.clock()) end
 		end
 		table.clear(pressed)
@@ -64,7 +63,6 @@ function Controls.attach(s,remote,move,exit,leave)
 		for _,key in ipairs(s.keys or {}) do key.held=false end
 		stick,thumb,owner=Vector2.zero,Vector2.zero,nil
 		if s.knob then s.knob.Position=UDim2.fromScale(.5,.5) end
-		s.prepared=nil
 	end
 	s.resetInput=clear
 	local function action(_,state,input)
@@ -131,12 +129,17 @@ function Controls.attach(s,remote,move,exit,leave)
 	function s.readInput(axis,t)
 		if not ready(s) then return Vector3.zero end
 		for _,side in {"Left","Right"} do
-			local hold=pressed[side]
+			local hold=pressed[side.."Skill"]
 			if hold and not hold.fired and t-hold.at>=R.hold then
 				hold.fired=true
 				move(side.."Skill")
 			end
-			s.keyById[side].charge=hold and math.min(1,(t-hold.at)/R.hold) or 0
+			s.keyById[side.."Skill"].charge=hold and math.min(1,(t-hold.at)/R.hold) or 0
+		end
+		local tap=pressed.Left
+		if tap and not pressed.Block and t-tap.at>=.095 then
+			tap.at=t
+			move("Left")
 		end
 		local dx=(down[K.D] and 1 or 0)-(down[K.A] and 1 or 0)
 		local dy=(down[K.W] and 1 or 0)-(down[K.S] and 1 or 0)

@@ -1,20 +1,21 @@
-42 scripts verificados após serialização. 16592 objetos.
+43 scripts verificados após serialização. 16593 objetos.
 
 ## Armas
 PASS | Habilidades dos dois lados, energia, pulsos sob atraso, recuo e esquiva no meio da perfuração
-Marreta × Broca | 27 a 21, 0 empates
-Marreta × Pistao | 22 a 26, 0 empates
-Marreta × Base | 32 a 16, 0 empates
-Broca × Pistao | 20 a 28, 0 empates
-Broca × Base | 41 a 7, 0 empates
-Pistao × Base | 43 a 5, 0 empates
+PASS | Jab alternado, contra-ataque, esquiva perfeita, quebra, exaustão, suprema e três quedas
+Marreta × Broca | 21 a 27, 0 empates
+Marreta × Pistao | 13 a 35, 0 empates
+Marreta × Base | 21 a 27, 0 empates
+Broca × Pistao | 24 a 24, 0 empates
+Broca × Base | 30 a 18, 0 empates
+Pistao × Base | 42 a 6, 0 empates
 PASS | 288 duelos simulados entre pares de braços. Sem jogadores humanos.
 
 ## Combate
-Caldeira | 25/25 vitórias | 92.6 CR/min em dinheiro, 135.8 com venda | mineração 115.9 CR/min
-Quina | 25/25 vitórias | 132.4 CR/min em dinheiro, 190.9 com venda | mineração 117.8 CR/min
-Lastro | 25/25 vitórias | 182.7 CR/min em dinheiro, 255.8 com venda | mineração 120.6 CR/min
-Eclipse | 25/25 vitórias | 270.0 CR/min em dinheiro, 364.4 com venda | mineração 142.7 CR/min
+Caldeira | 25/25 vitórias | 43.5 CR/min em dinheiro, 63.8 com venda | mineração 117.2 CR/min
+Quina | 15/25 vitórias | 33.0 CR/min em dinheiro, 46.7 com venda | mineração 115.2 CR/min
+Lastro | 25/25 vitórias | 70.7 CR/min em dinheiro, 99.0 com venda | mineração 121.3 CR/min
+Eclipse | 18/25 vitórias | 70.6 CR/min em dinheiro, 94.8 com venda | mineração 143.3 CR/min
 PASS | 100 lutas. Simulação com 6 s entre atividades, vendas integrais e escavações perfeitas.
 
 ## Competitivo
@@ -22,6 +23,8 @@ PASS | Migração v1, ordem livre antiga, bônus, limites do par, Elo, desistên
 PASS | Dois lobbies, fila sem bot, mesma sala, reserva de uso único, intruso e expiração
 
 ## Duelo
+PASS | Barras espelhadas, dano e carga da suprema no placar por quedas
+PASS | 144 enquadramentos de luta, nocaute sob o telão e suprema nos dois lados
 PASS | Battle, cancelamento, legendas, bloqueio de comandos, golpe e restauração da câmera
 
 ## Enquadramento

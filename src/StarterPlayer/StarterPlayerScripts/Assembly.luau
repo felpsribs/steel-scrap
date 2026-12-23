@@ -187,7 +187,7 @@ end)
 
 local function stats(frame,d,x,y,w,h)
 	local s=C.stats(d)
-	local fields={{"VIDA",s.hp},{"DANO E/D",C.damage(d,"Left").."/"..C.damage(d,"Right")},{"DEFESA",s.defense.."%"},{"VELOC.",s.speed},{"ENERGIA",s.energy}}
+	local fields={{"VIDA",s.hp},{"LEVE/FORTE",C.damage(d,"Left").."/"..C.damage(d,"Right")},{"DEFESA",s.defense.."%"},{"VELOC.",s.speed},{"ENERGIA",s.energy}}
 	local dx=math.floor(w/5)
 	for i,item in ipairs(fields) do
 		local xx=x+(i-1)*dx

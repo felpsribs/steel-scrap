@@ -81,7 +81,7 @@ C.Rewards = {
 -- Rivais da arena. style 1..4 e tier (nível das peças) definem o visual do robô.
 -- pause = pausa média entre decisões (s). reflex = chance base de reagir ao golpe.
 -- react = defesa usada ao reagir, guard = defesa espontânea, heavy = limite do sorteio
--- para o direto, special = chance de especial por decisão (com energia >= 60).
+-- para o direto, special = chance de suprema por decisão com carga completa.
 C.Foes = {
 	{name="Caldeira", color="F57B33", hp=102, damage=10, defense=4,  speed=9,  energy=95,
 		pause=1.05, reflex=0.07, style=1, tier=1, react="Block", guard="Block", heavy=0.64, special=0.07},
@@ -95,31 +95,48 @@ C.Foes = {
 		pause=0.23, reflex=0.40, style=4, tier=5, react="Dodge", guard="Block", heavy=0.64, special=0.28},
 }
 -- Golpes: duração base (s), custo de energia, instante do contato (fração) e dano relativo.
--- Os custos aparecem nos botões do ringue.
+-- Esquerda e direita são os comandos de golpe leve e pesado.
 C.Moves = {
-	Left    = {reach=7.1, cone=40, time=0.54, cost=9,  contact=0.50, power=0.84},
-	Right   = {reach=7.5, cone=36, time=0.81, cost=15, contact=0.50, power=1.34},
-	Dodge   = {time=0.75, cost=14},
-	Block   = {time=1.02, cost=5},
-	LeftSkill  = {name="Gancho", reach=7.1, cone=53, time=.86, cost=26, contact=.50, power=1.55, chip=.80},
+	Left    = {reach=7.1, cone=40, time=.355, cost=8, contact=.50, power=.47},
+	Right   = {reach=7.5, cone=36, time=.78, cost=18, contact=.50, power=1.18},
+	Dodge   = {time=.44, cost=19},
+	Block   = {time=1.08, cost=0},
+	LeftSkill  = {name="Gancho", reach=7.1, cone=53, time=.86, cost=26, contact=.50, power=1.55},
 	RightSkill = {name="Martelo", reach=7.6, cone=35, time=1.08, cost=32, contact=.50, power=1.85, push=2.7},
-	Special = {reach=8.0, cone=44, time=1.22, cost=55, contact=0.60, power=2.55},
+	Special = {reach=7.7, cone=39, time=1.10, cost=0, contact=.60, power=1},
 }
--- Regras do ringue. A guarda é útil, mas perde energia com o tempo: quem só defende
--- termina sem fôlego e perde por pontos.
--- Parâmetros provisórios. A lona tem apótema de 12 studs. A margem protege os pés.
+-- Tempos em segundos e distâncias em studs. A luta conserva o placar,
+-- a carga dos dois e a vida de quem ficou em pé entre as quedas.
 C.Ring = {
-	limit=9.5, separation=5.7, spawn=3.25, speed=.82, guardSpeed=.42, punchSpeed=.24,
-	hold=.45, inputPeriod=.08, stale=.38, sync=.066, guardDrain=12,
-	guardRecovery=.14, botRange=6.35, retreat=.38, circle=.44,
+	limit=9.5, separation=5.55, spawn=8.25, speed=.84, guardSpeed=.44, punchSpeed=.23,
+	hold=.45, inputPeriod=.08, stale=.38, sync=.055,
+	guardRecovery=.08, botRange=6.20, retreat=.29, circle=.44,
+	dashTime=.24, dashLength=3.95, dashCooldown=.62,
 }
 C.Combat = {
-	round=45, bestOf=3,
-	regenIdle=19, regenBusy=8, regenGuard=0, -- energia por segundo
-	dodgeWindow=0.72, dodgeRefund=10,       -- fração da esquiva que evita o golpe
-	blockWindow=0.83, blockRefund=1,        -- fração da guarda que segura o golpe
-	blockChip=0.25, blockChipSpecial=0.50,  -- dano que atravessa a guarda
+	target=3, limit=210, down=10.2, finish=3.6,
+	regenIdle=32, regenBusy=0, regenGuard=9, exhausted=.74,
+	guardLife=100, guardJab=14, guardHeavy=37, guardUltimate=58, guardPulse=8,
+	guardHeal=24, guardDelay=1.1, broken=.97,
+	dodgeWindow=.235, perfect=.115, opening=.54, counter=1.22,
+	comboGap=.32, chain=5, endLag=.32, missed=.18, buffer=.14,
+	recoverable=.44, healDelay=2.3, healRate=.035,
+	chargeGiven=43, chargeTaken=34, ultimateDamage=.46, movie=10.2,
 }
+-- Um jab alterna as mãos. A ferramenta muda o ritmo sem transformar
+-- dois cliques leves em dois ataques pesados. As habilidades usam a peça inteira.
+function C.punch(spec,move,hand)
+	if move~="Left" and move~="Right" then return C.move(spec,move) end
+	local tool=C.Models[C.model(spec,hand.."Arm")]
+	if not tool then return C.Moves[move] end
+	local rule=table.clone(C.Moves[move])
+	local weight=tool.hit.weight
+	rule.reach=tool.hit.reach
+	rule.time*=1+.078*weight
+	rule.power*=1+.285*weight
+	rule.cost+=math.round(weight)
+	return rule
+end
 function C.league(t)
 	for i=#C.Leagues,1,-1 do
 		if t>=C.Leagues[i][1] then return C.Leagues[i][2] end
@@ -137,16 +154,16 @@ end
 -- O conjunto original corresponde a "Base" e conserva as regras anteriores.
 C.Models={
  Marreta={name="Marreta",kind="Arm",price=150,materials={14,4,2},
-  hit={reach=7.5,cone=41,time=1.21,cost=26,contact=.5,power=24/12},
+  hit={reach=7.5,weight=1},
   skill={name="Impacto sísmico",reach=8.2,cone=46,time=1.38,cost=36,contact=.50,power=34/12,push=3.6,heavy=true},
   effect="Empurra o adversário em um acerto direto."},
  Broca={name="Broca",kind="Arm",price=110,materials={10,4,1},
-  hit={reach=6.9,cone=38,time=.65,cost=14,contact=.5,power=16/12},
-  skill={name="Perfuração",reach=6.8,cone=42,time=1.22,cost=30,contact=.32,pulses={.32,.46,.60,.74},power=6/12,pierce=.55,chip=.72},
+  hit={reach=6.9,weight=.15},
+  skill={name="Perfuração",reach=6.8,cone=42,time=1.22,cost=30,contact=.32,pulses={.32,.46,.60,.74},power=6/12,pierce=.55,chip=.2},
   effect="Quatro impactos ignoram 55% da defesa e atravessam parte da guarda."},
  Pistao={name="Punho de pistão",kind="Arm",price=80,materials={9,3,0},
-  hit={reach=7,cone=35,time=.55,cost=13,contact=.5,power=13/12},
-  skill={name="Sobrecarga",reach=7.1,cone=39,time=1.06,cost=31,contact=.27,pulses={.27,.50,.73},power=9/12},
+  hit={reach=7,weight=0},
+  skill={name="Sobrecarga",reach=7.1,cone=39,time=1.16,cost=31,contact=.27,pulses={.27,.50,.73},power=7/12},
   effect="Três socos em sequência. O rival pode esquivar entre os golpes."},
  Leve={name="Leve",kind="Leg",price=70,materials={8,2,0},armor=-2,speed=2},
  Industrial={name="Industrial",kind="Leg",price=100,materials={10,4,0},armor=2,speed=1},
@@ -168,7 +185,7 @@ function C.move(spec,id)
  local hand=id:match("^(Left)") or id:match("^(Right)")
  if hand then
   local part=C.Models[C.model(spec,hand.."Arm")]
-  if part then return id==hand and part.hit or part.skill end
+  if part then return id==hand and C.punch(spec,id,hand) or part.skill end
  end
  return C.Moves[id]
 end
