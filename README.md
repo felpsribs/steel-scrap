@@ -110,6 +110,8 @@ O mapa (`src/ServerScriptService/Oficina.luau`) guarda colisão, telas, luzes e 
 
 Os 24 modelos já estão publicados no Roblox. Depois de clonar ou atualizar o repositório, basta abrir `Steel Scrap.rbxl` no Studio com internet: ninguém precisa reenviar nada. Os IDs dos assets, das malhas e das texturas, o dono e a experiência privada ficam em um só lugar, `src/ReplicatedStorage/Steel/OficinaAssets.luau`. O `Gerar` monta `ReplicatedStorage.OficinaModelos` a partir dessa lista.
 
+A experiência privada precisa de duas opções em **Experience Settings → Security**: **Allow Mesh / Image APIs**, usada pelos robôs, pelo Ferro Velho e pelos ícones (sem ela aparecem as versões simples), e **Enable Studio Access to API Services**, para testar o salvamento no Studio. O arquivo local não depende da primeira.
+
 Para trocar um modelo, publique o novo GLB na conta dona, atualize os IDs e o `sha256` no registro e rode `Gerar`. O teste `Ferramentas/Oficina` acusa um GLB alterado que ainda não foi publicado.
 
 O Roblox limita a memória de malhas criadas no cliente, usada pelo Ferro Velho e pelos robôs. Os modelos publicados não entram nessa conta. As peças em exposição usam a carenagem de um robô (cerca de 7 MB) e são descartadas quando o jogador sai da oficina.
