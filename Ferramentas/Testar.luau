@@ -419,7 +419,13 @@ advance(2.4) heartbeat()
 assert(outputs[p2.Name].Battle.phase=="Fight")
 for i=1,800 do
  if not p2.Character.HumanoidRootPart.Anchored then break end
- send(p2,"Fight","Move","Right")
+ local state=outputs[p2.Name].Battle
+ -- Depois de uma queda, o piloto precisa se levantar antes de voltar a golpear.
+ if state.phase=="End" and not state.final then
+  send(p2,"Fight","Rise",{match=state.match,round=state.round})
+ else
+  send(p2,"Fight","Move","Right")
+ end
  heartbeat()
 end
 assert(not p2.Character.HumanoidRootPart.Anchored)

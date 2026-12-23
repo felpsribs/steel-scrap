@@ -23,14 +23,14 @@ local rgb = Color3.fromRGB
 local TRANSICAO = TweenInfo.new(0.8, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut)
 
 Ambiente.Presets = {
-	-- Ferro Velho: fim de tarde com poeira laranja. Iguais a World.luau (iluminacao).
+	-- Ferro Velho: névoa fria sobre o aço oxidado. Iguais a World.luau (iluminacao).
 	Yard = {
-		luz = { ClockTime = 17.75, Brightness = 2.4, Ambient = rgb(117,100,92), OutdoorAmbient = rgb(188,153,127),
-			ColorShift_Top = rgb(255,188,128), ColorShift_Bottom = rgb(92,60,48),
-			EnvironmentDiffuseScale = 0.42, EnvironmentSpecularScale = 0.55, ExposureCompensation = 0.38 },
-		ar = { Density = 0.445, Offset = 0.035, Color = rgb(255,178,115), Decay = rgb(194,116,79), Glare = 0.22, Haze = 4.15 },
+		luz = { ClockTime = 17.35, Brightness = 2.4, Ambient = rgb(94,99,123), OutdoorAmbient = rgb(152,161,185),
+			ColorShift_Top = rgb(255,218,181), ColorShift_Bottom = rgb(75,80,104),
+			EnvironmentDiffuseScale = 0.42, EnvironmentSpecularScale = 0.55, ExposureCompensation = 0.23 },
+		ar = { Density = 0.43, Offset = 0.08, Color = rgb(171,184,213), Decay = rgb(91,95,138), Glare = 0.22, Haze = 3.45 },
 		bloom = { Intensity = 0.3, Size = 24, Threshold = 1.12 },
-		cor = { Contrast = 0.063, Saturation = -0.14, Brightness = 0, TintColor = rgb(255,232,208) },
+		cor = { Contrast = 0.063, Saturation = -0.13, Brightness = 0, TintColor = rgb(247,246,255) },
 		raios = { Intensity = 0.055, Spread = 0.72 },
 		foco = { FarIntensity = 0.16, NearIntensity = 0, FocusDistance = 48, InFocusRadius = 78 },
 	},
@@ -95,7 +95,17 @@ local function tween(obj, props)
 	end
 end
 
--- Aplica DoF, raios e feixes conforme a qualidade. Chamado também quando o jogador muda o ajuste.
+local function neblina()
+	if not efeitos.ar then return end
+	-- A névoa linear mantém o recorte da usina nas qualidades sem dispersão.
+	local yard=atual=="Yard"
+	efeitos.ar.Parent=if yard then script else Lighting
+	if yard then
+		Lighting.FogColor=rgb(119,134,166)
+		Lighting.FogStart=48
+		Lighting.FogEnd=348
+	end
+end
 local function ajustarQualidade()
 	local fraco = baixa()
 	if efeitos.foco then efeitos.foco.Enabled = not fraco end
@@ -134,7 +144,8 @@ local function catalogar(mundo)
 							pe = obj.CFrame * CFrame.new(0, -obj.Size.Y / 2, 0) })
 					elseif obj:GetAttribute("Rotor") then
 						local pivot=obj:GetAttribute("Rotor")
-						table.insert(lista, {tipo="rotor", obj=obj, pivot=pivot, offset=pivot:ToObjectSpace(obj.CFrame)})
+						table.insert(lista, {tipo="rotor", obj=obj, pivot=pivot, offset=pivot:ToObjectSpace(obj.CFrame),
+							speed=obj:GetAttribute("Giro") or 1.53})
 					elseif obj:GetAttribute("Carro") then
 						table.insert(lista, {tipo="carro", obj=obj, cf=obj.CFrame})
 					elseif obj:GetAttribute("Varredura") then
@@ -167,8 +178,8 @@ local function animar(t,fraco)
 			obj.Size = Vector3.new(obj.Size.X, h, obj.Size.Z)
 			obj.CFrame = item.pe * CFrame.new(0, h / 2, 0)
 		elseif item.tipo=="rotor" then
-			if not fraco then
-				obj.CFrame=item.pivot*CFrame.Angles(0,0,t*1.53)*item.offset
+			if not fraco or (atual=="Yard" and (workspace.CurrentCamera.CFrame.Position-item.pivot.Position).Magnitude<54) then
+				obj.CFrame=item.pivot*CFrame.Angles(0,0,t*item.speed)*item.offset
 			end
 		elseif item.tipo=="carro" then
 			obj.CFrame=item.cf+Vector3.new(.53*math.sin(t*1.82),0,0)
@@ -216,6 +227,7 @@ local function iniciar()
 end
 
 local function aplicar(preset, foco)
+	neblina()
 	tween(Lighting, preset.luz)
 	tween(efeitos.ar, preset.ar)
 	tween(efeitos.bloom, preset.bloom)

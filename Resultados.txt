@@ -1,4 +1,4 @@
-45 scripts verificados após serialização. 16726 objetos.
+47 scripts verificados após serialização. 17588 objetos.
 
 ## Armas
 PASS | Emote, interrupção pela guarda, espectador sem comandos ou W.O.
@@ -44,7 +44,7 @@ PASS | 1.622 amostras de câmera, jogador antes do rival nos dois lados, corte p
 ## Estadio
 PASS | Estádio 5071 peças 81 sólidos 27 luzes 1 com sombra 4 telas
 PASS | Público 369 avatares clássicos, 8 lugares para amigos 36 com animação local
-PASS | Área externa a partir de X 1024 sem invasão de outros setores ou rochas no estádio
+PASS | Área externa a partir de X 783.769775390625 sem invasão de outros setores ou rochas no estádio
 PASS | Sólidos separados com tolerância de 0,025 stud
 PASS | Apoio dos dois robôs na cota 3, deslocamento lateral de 3,25
 PASS | Sem portal da arena ou terminal, circulação nos quatro lados 4174 pontos de grade
@@ -55,9 +55,10 @@ PASS | Vistas isoladas, sem outros encaixes, nos 19 conjuntos do catálogo
 PASS | Kit original, migração v1, 12 receitas por lado, rejeição de repetição e 64 montagens 3D em oito poses
 
 ## FerroVelho
+PASS | Matrizes 12 instâncias 157 triângulos 19516
 PASS | 5 campeões, 4 fogueiras, 20 depósitos acessíveis na grade, colisões e efeitos
 PASS | Linhas de visão até a borda interceptadas pelo relevo 9720
-PASS | Posições válidas 5000 fora dos quatro círculos de areia 3986 todas as pilhas cruzaram o mapa
+PASS | Posições válidas 5000 fora dos quatro veios 3915 todas as pilhas cruzaram o mapa
 PASS | 3.000 relógios 7200 voltas, erros, prazo, ordem e repetição
 Pá Enferrujada 8070 1850 70 9 1
 Pá de Aço 8070 1850 70 9 1
@@ -100,7 +101,7 @@ PASS | Escolha gratuita, recusa, indisponibilidade, reentrada, persistência v1 
 PASS | Montagem atômica, posse por lado e qualidade, proteção do nome e do saldo
 
 ## Oficina
-PASS | Casco sem interseção com o resto do mapa. Folga até a serra 14
+PASS | Casco sem interseção com o resto do mapa. Folga até a serra 111.58953857421875
 Área 2336 peças 97 sólidos 28 luzes 1 com sombra
 PASS | Sem penetrações de sólidos acima de 0,025 stud
 PASS | Apoio do robô 1.0000076293945313
@@ -134,7 +135,7 @@ PASS | Estatísticas da campanha e PvP, zero partidas e ida e volta ao placar em
 
 ## Testar
 [Steel Scrap] Servidor pronto • depósitos: 20
-escavação 5
+escavação 7
 PASS | Aviso nativo de sucata com E, X e toque, alcance, reserva, recarga e interrupção
 antiteleporte e animação local OK
 PASS | Entrada livre na oficina e abertura manual da montagem por proximidade
