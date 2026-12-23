@@ -1,0 +1,83 @@
+-- O eixo vem da posição dos dois pés no ringue. Cada cliente usa o próprio
+-- ombro na luta e a mesma montagem, pelo relógio do servidor, na suprema.
+local View={}
+local V=Vector3.new
+local function ease(x)
+	x=math.clamp(x,0,1)
+	return x*x*(3-2*x)
+end
+
+function View.shot(s,center,size,dt,elapsed)
+	local data=s.state
+	local a=center+s.pos[s.side]
+	local b=center+s.pos[3-s.side]
+	local gap=(b-a).Magnitude
+	local dir=(b-a).Unit
+	local aspect=size.X/math.max(1,size.Y)
+	local narrow=math.clamp(1.22-aspect,0,.85)
+	local axis=s.viewAxis
+	if not axis or axis:Dot(dir)<.4 then axis=dir end
+	axis=axis:Lerp(dir,1-math.exp(-23*dt)).Unit
+	s.viewAxis=axis
+	local right=axis:Cross(Vector3.yAxis)
+	local far=ease((gap-5.6)/11)
+	local eye=a-axis*(9.8+far*1.4+narrow*6)+right*(9.5-far*1.3-narrow*3)+V(0,9.6+far*.5+narrow*3,0)
+	local focus=a:Lerp(b,.48+.20*far)+V(0,3.88+.56*far,0)
+	local fov=61+13*narrow
+	local view=CFrame.lookAt(eye,focus)
+	if data.phase=="Ultimate" then
+		local p=center+s.pos[data.movie]
+		local q=center+s.pos[3-data.movie]
+		local front=(q-p).Unit
+		local side=front:Cross(Vector3.yAxis)
+		local mid=(p+q)*.5
+		local t=elapsed
+		local roll
+		if t<1.4 then
+			eye=mid+side*(12-t*2)+V(0,4.2,0)-front*2
+			focus=mid+V(0,5,0)
+			fov,roll=54,-.14
+		elseif t<3.4 then
+			eye=p-front*(6.7-t*.63)+side*4.8+V(0,7.5,0)
+			focus=q+V(0,5.45,0)
+			fov,roll=58,.11
+		elseif t<6.5 then
+			eye=mid-side*(10.25-.55*(t-3.4))+front*(t-5)*2+V(0,5.3,0)
+			focus=mid+V(0,5.6,0)
+			fov,roll=53,.13*math.sin(t*2)
+		elseif t<8.8 then
+			-- Rosto do atacante visto pelo rival antes do último cruzado.
+			eye=p+front*(4.6-ease((t-6.5)/2)*1.12)+side*.65+V(0,6.68,0)
+			focus=p+V(0,7.12,0)
+			fov,roll=48,-.18+(t-6.5)*.13
+		else
+			eye=mid+side*(12+ease(t-9)*3)-front*4+V(0,2.3,0)
+			focus=mid+V(0,4.8,0)
+			fov,roll=54,-.21
+		end
+		return CFrame.lookAt(eye,focus)*CFrame.Angles(0,0,roll),focus,fov+narrow*28
+	elseif data.phase=="End" and (data.a.hp<=0 or data.b.hp<=0) then
+		local i=data.a.hp<=0 and 1 or 2
+		local back=(s.pos[i]-s.pos[3-i]).Unit
+		local point=center+s.pos[i]+back*1.38+V(0,1,0)
+		local up=CFrame.Angles(0,elapsed*.078-.46,0):VectorToWorldSpace(back)
+		local high=point+V(0,12.65-.13*math.min(elapsed,10),0)-up*1.45
+		local k=ease((elapsed-.48)/.96)
+		view=view:Lerp(CFrame.lookAt(high,point,up),k)
+		focus=focus:Lerp(point,k)
+		-- O projetor mais baixo do telão está em Y=17,97. A câmera fica abaixo dele.
+		fov+=k*(4+12*narrow)
+	end
+	return view,focus,fov
+end
+
+function View.flurry(t)
+	if t<1.4 then return "Special",.6+.4*t/1.4 end
+	if t<6.5 then
+		local beat=(t-1.4)/.205
+		return math.floor(beat)%2==0 and "Left" or "Right",beat%1,math.floor(beat+.5)
+	end
+	if t<8.8 then return "Block",.5 end
+	return "Right",.5*ease((t-8.8)/1.4)
+end
+return View

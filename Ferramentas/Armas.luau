@@ -48,6 +48,8 @@ local function begin(x,y)
  frame(9) frame(2.4)
  assert(state.phase=="Fight")
 end
+local spawn=C.Ring.spawn
+C.Ring.spawn=3.25
 for _,side in {"Left","Right"} do
  for _,id in {"Marreta","Broca","Pistao"} do
   begin(id,"Base")
@@ -74,7 +76,95 @@ frame(.57)
 assert(#impacts==4 and impacts[2].result=="Dodge")
 F.remove(a)
 print("PASS | Habilidades dos dois lados, energia, pulsos sob atraso, recuo e esquiva no meio da perfuração")
+-- Mesma posição de sparring para isolar as janelas dos golpes.
+begin("Base","Base")
+F.handle(a,"Move","Special")
+assert(state.a.action=="Idle" and state.a.meter==0)
+frame(.1)
+F.handle(b,"Move","Right")
+F.handle(a,"Move","Left")
+frame(.19)
+assert(#impacts==1 and impacts[1].counter and state.b.action=="Stunned")
+frame(.10)
+F.handle(a,"Move","Left")
+frame(.08)
+assert(state.a.chain==2 and state.a.hand=="Right")
+frame(.5)
+assert(#impacts==2 and state.a.hp==120 and state.b.recover>0)
+F.remove(a)
+
+begin("Base","Base")
+F.handle(a,"Move","Right")
+frame(.32)
+F.handle(b,"Move","Dodge")
+frame(.08)
+assert(impacts[1].perfect and state.b.opening>clock and state.b.hp==120)
+assert((state.b.pos-state.a.pos).Magnitude>7)
+F.remove(a)
+
+begin("Base","Base")
+F.handle(b,"Guard",true)
+for j=1,3 do
+ F.handle(a,"Move","Right")
+ for k=1,8 do
+  F.handle(b,"Drive",{x=0,z=0,match=state.match,round=1})
+  frame(.10)
+ end
+ if j<3 then assert(state.b.hp==120 and state.b.guard==100-37*j) end
+end
+assert(impacts[3].result=="Break" and state.b.action=="Broken" and state.b.guard==0)
+frame(1)
+assert(state.b.guard>=50)
+F.remove(a)
+
+begin("Base","Base")
+local function drive()
+ local dir=(state.b.pos-state.a.pos).Unit
+ F.handle(a,"Drive",{x=dir.X,z=dir.Z,match=state.match,round=state.round})
+end
+-- O perdedor reinicia com vida cheia, o outro conserva os danos.
+F.handle(b,"Move","Right")
+frame(.85)
+local health=state.a.hp
+assert(health<120)
+local burned,super=false,false
+for round=1,3 do
+ for j=1,500 do
+  if state.phase=="End" then break end
+  drive()
+  if state.a.action=="Exhausted" then burned=true end
+  if state.a.finish<=clock and (state.b.pos-state.a.pos).Magnitude<6.9 then
+   if state.a.meter>=100 and not super then
+    F.handle(a,"Move","Special")
+    frame(.7)
+    assert(state.phase=="Ultimate" and state.movie==1 and state.a.meter==0)
+    local before=state.b.hp
+    F.handle(b,"Move","Left")
+    frame(C.Combat.movie-.1)
+    assert(state.phase=="Ultimate" and state.b.hp==before)
+    frame(.11)
+    assert(state.b.hp==math.max(0,before-math.round(120*C.Combat.ultimateDamage)))
+    super=true
+   else F.handle(a,"Move","Left") end
+  end
+  frame(.06)
+ end
+ assert(state.phase=="End" and state.b.hp==0 and state.a.wins==round)
+ local meter=state.a.meter
+ if round<3 then
+  assert(not state.final and state.decision=="DOWN!")
+  frame(C.Combat.down+.1)
+  assert(state.phase=="Fight" and state.a.meter==meter and state.b.hp==120 and state.a.hp==health)
+ else
+  assert(state.final)
+  frame(C.Combat.finish+.1)
+  assert(result.won)
+ end
+end
+assert(super and burned)
+print("PASS | Jab alternado, contra-ataque, esquiva perfeita, quebra, exaustão, suprema e três quedas")
 -- Os dois pilotos usam a mesma estratégia. Inverter os lados reduz o viés da ordem.
+C.Ring.spawn=spawn
 local style=1
 local function process(p,mine,other)
  local v=(other.pos-mine.pos).Unit
@@ -112,7 +202,7 @@ for i,x in ipairs(ids) do
    local start=clock
    while not result do
     frame(.1)
-    assert(clock-start<185)
+    assert(clock-start<C.Combat.limit+90)
     if result or state.phase~="Fight" then a.charge,b.charge=nil,nil continue end
     process(a,state.a,state.b)
     process(b,state.b,state.a)

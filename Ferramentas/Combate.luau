@@ -43,7 +43,7 @@ for i,foe in ipairs(C.Foes) do
   local t=clock
   while not result do
    clock+=.10
-   assert(clock-t<184)
+   assert(clock-t<C.Combat.limit+120)
    tick()
    if result or state.phase~="Fight" then continue end
    local v=(state.b.pos-state.a.pos).Unit

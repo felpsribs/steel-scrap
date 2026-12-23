@@ -65,6 +65,7 @@ load("Entrada")
 load("Controls")
 modules.Ring=luau.load(fs.readFile("src/ReplicatedStorage/Steel/Ring.luau"),{environment=env})()
 load("PlayerCamera")
+load("BoxingView")
 local B=load("Battle")
 local gui=r.Instance.new("ScreenGui")
 local remote={FireServer=function(_,...) local a,b,c=... command=a.."/"..b..(type(c)=="string" and "/"..c or "") end}
@@ -106,7 +107,7 @@ command=nil
 press("J")
 assert(not command)
 time=8.56 update("Count",10.86)
-assert(not text("Guarda de aço") and text("ROUND") and text("Vida 120"))
+assert(not text("Guarda de aço") and text("PRIMEIRO A 3") and text("0%%"))
 time=11 update("Fight",56)
 command=nil
 press("J")
@@ -115,6 +116,50 @@ local io={UserInputType=r.Enum.UserInputType.MouseButton1}
 keys.InputBegan(io,false)
 keys.InputEnded(io)
 assert(command=="Fight/Move/Left")
+press("Q")
+assert(command=="Fight/Move/Special")
+keys.InputBegan({UserInputType=r.Enum.UserInputType.MouseButton2},false)
+assert(command=="Fight/Move/Right")
+press("One")
+assert(command=="Fight/Wind/Left")
+press("Space")
+assert(command=="Fight/Move/Dodge")
+press("F")
+assert(command=="Fight/Guard")
+local View=modules.BoxingView
+local origin=r.Vector3.new(1200,3,0)
+local n=0
+for _,size in {r.Vector2.new(1280,720),r.Vector2.new(812,375),r.Vector2.new(390,844)} do
+ for side=1,2 do
+  for _,dist in {5.55,6.8,16.5} do
+   for angle=0,315,45 do
+    local u=r.CFrame.Angles(0,math.rad(angle),0).LookVector
+    local scene={side=side,pos={-u*dist/2,u*dist/2},state={phase="Fight"}}
+    local view,focus,fov=View.shot(scene,origin,size,1/60,1)
+    local dir=(scene.pos[3-side]-scene.pos[side]).Unit
+    assert(view.LookVector:Dot(dir)>.6 and (view.Position-origin-scene.pos[side]):Dot(dir)<-8)
+    for i=1,2 do
+     local p=view:PointToObjectSpace(origin+scene.pos[i]+r.Vector3.new(0,4,0))
+     local x=.5-p.X/p.Z*.5*size.Y/size.X/math.tan(math.rad(fov/2))
+     assert(p.Z<0 and (i==side and x<.5 or i~=side and x>.5) and x>.07 and x<.93,tostring(x))
+    end
+    scene.pos[1],scene.pos[2]=9.5*u,3.6*u
+    scene.state={phase="End",a={hp=0},b={hp=10}}
+    for t=0,10,.25 do
+     view=View.shot(scene,origin,size,1/60,t)
+     assert(view.Position.Y<17.5 and (t<1.5 or view.LookVector.Y<-.96))
+    end
+    scene.state={phase="Ultimate",movie=side}
+    for t=0,10,.1 do
+     view,focus,fov=View.shot(scene,origin,size,1/60,t)
+     assert((focus-view.Position).Magnitude>2 and fov>35 and fov<100)
+    end
+    n+=1
+   end
+  end
+ end
+end
+print("PASS |",n,"enquadramentos de luta, nocaute sob o telão e suprema nos dois lados")
 B.receive({kind="Exit"})
 assert(not active and not render and not action and prompts.Enabled)
 assert(not world:FindFirstChild("LutadoresLocais") and #gui:GetChildren()==0)

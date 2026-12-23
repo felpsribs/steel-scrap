@@ -150,6 +150,8 @@ function Robot.pose(model,action,t,clock,hitAge,gait)
 	local style = r.style
 	local dims = chassis[style]
 	local tempo = clock * pulse[style]
+	local cross=action=="Cross"
+	if cross then action="Right" end
 	local hook,hammer=action=="LeftSkill",action=="RightSkill"
 	if hook then action="Left" elseif hammer then action="Right" end
 	local hand = action == "Left" and -1 or (action == "Right" and 1 or 0)
@@ -227,6 +229,17 @@ function Robot.pose(model,action,t,clock,hitAge,gait)
 	local pitch = -.06 - .19*punch - .06*over - .28*power - .09*surge + .16*charge
 		- .17*guard + .29*hit - .24*dodge + .22*jolt + fallAngle*fall - .20*slump - .06*settle
 	local roll = .10*dodge + .025*sway
+	if gait then
+		local slip=gait.slip or 0
+		x+=(.73+slip*.86)*dodge
+		roll-=(.1+.32*slip)*dodge
+		pitch-=.09*idle
+		y-=.17*idle
+		if action=="Broken" or action=="Stunned" then
+			pitch+=.41*(1-t)
+			twist-=.47*(1-t)
+		elseif action=="Exhausted" then pitch-=.36*math.sin(t*math.pi) end
+	end
 	local walking = action=="Walk"
 	local advance = walking and Robot.walkDistance(t)/2 or 0
 	local swing = sin(math.pi*advance)
@@ -305,6 +318,10 @@ function Robot.pose(model,action,t,clock,hitAge,gait)
 		local circle = .045*idle
 		local pos = V(x+s*(guardWidth[style]+s*.09+.07*sway)+circle*sin(tempo*.5+s),
 			5.75-.24*s+.11*bob-.28*crouch[style]+.03*breath+circle*sin(tempo+s), z-2.15+s*.36)
+		if gait then
+			pos+=V(-s*.27,.54+.064*sin(clock*11+s),.1)*idle
+			if action=="Broken" or action=="Exhausted" then pos+=V(s*.83,-2.2,.5)*math.sin(math.pi*t) end
+		end
 		if action=="Preview" then
 			-- Na oficina, deixar livres os emblemas e o número dos ombros.
 			pos = V(x+s*(dims[1]+.21+.06*sway),4.10-.25*s+.09*bob,z-1.87+s*.24)
@@ -329,6 +346,10 @@ function Robot.pose(model,action,t,clock,hitAge,gait)
 		elseif not tool and hook and s==-1 then
 			local wide=V(-3.45,5.73,-3.84)
 			aim=aim:Lerp(wide,window(t,.14,.29,.32,.50))
+		elseif cross and s==1 then
+			local arc=window(t,.07,.27,.33,.50)
+			pos=pos:Lerp(V(3.72,6.13,-2.48),arc)
+			aim=aim:Lerp(V(3.2,6.37,-3.75),arc)
 		elseif not tool and hammer and s==1 then
 			aim=aim:Lerp(V(2.25,8.55,-1.85),window(t,.07,.23,.32,.50))
 		end

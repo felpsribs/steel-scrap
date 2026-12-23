@@ -75,12 +75,15 @@ local function display(force)
 	local left=me==1 and match.a or match.b
 	local right=me==1 and match.b or match.a
 	local phase=state.phase
-	local title="ROUND   "..state.round
+	local title="PRIMEIRO A 3"
 	local status=phase=="Count" and "PREPARAR" or "EM COMBATE"
 	local time=string.format("%02d",remaining)
 	if phase=="Intro" then
 		title,status,time="DUELO","ENTRADA","VS"
+	elseif phase=="Ultimate" then
+		title,status,time="SUPREMA!",state.movie==me and left.name or right.name,"!"
 	elseif phase=="End" then
+		title=state.decision
 		time=mine.wins.." × "..other.wins
 		status=state.winner and (state.winner==me and "AZUL VENCEU" or "VERMELHO VENCEU") or "EMPATE"
 	end

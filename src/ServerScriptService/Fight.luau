@@ -32,11 +32,14 @@ end
 -- Os pacotes de atualização não repetem os modelos e não levam referências de servidor.
 local function snapshot(f)
 	return { pos=f.pos, dir=f.dir, aim=f.aim, guarding=f.holding, hp = f.hp, energy = f.energy, wins = f.wins,
-		action = f.action, start = f.start, finish = f.finish }
+		action=f.action, start=f.start, finish=f.finish, motion=f.motion, hand=f.hand,
+		guard=f.guard, meter=f.meter, recover=f.recover, chain=f.chain, burst=f.burst,
+		dashAt=f.dashAt, opening=f.opening }
 end
 
 local function sync(room, time, effects)
-	local packet = { kind = "State", match=room.id, at=time, phase = room.phase, round = room.round,
+	room.seq=(room.seq or 0)+1
+	local packet = { kind = "State", match=room.id, seq=room.seq, at=time, movie=room.movie, final=room.final, phase = room.phase, round = room.round,
 		untilTime = room.deadline, winner = room.winner, decision = room.decision,
 		a = snapshot(room[1]), b = snapshot(room[2]), effects = effects }
 	send(room[1].player, packet)
@@ -47,20 +50,26 @@ end
 local function resetRound(room, time)
 	room.round += 1
 	local intro = room.round == 1
-	room.phase = intro and "Intro" or "Count"
+	room.phase = intro and "Intro" or "Fight"
 	room.winner, room.decision = nil, nil
 	local timing = C.Entrance
-	room.deadline = time + (intro and timing.lead + 2*(timing.walk + timing.pose) or timing.countdown)
+	room.deadline = time + (intro and timing.lead + 2*(timing.walk + timing.pose) or room.remaining)
+	room.bell,room.floorTime=time,time
 	for i = 1, 2 do
 		local f = room[i]
-		f.hp, f.energy, f.active = f.s.hp, f.s.energy, false
+		if intro or f.hp<=0 then f.hp,f.recover=f.s.hp,0 end
+		f.energy,f.active,f.guard=f.s.energy,false,RULES.guardLife
+		f.meter=if intro then 0 else f.meter
+		f.motion,f.hand,f.burst,f.rule=nil,nil,nil,nil
+		f.opening,f.dashAt,f.chain,f.comboUntil,f.guardHealAt=0,0,0,0,0
+		f.healAt=time+RULES.healDelay
 		f.action, f.start, f.finish, f.contact = "Idle", time, time, nil
 		f.lastPunch, f.repeats = nil, 0
-		f.pos,f.dir,f.aim=Ring.origin(i),Vector3.zero,nil
+		f.pos,f.dir,f.aim=if intro then Ring.origin(i) else f.pos,Vector3.zero,nil
 		f.nextDrive,f.inputUntil,f.retreatUntil=0,0,0
 		f.wind,f.holding,f.guardUntil,f.guardAt={},false,0,0
 		f.pending=nil
-		f.react, f.nextAI = nil, room.deadline + 0.65
+		f.react, f.nextAI = nil, (intro and room.deadline or time) + 0.65
 	end
 	sync(room, time)
 end
@@ -77,18 +86,18 @@ local function begin(p1, p2, level, bot)
 		if f.player then
 			playing[f.player] = room
 			if f.root then f.root.Anchored = true end
-			send(f.player, { kind = "Start", side = i, a = a.info, b = b.info, pvp = p2 ~= nil })
+			send(f.player, { kind = "Start", match=room.id, side = i, a = a.info, b = b.info, pvp = p2 ~= nil })
 		end
 	end
 	resetRound(room, time)
 end
 
 local function decided(room)
-	local need = math.ceil(RULES.bestOf / 2)
-	return room.phase == "End" and (room[1].wins >= need or room[2].wins >= need or room.round >= RULES.bestOf)
+	return room.phase=="End" and room.final
 end
 
 local function finalWinner(room)
+	if room.onPoints then return room.winner end
 	local diff = room[1].wins - room[2].wins
 	return diff ~= 0 and (diff > 0 and 1 or 2) or nil
 end
@@ -132,17 +141,39 @@ end
 
 local function startMove(room, index, move, time)
 	local atk, def = room[index], room[3-index]
-	local rule = C.move(atk.info.spec,move)
-	if not rule or room.phase ~= "Fight" or time >= room.deadline then return false end
-	-- Um golpe que ainda não foi processado não pode ser apagado por outro.
-	if time < atk.finish or atk.contact or atk.energy < rule.cost then return false end
-	local seconds = C.duration(atk.s,rule)
-	atk.action, atk.start, atk.finish = move, time, time + seconds
-	atk.energy -= rule.cost
-	atk.aim=rule.contact and (def.pos-atk.pos).Unit or nil
-	if rule.contact then
+	if room.phase~="Fight" or time>=room.deadline or time<atk.finish or atk.contact then return false end
+	if atk.action=="Broken" or (atk.energy<MOVES.Left.cost and atk.action~="Idle" and atk.action~="Exhausted") then return false end
+	if move=="Dodge" and time<atk.dashAt then return false end
+	if move=="Special" and atk.meter<100 then return false end
+	local jab=move=="Left"
+	local chain=jab and (time<=atk.comboUntil and atk.chain or 0)+1 or 0
+	local hand=if jab then (chain%2==1 and "Left" or "Right") else move:gsub("Skill$","")
+	local rule=C.punch(atk.info.spec,move,hand)
+	if not rule or atk.energy<rule.cost then return false end
+	local axis=(def.pos-atk.pos).Unit
+	local seconds=C.duration(atk.s,rule)
+	if move=="Dodge" then seconds=rule.time end
+	if move=="Special" then atk.meter=0 end
+	atk.rule,atk.hand,atk.pending,atk.burst=rule,hand,nil,nil
+	atk.chain,atk.comboUntil=chain,time+seconds+RULES.comboGap
+	atk.action,atk.start,atk.motion,atk.finish=move,time,time+seconds,time+seconds
+	atk.energy-=rule.cost
+	atk.aim=rule.contact and axis or nil
+	if move=="Dodge" then
+		local dir=atk.dir
+		if dir.Magnitude<.15 or (atk.player and time>=atk.inputUntil) then dir=-axis end
+		atk.burst=dir.Unit*R.dashLength
+		atk.dashAt=time+R.dashCooldown
+	elseif rule.contact then
 		atk.pulse,atk.scored=1,false
-		atk.contact = time + seconds * rule.contact
+		atk.contact=time+seconds*rule.contact
+		atk.burst=axis*(jab and .66 or 1.12)
+		atk.riposte=time<atk.opening
+		atk.opening=0
+		if chain>=RULES.chain then
+			atk.finish+=RULES.endLag
+			atk.comboUntil=0
+		end
 		if not def.player then
 			-- A partir de Quina, ataques iguais seguidos ficam mais previsíveis.
 			atk.repeats = atk.lastPunch == move and atk.repeats + 1 or 0
@@ -169,11 +200,11 @@ local function cpu(room, time)
 	elseif time >= bot.nextAI then
 		if (bot.pos-room[1].pos).Magnitude>R.botRange+.55 then return false end
 		local roll = rng:NextNumber()
-		if bot.energy >= 60 and roll < foe.special then
+		if bot.meter>=100 and roll < foe.special+.25 then
 			move = "Special"
-		elseif roll < 0.40 then
+		elseif roll < .22 then
 			move = foe.guard
-		elseif roll < foe.heavy then
+		elseif roll < foe.heavy*.76 then
 			move = "Right"
 		else
 			move = "Left"
@@ -182,7 +213,8 @@ local function cpu(room, time)
 	if not move then return false end
 	if bot.energy < MOVES[move].cost then move = "Left" end
 	local ok = startMove(room, 2, move, time)
-	bot.nextAI = math.max(time, bot.finish) + foe.pause * rng:NextNumber(0.60, 1.35)
+	local follow=move=="Left" and bot.chain<RULES.chain and rng:NextNumber()<.68
+	bot.nextAI=math.max(time,bot.finish)+(follow and .015 or foe.pause*rng:NextNumber(.42,1.05))
 	return ok
 end
 
@@ -218,8 +250,8 @@ local function advanceFloor(room,untilTime)
 		for i=1,2 do
 			local f=room[i]
 			if f.player and t>=f.inputUntil then f.dir=Vector3.zero end
-			if f.dir.Magnitude>.001 then
-				local v=f.dir*Ring.speed(f.s,f.action)*dt
+			if f.dir.Magnitude>.001 or f.burst then
+				local v=f.dir*Ring.speed(f.s,f.action)*dt+Ring.burst(f,t,nextT)
 				f.pos=Ring.walk(f.pos,i==1 and pb or pa,v)
 			end
 		end
@@ -242,49 +274,137 @@ local function guard(f,time)
 		f.finish=f.inputUntil
 	elseif f.action=="Idle" and time>=f.finish and f.energy>=MOVES.Block.cost then
 		f.action,f.start,f.finish="Block",time,f.inputUntil
+		f.motion,f.burst,f.hand=nil,nil,nil
 		f.energy-=MOVES.Block.cost
 	end
 end
 
-local function connect(room, index, effects)
-	local atk, def = room[index], room[3-index]
-	local contact = atk.contact
-	atk.contact = nil
-	local rule=C.move(atk.info.spec,atk.action)
-	if rule.pulses then
-		atk.pulse+=1
-		local nextAt=rule.pulses[atk.pulse]
-		if nextAt then atk.contact=atk.start+(atk.finish-atk.start)*nextAt end
+local function interrupt(f,action,t,duration)
+	f.action,f.start,f.finish=action,t,t+duration
+	f.aim,f.motion,f.contact,f.pending,f.burst=nil,nil,nil,nil,nil
+	f.comboUntil,f.chain=0,0
+end
+
+local function damage(atk,def,amount,t,light,ultimate)
+	local lost=math.min(def.hp,math.round(amount))
+	if lost>0 and not atk.scored then atk.hits+=1 atk.scored=true end
+	def.hp-=lost
+	def.healAt=t+RULES.healDelay
+	def.recover=light and def.recover+lost*RULES.recoverable or 0
+	local fraction=lost/def.s.hp
+	if not ultimate then atk.meter=math.min(100,atk.meter+fraction*RULES.chargeGiven) end
+	def.meter=math.min(100,def.meter+fraction*RULES.chargeTaken)
+	return lost
+end
+
+local function connect(room,index,effects,trade)
+	local atk,def=room[index],room[3-index]
+	local t,rule,id=atk.contact,atk.rule,atk.action
+	atk.pulse+=1
+	local nextPulse=rule.pulses and rule.pulses[atk.pulse]
+	atk.contact=nextPulse and atk.start+(atk.motion-atk.start)*nextPulse or nil
+	if not atk.player and (id~="Left" or atk.nextAI>atk.finish+.1) then atk.retreatUntil=t+R.retreat end
+	local light=id=="Left" or rule.pulses~=nil
+	local ultimate=id=="Special"
+	local e={at=t,target=3-index,hand=atk.hand,heavy=not light,damage=0,result="Miss"}
+	table.insert(effects,e)
+	e.weapon=C.model(atk.info.spec,atk.hand.."Arm")
+	local age=t-def.start
+	local dodging=def.action=="Dodge" and age>=0 and age<RULES.dodgeWindow
+	local inside=Ring.inReach(atk.pos,atk.aim,def.pos,rule)
+	-- Uma esquiva que saiu da linha no último instante ainda conta como defesa.
+	if dodging and (inside or (def.pos-atk.pos).Magnitude<rule.reach+R.dashLength) then
+		atk.active,def.active=true,true
+		e.result="Dodge"
+		if age<=RULES.perfect then
+			e.perfect=true
+			def.opening=t+RULES.opening
+			def.finish=math.min(def.finish,t+.13)
+			atk.finish=math.max(atk.finish,t+.45)
+		end
+		return 0
 	end
-	if not atk.player then atk.retreatUntil=contact+R.retreat end
-	if not Ring.inReach(atk.pos,atk.aim,def.pos,rule) then
-		table.insert(effects,{target=3-index,result="Miss",damage=0})
-		return
+	if not inside then
+		if not atk.contact then atk.finish+=RULES.missed atk.comboUntil=0 end
+		return 0
 	end
-	atk.active = true
+	atk.active=true
 	local armor=math.clamp(def.s.defense,0,70)*(1-(rule.pierce or 0))
 	local amount=atk.s.damage*rule.power*(1-armor/100)
-	local result = "Hit"
-	-- Use o instante do contato, mesmo se o Heartbeat atrasar.
-	if contact >= def.start and contact < def.finish then
-		local progress = (contact - def.start) / (def.finish - def.start)
-		if def.action == "Dodge" and progress <= RULES.dodgeWindow then
-			result, amount = "Dodge", 0
-			def.energy = math.min(def.s.energy, def.energy + RULES.dodgeRefund)
-		elseif def.action == "Block" and (def.holding or progress <= RULES.blockWindow) then
-			result = "Block"
-			amount *= rule.chip or (atk.action == "Special" and RULES.blockChipSpecial or RULES.blockChip)
-			def.energy = math.min(def.s.energy, def.energy + RULES.blockRefund)
+	local guard=def.action=="Block" and age>=0 and t<def.finish
+	if guard then
+		def.active=true
+		local cost=if ultimate then RULES.guardUltimate elseif rule.pulses then RULES.guardPulse
+			elseif light then RULES.guardJab else RULES.guardHeavy
+		def.guard=math.max(0,def.guard-cost)
+		def.guardHealAt=t+RULES.guardDelay
+		if def.guard>0 then
+			e.result="Block"
+			if rule.chip then e.damage=damage(atk,def,amount*rule.chip,t,true,false) end
+			return .08
 		end
+		e.result="Break"
+		interrupt(def,"Broken",t,RULES.broken)
+		def.holding=false
+		e.damage=damage(atk,def,amount*.5,t,false,false)
+		return .38
 	end
-	if result ~= "Hit" then def.active = true end
-	local damage = math.min(def.hp, math.round(amount))
-	if damage>0 and not atk.scored then atk.hits+=1 atk.scored=true end
-	def.hp -= damage
-	if rule.push and result=="Hit" then
-		def.pos=Ring.clamp(def.pos+(def.pos-atk.pos).Unit*rule.push)
+	local counter=not trade and def.contact and t<def.contact and def.pulse==1
+	if counter then interrupt(def,"Stunned",t,.26) end
+	e.counter=counter or atk.riposte or false
+	if ultimate and not trade then
+		e.result="Ultimate"
+		room.movie=index
+		return 0
 	end
-	table.insert(effects, { target = 3-index, result = result, damage = damage, heavy = atk.action == "Special" or rule.heavy, weapon=atk.info.spec.models and atk.info.spec.models[atk.action:gsub("Skill$","").."Arm"] })
+	e.result="Hit"
+	if e.counter then amount*=RULES.counter end
+	e.damage=damage(atk,def,amount,t,light,false)
+	-- O último direto abre distância. Jabs não prendem o rival em atordoamento.
+	if rule.pulses then return 0 end
+	if light then return atk.chain>=RULES.chain and 1.65 or .12 end
+	return rule.push or (e.counter and 2.6 or 1.85)
+end
+
+local function endExchange(room,t,effects)
+	local a,b=room[1],room[2]
+	local down=a.hp<=0 or b.hp<=0
+	room.remaining=math.max(0,room.deadline-t)
+	local diff=a.hp*b.s.hp-b.hp*a.s.hp
+	if down then
+		if b.hp<=0 then a.wins+=1 end
+		if a.hp<=0 then b.wins+=1 end
+	else
+		room.onPoints=true
+		if a.wins~=b.wins then diff=a.wins-b.wins end
+	end
+	local winner=diff~=0 and (diff>0 and 1 or 2) or nil
+	room.final=not down or a.wins>=RULES.target or b.wins>=RULES.target
+	room.phase,room.winner="End",winner
+	room.deadline=t+(room.final and RULES.finish or RULES.down)
+	room.decision=down and (room.final and "K.O.!" or "DOWN!") or (winner and "POR PONTOS" or "EMPATE")
+	for i=1,2 do
+		local f=room[i]
+		if f.active then f.played+=1 end
+		f.dir,f.holding=Vector3.zero,false
+		interrupt(f,f.hp<=0 and "KO" or "Idle",t,1.05)
+	end
+	sync(room,t,effects)
+end
+
+local function cinematic(room,time)
+	if time<room.deadline then return end
+	local i=room.movie
+	local atk,def=room[i],room[3-i]
+	local lost=damage(atk,def,def.s.hp*RULES.ultimateDamage,time,false,true)
+	def.pos=Ring.clamp(def.pos+(def.pos-atk.pos).Unit*5)
+	local effects={{target=3-i,result="Hit",at=time,damage=lost,heavy=true,hand="Right",finale=true}}
+	room.movie=nil
+	room.deadline=time+room.remaining
+	if def.hp<=0 then endExchange(room,time,effects) return end
+	room.phase,room.floorTime="Fight",time
+	for k=1,2 do interrupt(room[k],"Idle",time,.24) end
+	sync(room,time,effects)
 end
 
 local function step(room, time)
@@ -299,10 +419,13 @@ local function step(room, time)
 		return
 	elseif room.phase == "Count" then
 		if time >= room.deadline then
-			room.phase, room.deadline = "Fight", time + RULES.round
+			room.phase, room.deadline = "Fight", time + RULES.limit
 			room.bell,room.floorTime=time,time
 			sync(room, time)
 		end
+		return
+	elseif room.phase=="Ultimate" then
+		cinematic(room,time)
 		return
 	elseif room.phase == "End" then
 		if time < room.deadline then return end
@@ -327,25 +450,48 @@ local function step(room, time)
 		if at>cutoff then break end
 		advanceFloor(room,at)
 		local first=ta<=tb and 1 or 2
-		connect(room,first,effects)
-		if math.abs(ta-tb)<.001 and math.max(ta,tb)<=cutoff then
-			connect(room,3-first,effects)
+		local trade=math.abs(ta-tb)<.001 and math.max(ta,tb)<=cutoff
+		local push=connect(room,first,effects,trade)
+		local back=trade and connect(room,3-first,effects,true) or 0
+		local atk,def=room[first],room[3-first]
+		local axis=(def.pos-atk.pos).Unit
+		atk.pos,def.pos=Ring.clamp(atk.pos-axis*back),Ring.clamp(def.pos+axis*push)
+		if room.movie then
+			room.remaining=math.max(0,room.deadline-at)
+			room.phase,room.deadline="Ultimate",time+RULES.movie
+			for i=1,2 do
+				local f=room[i]
+				f.dir,f.holding=Vector3.zero,false
+				interrupt(f,"Idle",time,RULES.movie)
+			end
+			sync(room,time,effects)
+			return
 		end
 	end
 	advanceFloor(room,cutoff)
 	for i = 1, 2 do
 		local f = room[i]
-		if f.holding then
-			if f.action=="Block" then f.energy=math.max(0,f.energy-dt*R.guardDrain) end
-			if time>=f.guardUntil or f.energy<=0 then dropGuard(f,time) else guard(f,time) end
+		if f.holding and time>=f.guardUntil then dropGuard(f,time) end
+		if time>=f.finish and f.action~="Idle" then
+			if f.action=="Broken" then f.guard=RULES.guardLife*.5 end
+			if f.energy<MOVES.Left.cost and f.action~="Exhausted" then
+				interrupt(f,"Exhausted",time,RULES.exhausted)
+			else
+				f.action,f.aim,f.motion,f.burst,f.hand="Idle",nil,nil,nil,nil
+			end
+			changed=true
 		end
-		-- Regenera mesmo atacando, porém mais lentamente que em repouso.
-		-- Na guarda quase não regenera: defender o tempo todo esgota a energia.
-		local busy = time < f.finish
-		local rate = not busy and RULES.regenIdle or (f.action == "Block" and RULES.regenGuard or RULES.regenBusy)
-		f.energy = math.min(f.s.energy, f.energy + dt * rate)
-		if time >= f.finish and f.action ~= "Idle" then
-			f.action, f.aim, changed = "Idle", nil, true
+		if f.holding then guard(f,time) end
+		local resting=f.action=="Idle" or f.action=="Exhausted"
+		local rate=resting and RULES.regenIdle or (f.action=="Block" and RULES.regenGuard or RULES.regenBusy)
+		f.energy=math.min(f.s.energy,f.energy+dt*rate)
+		if time>=f.guardHealAt and f.action~="Block" and f.action~="Broken" then
+			f.guard=math.min(RULES.guardLife,f.guard+dt*RULES.guardHeal)
+		end
+		if f.hp>0 and time>=f.healAt and f.recover>0 then
+			local heal=math.min(f.recover,f.s.hp*RULES.healRate*dt)
+			f.recover-=heal
+			f.hp=math.min(f.s.hp,f.hp+heal)
 		end
 	end
 	for i=1,2 do
@@ -356,22 +502,8 @@ local function step(room, time)
 			if startMove(room,i,id,time) then changed=true end
 		end
 	end
-	local ko = a.hp <= 0 or b.hp <= 0
-	if ko or time >= room.deadline then
-		-- No limite de tempo vale a fração da vida que cada um preservou.
-		local diff = a.hp * b.s.hp - b.hp * a.s.hp
-		local w = diff ~= 0 and (diff > 0 and 1 or 2) or nil
-		if w then room[w].wins += 1 end
-		room.phase, room.deadline, room.winner = "End", time + 2.6, w
-		room.decision = not w and "EMPATE" or (ko and "N O C A U T E" or "POR PONTOS")
-		for i = 1, 2 do
-			local f = room[i]
-			if f.active then f.played += 1 end
-			f.dir,f.aim,f.holding=Vector3.zero,nil,false
-			f.action = f.hp == 0 and "KO" or "Idle"
-			f.start, f.finish, f.contact = time, time + 1.25, nil
-		end
-		sync(room, time, effects)
+	if a.hp<=0 or b.hp<=0 or time>=room.deadline then
+		endExchange(room,time,effects)
 		return
 	end
 	if cpu(room, time) or changed or #effects > 0 or time - room.lastSync >= R.sync then
@@ -481,13 +613,15 @@ function Fight.handle(player, action, param)
 		if type(param)~="string" or param=="Block" or not MOVES[param] then return end
 		local hand=param:match("^(%a+)Skill$")
 		local since=f.wind[hand or param]
-		f.wind[hand or param]=nil
+		if hand then f.wind[hand]=nil end
 		if hand and (not since or time-since<R.hold-.10 or time-since>2) then return end
 		if lastInput[player] and time-lastInput[player]<.065 then return end
 		lastInput[player]=time
 		if time>=(room[1].contact or math.huge) or time>=(room[2].contact or math.huge) then step(room,time) end
-		if hand and time<since+R.hold then
-			f.pending={id=param,ready=since+R.hold}
+		if room.phase~="Fight" then return end
+		local ready=math.max(f.finish,hand and since+R.hold or time)
+		if ready>time and ready-time<=RULES.buffer and f.action~="Block" then
+			f.pending={id=param,ready=ready}
 			return
 		end
 		if startMove(room,index,param,time) then sync(room,time) end
