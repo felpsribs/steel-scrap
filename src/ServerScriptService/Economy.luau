@@ -11,26 +11,14 @@ end
 local function record(t)
 	return type(t)=="table" and t or {}
 end
-function E.load(raw)
-	local r=record(raw)
-	local d={
-		credits=num(r.credits,45,0,1e9), shovel=num(r.shovel,1,1,#C.Tools), trophies=num(r.trophies,0,0,1e9),
-		name=num(r.name,1,1,#C.Names),number=num(r.number,7,0,99),paint=num(r.paint,1,1,#C.Paints),
-		pose=C.poseId(r.pose),decal=num(r.decal,1,1,#C.Decals),style=num(r.style,1,1,#C.Styles),
-		models={},forged={},parts={},bag={},scrap={},version=1,dug=r.dug==true,firsts={},
-	}
-	-- O texto salvo precisa passar pelo filtro novamente a cada sessão.
-	if type(r.savedName)=="string" and #r.savedName<=80 and utf8.len(r.savedName) then
-		d.savedName=r.savedName
-	end
-	d.renames=num(r.renames,0,0,1e9)
-	d.receipts={}
-	for id,ok in record(r.receipts) do
-		if ok==true and type(id)=="string" and #id<=128 then d.receipts[id]=true end
-	end
-	for i=1,5 do d.scrap[i]=num(record(r.scrap)[i],0,0,1e7) end
-	-- v4: primeira vitória contra cada rival. Perfis antigos começam sem nenhuma.
-	for i=1,#C.Foes do d.firsts[i]=record(r.firsts)[i]==true end
+-- Os campos do robô ativo ficam no nível principal para combate e fabricação.
+-- Somente os demais robôs ficam na garagem. Nenhuma tabela é compartilhada.
+local function loadRobot(r,id)
+	local d=C.starter(id)
+	d.paint=num(r.paint,1,1,#C.Paints)
+	d.number=num(r.number,7,0,99)
+	d.pose=C.poseId(r.pose)
+	d.decal=num(r.decal,1,1,#C.Decals)
 	for _,slot in ipairs(C.Slots) do
 		local key=slot.key
 		local old=record(record(r.bag)[key])
@@ -51,6 +39,47 @@ function E.load(raw)
 			d.models[key]=inventory[selected] and selected or "Base"
 		end
 	end
+	return d
+end
+
+local function activate(d,nextRobot)
+	local previous={}
+	for key,value in nextRobot do
+		previous[key]=d[key]
+		d[key]=value
+	end
+	d.garage[previous.robot]=previous
+	d.garage[d.robot]=nil
+end
+
+function E.load(raw)
+	local r=record(raw)
+	-- Os antigos estilos eram gratuitos. A montagem existente pertence ao Rebite.
+	local d=loadRobot(r,C.Robots[r.robot] and r.robot or "Rebite")
+	d.garage={}
+	d.credits=num(r.credits,45,0,1e9)
+	d.shovel=num(r.shovel,1,1,#C.Tools)
+	d.trophies=num(r.trophies,0,0,1e9)
+	d.name=num(r.name,1,1,#C.Names)
+	d.scrap,d.firsts,d.version,d.dug={},{},1,r.dug==true
+	-- O texto salvo precisa passar pelo filtro novamente a cada sessão.
+	if type(r.savedName)=="string" and #r.savedName<=80 and utf8.len(r.savedName) then
+		d.savedName=r.savedName
+	end
+	d.renames=num(r.renames,0,0,1e9)
+	d.receipts={}
+	for id,ok in record(r.receipts) do
+		if ok==true and type(id)=="string" and #id<=128 then d.receipts[id]=true end
+	end
+	for i=1,5 do d.scrap[i]=num(record(r.scrap)[i],0,0,1e7) end
+	-- v4: primeira vitória contra cada rival. Perfis antigos começam sem nenhuma.
+	for i=1,#C.Foes do d.firsts[i]=record(r.firsts)[i]==true end
+	for id,stored in record(r.garage) do
+		if id~=d.robot and C.Robots[id] and type(stored)=="table" then
+			d.garage[id]=loadRobot(stored,id)
+		end
+	end
+	if d.robot~="Rebite" and not d.garage.Rebite then d.garage.Rebite=C.starter("Rebite") end
 	-- Campos opcionais da v1. Não inferir derrotas nem bônus de capítulos pulados.
  local cleared=0
  for _,won in ipairs(d.firsts) do if won then cleared+=1 end end
@@ -113,11 +142,26 @@ function E.act(d,cmd,a,b,rng,c)
 		d.credits-=tool.price
 		d.shovel=nextTier
 		return true,tool.name.." equipada."
+	elseif cmd=="BuyRobot" or cmd=="EquipRobot" then
+		local item=type(a)=="string" and C.Robots[a]
+		if not item or a==d.robot then return false end
+		local owned=d.garage[a]
+		if cmd=="EquipRobot" then
+			if not owned then return false,"Compre este robô primeiro." end
+			activate(d,owned)
+			return true,item.name.." equipado."
+		end
+		if owned or item.price==0 then return false,"Você já tem este robô." end
+		if d.credits<item.price then return false,"Faltam "..(item.price-d.credits).." CR." end
+		local starter=C.starter(a)
+		d.credits-=item.price
+		activate(d,starter)
+		return true,item.name.." comprado e equipado."
 	elseif cmd=="ApplyBuild" then
 		-- Copiar só os campos validados e trocar tudo de uma vez.
-		if type(a)~="table" or type(a.models)~="table" or type(a.parts)~="table" then return false end
+		if type(a)~="table" or a.robot~=d.robot or a.style~=nil or type(a.models)~="table" or type(a.parts)~="table" then return false end
 		local nextBuild={parts={},models={}}
-		for k,n in {paint=#C.Paints,style=#C.Styles,decal=#C.Decals,pose=#C.Poses,number=100} do
+		for k,n in {paint=#C.Paints,decal=#C.Decals,pose=#C.Poses,number=100} do
 			local val=a[k]
 			if k=="number" then
 				if type(val)~="number" or not E.index(val+1,n) then return false end
@@ -141,7 +185,7 @@ function E.act(d,cmd,a,b,rng,c)
 		for key,value in nextBuild do d[key]=value end
 		return true,"Montagem aplicada."
 	elseif cmd=="Customize" then
-		local limits={pose=#C.Poses,paint=#C.Paints,number=100,style=#C.Styles,decal=#C.Decals}
+		local limits={pose=#C.Poses,paint=#C.Paints,number=100,decal=#C.Decals}
 		if type(a)~="string" or not limits[a] or not E.index(b,limits[a]) then return false end
 		d[a]=a=="number" and b-1 or b
 		return true

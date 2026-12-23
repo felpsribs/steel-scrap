@@ -1,4 +1,4 @@
-48 scripts verificados após serialização. 16515 objetos.
+49 scripts verificados após serialização. 16544 objetos.
 
 ## Armas
 PASS | Emote, interrupção pela guarda, espectador sem comandos ou W.O.
@@ -32,6 +32,7 @@ PASS | Guarda em 100% e 63%, esquiva durante a defesa, recuperação por teclado
 PASS | Pausa sem salto no relógio e passagem para o combate em seis formatos de tela
 PASS | 192 enquadramentos de luta, nocaute sob o telão e suprema nos dois lados
 PASS | 24 cordas visíveis, emotes, contagem pública de 1 a 10 e cronômetro privado
+PASS | Câmera e gesto do vencedor por pontos e contagem, empate sem comemoração
 PASS | Toque curto e longo para os dois braços sem botões de habilidade
 PASS | Battle, cancelamento, legendas, bloqueio de comandos, golpe e restauração da câmera
 
@@ -41,6 +42,7 @@ PASS | Oficina real, 30 enquadramentos, cinco pontos visíveis por vista, câmer
 ## Entrada
 PASS | 60 interrupções a 30, 60 e 120 Hz, com a luva no alvo no contato
 PASS | Provocação Pode vir e apoio das manoplas durante a recuperação nos quatro chassis
+PASS | Retorno dos quatro emotes, apoio dos pés e enquadramento da vitória em retrato e paisagem
 PASS | Quatro chassis, apoio a cada amostra, três poses distintas e reserva
 PASS | 1.622 amostras de câmera, jogador antes do rival nos dois lados, corte para o ringue
 
@@ -138,6 +140,16 @@ PASS | Ranking local, desempate, ligas, atualização, saída, duas telas e fech
 PASS | Rolagem mantida, linhas no lugar, cabeçalho compacto, toque fora e texto ≥13.3 px
 PASS | Estatísticas da campanha e PvP, zero partidas e ida e volta ao placar em celular e desktop
 
+## Robos
+Rebite 15 malhas 9928 triângulos
+Ressaca 15 malhas 10210 triângulos
+Ônix 15 malhas 8814 triângulos
+Centurião 15 malhas 10024 triângulos
+Shogun 15 malhas 9930 triângulos
+Fornalha 15 malhas 11898 triângulos
+Bastião 15 malhas 10038 triângulos
+PASS | Chassis, perfis, pivôs, triângulos e atributos dos sete boxeadores
+
 ## Testar
 [Steel Scrap] Servidor pronto • depósitos: 20
 escavação 7
@@ -154,4 +166,4 @@ PASS | Passe simulado, concorrência no monte e reentrada
 PASS | Lote público, bloqueio inicial, distância, capacidade, coleta única, expiração e falha
 PASS | Escavações no servidor com as cinco pás
 PASS
-Aprovação local em 18 suítes.
+Aprovação local em 19 suítes.

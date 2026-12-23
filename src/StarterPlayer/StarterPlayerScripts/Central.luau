@@ -31,7 +31,7 @@ local function robot(p,d,w,h,tab,tap,guide)
 	local x=left+16
 	local span=w-x
 	local artH=h-37
-	Duels.picture(p,fighter.spec,0,0,left,artH,C.Paints[d.paint])
+	Duels.picture(p,fighter.spec,0,0,left,artH,fighter.spec.color)
 	L(p,fighter.name,0,artH+3,left,31,23,paper,W.black,true).Name="Piloto"
 	local bottom=h-tap-8
 	if tab==1 then

@@ -28,10 +28,7 @@ end
 print("PASS | Casco sem interseção com o resto do mapa. Folga até a serra",clearance)
 local pieces,lights,shadows,objects,blocks,solids=0,0,0,{},{},{}
 local floor
-local lowest=100
-for _,p in w.RebiteEditor:GetDescendants() do
-	if p:IsA("BasePart") and p.Transparency<1 then lowest=math.min(lowest,bounds(p).Y) end
-end
+assert(not w:FindFirstChild("RebiteEditor"),"Modelo antigo na oficina")
 for _,p in shop:GetDescendants() do
 	if p:IsA("Light") then lights+=1 if p.Shadows then shadows+=1 end end
 	if not p:IsA("BasePart") then continue end
@@ -92,7 +89,12 @@ for i,p in solids do
 end
 print("PASS | Sem penetrações de sólidos acima de 0,025 stud")
 local _,top=bounds(objects["Berço"])
-assert(math.abs(lowest-top.Y)<.002)
+local env=table.clone(r)
+env.game={GetService=function() return {} end}
+env.script={Parent={WaitForChild=function() return "PlayerCamera" end}}
+env.require=function() return {} end
+local hangar=require("@lune/luau").load(g.StarterPlayer.StarterPlayerScripts.Hangar.Source,{environment=env})()
+assert(math.abs(hangar.pose(0).Position.Y-top.Y)<.002)
 print("PASS | Apoio do robô",top.Y)
 -- Alcance conservador. Infla a projeção ortogonal de cada sólido pelo raio do
 -- jogador. O disco de dois degraus é transitável. Piso contínuo conferido acima.

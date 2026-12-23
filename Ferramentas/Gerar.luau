@@ -18,6 +18,8 @@ if not forge then
 end
 assert(forge and forge:IsA("BasePart") and shop:FindFirstChild("Bancada",true))
 local verify=require("@lune/process").args[1]=="--check"
+local oldRobot=g.Workspace:FindFirstChild("RebiteEditor")
+if oldRobot and not verify then oldRobot:Destroy() end
 -- Iniciar no modo de jogo mesmo se o Studio salvou a câmera do editor em Fixed.
 local camera=g.Workspace.CurrentCamera
 if not verify then camera.CameraType=r.Enum.CameraType.Custom end
@@ -149,15 +151,20 @@ local expected={}
 local artFolder="Arte/FerroVelho/Fundicao/"
 local foundry=g.StarterPlayer.StarterPlayerScripts.Fundidos
 for _,key in sheets do expected[key]=pack(key,widgets,"Arte/") end
+local shells=g.ReplicatedStorage.Steel.Cascos
+for _,robot in cfg.RobotOrder do
+	expected[robot]=pack(robot,shells,"Arte/Robos/")
+end
 for _,file in fs.readDir(artFolder) do
 	local key=file:match("^(%w+)%.b64$")
 	if key then expected[key]=pack(key,foundry,artFolder) end
 end
 local b=r.serializePlace(g)
 local check=r.deserializePlace(b)
-for _,key in sheets do
+for key in expected do
 	local scripts=check.StarterPlayer.StarterPlayerScripts
-	local embedded=(table.find(sheets,key) and scripts.Widgets or scripts.Fundidos)[key]
+	local embedded=check.ReplicatedStorage.Steel.Cascos:FindFirstChild(key)
+		or (table.find(sheets,key) and scripts.Widgets or scripts.Fundidos)[key]
 	local packed={}
 	for i=1,embedded.Count.Value do packed[i]=embedded[tostring(i)].Value end
 	assert(table.concat(packed)==expected[key],"Arte divergente após serialização: "..key)

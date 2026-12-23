@@ -11,7 +11,7 @@ local mid=Vector2.new(.5,.5)
 local E={}
 local active,previous
 function E.detect(before,after)
-	if not before or not after then return end
+	if not before or not after or before.robot~=after.robot then return end
 	if C.tier(after)>C.tier(before) then
 		local level=C.tier(after)
 		return {level=level,name=C.Tools[level].name,tag="PÁ EQUIPADA",color=W.hot}

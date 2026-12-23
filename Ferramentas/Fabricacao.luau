@@ -78,7 +78,7 @@ for _,a in ipairs(C.Catalog.Arm) do
  for _,b in ipairs(C.Catalog.Arm) do
   assert(E.act(original,"MountModel",3,a) and E.act(original,"MountModel",4,b))
   for style=1,4 do
-   original.style=style
+   original.robot=({"Rebite","Centuriao","Bastiao","Shogun"})[style]
    local leg=C.Catalog.Leg[style]
    assert(E.act(original,"MountModel",5,leg))
    assert(E.act(original,"MountModel",6,C.Catalog.Leg[5-style]))

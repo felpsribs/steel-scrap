@@ -96,6 +96,14 @@ function E.apply(s, camera, remaining, clock, Robot, config)
 		angle,radius,high,fov=.24,9.5+3*narrow,4,66+18*narrow
 		focus=origin+V(0,4.3,0)
 	end
+	local action=config.Poses[config.poseId(who.pose)].action
+	if action=="Salute" then
+		local lift=ease((pose-.15)/.32)
+		radius+=1.25*lift
+		focus+=V(0,.85*lift,0)
+	elseif action=="Overdrive" then
+		radius+=.65*ease((pose-.25)/.34)
+	end
 	-- Na vertical, conserva espaço para os dois punhos na pose Sobrecarga.
 	local portrait=ease((.85-aspect)/.43)
 	radius+=1.65*portrait

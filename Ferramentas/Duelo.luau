@@ -380,6 +380,43 @@ for _,watching in {false,true} do
  B.receive({kind="Exit"})
 end
 print("PASS | 24 cordas visíveis, emotes, contagem pública de 1 a 10 e cronômetro privado")
+-- O último DOWN pode durar dez segundos antes de ser confirmado.
+-- Quem assiste de qualquer canto deve ver o mesmo vencedor no mesmo tempo.
+local pose=modules.Robot.pose
+local calls={}
+modules.Robot.pose=function(model,action,t,...)
+ table.insert(calls,{action,t})
+ return pose(model,action,t,...)
+end
+for _,winner in {1,2,0} do
+ B.receive({kind="Start",a=a,b=b,side=1,pvp=true,watching=true})
+ local x,y=table.clone(state),table.clone(state)
+ x.pos,y.pos=modules.Ring.origin(1),modules.Ring.origin(2)
+ x.dir,y.dir=r.Vector3.zero,r.Vector3.zero
+ local start=time
+ if winner==2 then x.hp,x.action,x.start,x.finish=0,"KO",start-11,start-10 end
+ local result={kind="State",match=1,at=start,round=1,phase="End",final=true,a=x,b=y,
+  decision=winner==2 and "K.O.!" or winner==1 and "POR PONTOS" or "EMPATE",
+  winner=winner~=0 and winner or nil,untilTime=start+C.Combat.finish}
+ B.receive(result)
+ for _,p in {-.1,.1,.5,.99} do
+  time=start+C.Combat.fallTime+p*(C.Combat.finish-C.Combat.fallTime)
+  table.clear(calls)
+  render(1/60)
+  local show=p>0 and winner~=0
+  assert(gui:FindFirstChild("Contagem",true).Visible==not show)
+  assert(#calls==2)
+  for i,call in calls do
+   if show and i==winner then
+    assert(call[1]=="Victory" and math.abs(call[2]-p)<.001)
+    assert((cam.Focus.Position-origin-result[i==1 and "a" or "b"].pos).Magnitude<6)
+   else assert(call[1]~="Victory") end
+  end
+ end
+ B.receive({kind="Exit"})
+end
+modules.Robot.pose=pose
+print("PASS | Câmera e gesto do vencedor por pontos e contagem, empate sem comemoração")
 B.receive({kind="Start",a=a,b=b,side=1,pvp=true,watching=true})
 update("Intro",time+8.55)
 assert(text("01   /   AZUL") and not text("VOCÊ"))

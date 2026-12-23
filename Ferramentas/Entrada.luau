@@ -6,6 +6,7 @@ local function load(obj)
 end
 local shared=g.ReplicatedStorage.Steel
 local C,Robot,Entrada=load(shared.Config),load(shared.Robot),load(g.StarterPlayer.StarterPlayerScripts.Entrada)
+local View=load(g.StarterPlayer.StarterPlayerScripts.BoxingView)
 local V=r.Vector3.new
 local timing=C.Entrance
 local duration=2*(timing.walk+timing.pose)
@@ -46,10 +47,40 @@ for style=1,4 do
 	local heavy=(headAfter(.066,1.38)-idle).Magnitude
 	local block=(headAfter(.066,.31)-idle).Magnitude
 	assert(jab>.7 and heavy>jab and jab>block and (headAfter(.7,1.38)-idle).Magnitude<.001)
-	Robot.pose(bot,"Beckon",.8,math.pi/24,1,gait)
-	local invite=point(m,"Right",true)
-	Robot.pose(bot,"Beckon",.8,math.pi/8,1,gait)
-	assert((point(m,"Right",true)-invite).Magnitude>1)
+	local function handAt(action,t,side)
+		Robot.pose(bot,action,t,1,1,gait)
+		return point(m,side or "Right",true)
+	end
+	for _,pair in {{.2,.35},{.51,.67}} do
+		local out=handAt("Beckon",pair[1])
+		local back=handAt("Beckon",pair[2])
+		assert(back.Y>out.Y+.8 and back.Z>out.Z+1.4,"Chamada incompleta")
+	end
+	for _,emote in C.Emotes do
+		for _,side in {"Left","Right"} do
+			local guard=handAt("Idle",0,side)
+			for _,t in {0,1} do
+				assert((handAt(emote.action,t,side)-guard).Magnitude<.001,"Salto na guarda")
+			end
+		end
+	end
+	assert(handAt("Victory",.48).Y>8.5 and handAt("Victory",.48,"Left").Y<6)
+	assert(handAt("Victory",1).Y>8 and handAt("Victory",1,"Left").Y>8)
+	local base=r.CFrame.lookAt(center,center+V(0,0,-1))
+	local scene={side=2,pos={V(),V(0,0,-6)},state={phase="End",winner=1,a={hp=10},b={hp=0}}}
+	for j=0,90 do
+		local t=j/90
+		Robot.pose(bot,"Victory",t,t*(C.Combat.finish-C.Combat.fallTime),1,gait)
+		for _,side in {"Left","Right"} do
+			assert(math.abs(point(m,side,false).Y-.47)<.001,"Pé sem apoio")
+			for _,screen in {r.Vector2.new(390,844),r.Vector2.new(1280,720)} do
+				local view,_,fov=View.shot(scene,center,screen,1/60,0,t)
+				local p=view:PointToObjectSpace(base*point(m,side,true))
+				local h=-p.Z*math.tan(math.rad(fov/2))
+				assert(math.abs(p.X)+.85<h*screen.X/screen.Y and math.abs(p.Y)+.85<h,"Vitória fora do quadro")
+			end
+		end
+	end
 	local function grounded(progress)
 		gait.restart=progress
 		Robot.pose(bot,"KO",1,1,1,gait)
@@ -110,6 +141,7 @@ for style=1,4 do
 end
 print("PASS |",transitions,"interrupções a 30, 60 e 120 Hz, com a luva no alvo no contato")
 print("PASS | Provocação Pode vir e apoio das manoplas durante a recuperação nos quatro chassis")
+print("PASS | Retorno dos quatro emotes, apoio dos pés e enquadramento da vitória em retrato e paisagem")
 print("PASS | Quatro chassis, apoio a cada amostra, três poses distintas e reserva")
 for _,side in {1,2} do
 	local camera={ViewportSize=r.Vector2.new(1280,720)}

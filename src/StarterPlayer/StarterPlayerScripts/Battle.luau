@@ -912,6 +912,13 @@ local function render(s, dt)
 	local ending=data.phase=="End"
 	local movie=data.phase=="Ultimate"
 	local remaining=math.max(0,data.untilTime-t)
+	-- A contagem pode terminar muito depois da queda. O prazo final é
+	-- comum aos lutadores e a quem começou a assistir no meio da luta.
+	local victory
+	if ending and data.final and data.winner then
+		local duration=Config.Combat.finish-Config.Combat.fallTime
+		if remaining<=duration then victory=1-remaining/duration end
+	end
 	if movie then elapsed=Config.Combat.movie-remaining
 	elseif data.phase=="Count" then elapsed=math.max(0,Config.Entrance.countdown-remaining) end
 	local vt=View.clock(s,t)
@@ -932,7 +939,7 @@ local function render(s, dt)
 		if word==data.decision then beat=elapsed end
 	elseif s.bell and elapsed<.73 then word="FIGHT!" end
 	s.title.Text=word
-	s.title.Visible=word~=""
+	s.title.Visible=word~="" and not victory
 	s.pop.Scale=s.reduced and 1 or 1+.29*math.exp(-13*beat)
 	if word~="" and s.lastWord~=word and tonumber(word) then sound(s,"volume_slider.ogg",.38,1.25) end
 	s.lastWord=word
@@ -958,10 +965,13 @@ local function render(s, dt)
 		if movie then
 			if i==data.movie then action,progress=strike,part
 			else action,progress="Hit",.2+.08*math.sin(elapsed*31) end
-		elseif action=="Idle" and f.emote and vt-f.emoteAt<1.6 then
+		elseif victory and data.winner==i then
+			action,progress="Victory",victory
+		elseif data.phase=="Fight" and action=="Idle" and f.emote then
 			local age=vt-f.emoteAt
-			action=Config.Emotes[f.emote].action
-			progress=math.clamp(math.min(age,1.6-age)/.65,0,1)
+			if age>=0 and age<Config.EmoteDuration then
+				action,progress=Config.Emotes[f.emote].action,age/Config.EmoteDuration
+			end
 		elseif action=="Left" then action=f.hand or action
 		elseif action=="Right" then action="Cross"
 		elseif action=="Block" then progress=.5
@@ -1005,7 +1015,7 @@ local function render(s, dt)
 	if s.show then Entrada.reveal(s,data.phase=="Count" and s.presenting and elapsed or 1) end
 	s.red=math.max(0,s.red-dt*1.7)
 	for _,edge in s.vignette do edge.BackgroundTransparency=1-math.max(ending and .48 or 0,s.red) end
-	local view,focus,fov=View.shot(s,center,viewport,dt,elapsed)
+	local view,focus,fov=View.shot(s,center,viewport,dt,elapsed,victory)
 	for rail,normal in s.rails do
 		local distance=(view.Position-center):Dot(normal)/Config.Ring.scale
 		local fade=math.clamp((distance-10.8)/2.4,0,1)

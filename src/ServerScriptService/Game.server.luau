@@ -14,8 +14,6 @@ local Ladder=require(script.Parent.Ladder)
 local Board=require(script.Parent.GlobalBoard)
 Profiles.confirmed=Board.publish
 local world=require(script.Parent.World).load()
-local demo=workspace:FindFirstChild("RebiteEditor")
-if demo then demo:Destroy() end
 local remote=Instance.new("RemoteEvent")
 remote.Name="Channel"
 local rng=Random.new()
@@ -513,7 +511,7 @@ remote.OnServerEvent:Connect(function(p,cmd,a,b,c)
 			records[p].canBuyPass=false
 			Shovel.equip(p,records[p],zones[p])
 		end
-		sync(p)
+		if cmd=="BuyRobot" or cmd=="EquipRobot" then commit(p,records[p]) else sync(p) end
 	end
 	if msg then remote:FireClient(p,"Notice",msg,tier,not ok) end
 end)

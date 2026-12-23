@@ -1,31 +1,14 @@
--- Steel Scrap | Carrocerias modulares e animação local (v4).
--- Cada conjunto contém as chapas da própria categoria. As carcaças são
--- decorativas, sem colisão. Distância, dano e defesa pertencem ao servidor.
---
--- Linguagem visual: chapas sobrepostas com rebites, chanfros em cunha,
--- tambores de articulação expostos e pistões que acompanham as juntas.
--- O material de cada módulo indica a raridade da peça equipada:
---   1 Comum    sucata oxidada, chapas remendadas de cores trocadas
---   2 Incomum  aço recuperado pintado, piso xadrez só nas solas
---   3 Raro     aço escovado com detalhes em cobalto
---   4 Épico    liga escura com costuras de ítrio (LED violeta)
---   5 Lendário painéis polidos, frisos dourados e núcleo de cristal solar
---
--- Robot.build roda também no gerador (Lune), onde game é nil. Por isso a
--- montagem usa apenas propriedades; o que pisca ou pulsa acontece em pose.
+-- Steel Scrap | Boxeadores de Blender. Os quatro conjuntos de proporções
+-- definem o movimento das juntas, independentemente do robô comprado.
 local Robot = {}
 local V, C, A, RGB = Vector3.new, CFrame.new, CFrame.Angles, Color3.fromRGB
 local sin, max, min, exp = math.sin, math.max, math.min, math.exp
 local M = Enum.Material
 local steel, iron, dark = RGB(149,162,171), RGB(52,61,70), RGB(20,24,30)
-local tyre, brass, rust = RGB(12,15,19), RGB(214,150,62), RGB(144,70,42)
 local white = RGB(229,244,235)
 local chassis = {
-	-- Ombro, quadril, largura do tórax, visor e pintura de fábrica
-	{1.77,.72,1.00,RGB(51,241,255),RGB(235,85,27)},   -- 1 Caldeira: caldeira soldada, bruto
-	{1.58,.62,.87,RGB(190,255,91),RGB(22,183,198)},   -- 2 Quina: golpeador anguloso e esguio
-	{2.01,.82,1.18,RGB(255,98,35),RGB(249,174,38)},   -- 3 Lastro: tanque blindado
-	{1.90,.78,1.07,RGB(255,53,87),RGB(190,23,45)},    -- 4 Eclipse: chefe final
+	-- Distância do ombro e do quadril ao eixo do corpo.
+	{1.77,.72},{1.58,.62},{2.01,.82},{1.90,.78},
 }
 local pulse = {3.3,4.25,2.6,3.05}
 -- Posições de base e ritmo próprios para cada carroceria. A aparência
@@ -33,8 +16,6 @@ local pulse = {3.3,4.25,2.6,3.05}
 local guardWidth = {1.49,1.28,1.64,1.53}
 local gloveScale = {1.06,.86,1.13,1.06}
 local legScale = {1.02,.86,1.13,1.06}
-local headScale = {.93,.86,1.0,1.0}
--- Altura e recuo do pescoço: a Caldeira afunda a cabeça entre os ombros.
 local neck = {{1.50,-.30},{1.74,-.21},{1.56,-.24},{1.70,-.21}}
 local crouch = {0,.12,.21,.03}
 local stride = {.57,.74,.51,.65}
@@ -85,11 +66,13 @@ local function chain(a,b,pole,l1,l2)
 	bend = bend.Unit
 	return a+dir*base+bend*math.sqrt(max(0,l1*l1-base*base)), a+dir*span, bend
 end
-local function segment(a,b)
+local function segment(a,b,reference)
 	local up = (a-b).Unit
 	-- Evita uma base degenerada no instante em que o braço fica horizontal.
-	local axis = math.abs(up.X)>.9999 and Vector3.zAxis or Vector3.xAxis
-	local back = axis:Cross(up).Unit
+	local axis = reference or Vector3.xAxis
+	local back = axis:Cross(up)
+	if back.Magnitude<.014 then back=Vector3.zAxis:Cross(up) end
+	back=back.Unit
 	return CFrame.fromMatrix(a,up:Cross(back),up,back)
 end
 local function drive(joint,parent,world)
@@ -170,6 +153,72 @@ local function target(pose,key,goal)
 	if pose.mix<1 and pose.source[key] then goal=pose.source[key]:Lerp(goal,pose.mix) end
 	pose.current[key]=goal
 	return goal
+end
+
+-- Alvos em studs no espaço do robô. O quadril transfere o peso sem
+-- deslocar as solas. As manoplas seguem arcos independentes do tronco.
+local function key(t,hips,body,look,left,right,wrists)
+	return {t=t,hips=hips,body=body,look=look,[1]=left,[2]=right,wrists=wrists}
+end
+-- body = inclinação, giro e balanço. look = ajuste do pescoço.
+-- wrists = elevação esquerda/direita e abertura dos cotovelos.
+local gestures={
+	SteelGuard={
+		-- Encosta as luvas, esquiva por baixo e fecha a guarda de lado.
+		key(.16,V(0,-.19,.08),V(-.13,.07,0),V(-.16,0,0),V(-.87,5.71,-2.5),V(.87,5.71,-2.5),V(.24,.24,.26)),
+		key(.29,V(0,-.12,0),V(-.08,0,0),V(-.08,0,0),V(-1.32,6.04,-2.3),V(1.32,6.04,-2.3),V(.53,.53,.13)),
+		key(.46,V(-.4,-.38,-.1),V(-.21,-.29,.15),V(.04,.08,-.1),V(-1.83,5.87,-2.86),V(.6,6.06,-2.35),V(.43,.52,0)),
+		key(.65,V(.18,-.12,-.05),V(-.09,-.46,-.06),V(-.08,.04,.04),V(-1.27,6.32,-3.35),V(1.21,6.67,-1.8),V(.32,.74,-.18)),
+		key(.84,V(.06,-.17,0),V(-.1,-.39,-.04),V(-.12,.02,0),V(-1.24,6.11,-3.04),V(1.17,6.54,-1.85),V(.42,.68,-.15)),
+	},
+	Salute={
+		-- Toque no peitoral, cotovelo para fora e punho acima da cabeça.
+		key(.18,V(.14,-.21,.1),V(-.15,-.22,-.08),V(-.23,-.13,0),V(-2.23,4.45,-1.63),V(.58,5.44,-2.03),V(.2,.05,.3)),
+		key(.32,V(.09,-.14,0),V(-.04,.06,0),V(.05,-.18,0),V(-2.21,4.14,-1.4),V(2.47,6.36,-2.41),V(.1,.69,.48)),
+		key(.49,V(-.14,0,0),V(.15,.33,.09),V(.22,-.26,.06),V(-1.62,4.53,-1.78),V(2.39,9.29,-1.02),V(.1,1.38,.11)),
+		key(.63,V(-.09,-.09,0),V(.11,.28,.06),V(.1,-.12,0),V(-1.56,4.46,-1.7),V(2.61,8.51,-1.42),V(.1,1.14,.24)),
+		key(.8,V(-.11,-.03,0),V(.12,.31,.07),V(.02,.08,-.04),V(-1.6,4.37,-1.64),V(2.46,8.98,-1.12),V(.1,1.32,.12)),
+	},
+	Overdrive={
+		-- Comprime o chassi antes de abrir os braços em dois tempos.
+		key(.15,V(0,-.22,.12),V(-.14,.16,0),V(-.17,0,0),V(-1.74,4.33,-1.7),V(1.74,4.33,-1.7),V(.18,.18,.22)),
+		key(.33,V(0,-.49,.14),V(-.29,-.06,.03),V(-.32,0,0),V(-.92,5.09,-2.85),V(.92,5.09,-2.85),V(.13,.13,.75)),
+		key(.49,V(0,-.08,0),V(.12,-.16,.06),V(.09,.1,0),V(-3.84,6.81,-1.42),V(3.31,5.74,-1.72),V(.63,.38,.52)),
+		key(.63,V(0,0,0),V(.23,.08,0),V(.23,0,0),V(-4.14,7.42,-.86),V(4.14,7.42,-.86),V(.98,.98,.4)),
+		key(.81,V(0,-.09,0),V(.16,.04,0),V(.06,0,0),V(-3.92,6.94,-1.05),V(3.92,6.94,-1.05),V(.83,.83,.34)),
+	},
+	Beckon={
+		-- Duas chamadas. O punho vira para dentro ao recolher.
+		key(.2,V(-.2,-.08,.08),V(.08,.38,.06),V(.14,0,-.1),V(-2.15,4.06,-1.1),V(1.66,5.68,-4.18),V(.07,.03,.05)),
+		key(.35,V(-.06,-.16,0),V(-.08,.22,0),V(-.13,0,0),V(-2.13,4.19,-1.19),V(1.36,6.85,-2.31),V(.07,1.24,.05)),
+		key(.51,V(-.19,-.08,.05),V(.06,.42,.04),V(.12,0,-.08),V(-2.18,4.07,-1.1),V(1.74,5.83,-4.25),V(.07,.02,0)),
+		key(.67,V(-.05,-.2,-.09),V(-.13,.21,0),V(-.15,0,0),V(-2.14,4.24,-1.22),V(1.33,6.91,-2.29),V(.07,1.32,.08)),
+		key(.81,V(-.11,-.1,0),V(-.06,.29,0),V(-.05,0,-.06),V(-2.16,4.18,-1.23),V(1.59,6.33,-2.68),V(.07,.81,.1)),
+	},
+	Victory={
+		-- Depois do corte, solta a guarda, bate no peito, ergue o
+		-- direito e acompanha com o esquerdo. Termina olhando a torcida.
+		key(.14,V(.18,-.24,.13),V(-.18,-.18,-.07),V(-.23,0,0),V(-2.28,4.08,-1.42),V(2.55,4.32,-1.46),V(.12,.11,.11)),
+		key(.26,V(.05,-.19,0),V(-.07,.32,.06),V(-.14,-.15,0),V(-2.16,4.32,-1.43),V(.46,5.51,-2.17),V(.13,.28,.45)),
+		key(.36,V(-.13,-.12,0),V(.02,.13,.06),V(.09,-.18,0),V(-1.66,4.88,-1.82),V(2.44,6.13,-2.43),V(.26,.62,.59)),
+		key(.48,V(-.2,-.02,0),V(.18,.32,.1),V(.23,-.28,.06),V(-1.16,5.41,-2),V(2.69,9.15,-.88),V(.34,1.32,.14)),
+		key(.6,V(-.05,-.2,0),V(.08,.13,0),V(.01,.09,0),V(-2.98,6.53,-1.91),V(3.02,7.47,-1.6),V(.71,.93,.54)),
+		key(.73,V(.08,0,0),V(.23,-.11,-.05),V(.22,.22,0),V(-3.27,8.94,-.92),V(3.27,8.94,-.92),V(1.21,1.21,.28)),
+		key(.86,V(.05,-.1,0),V(.17,-.08,-.03),V(.09,.36,0),V(-3.22,8.34,-1.15),V(3.22,8.34,-1.15),V(1.07,1.07,.39)),
+		key(1,V(-.04,-.04,0),V(.19,.05,.02),V(.09,-.29,0),V(-3.16,8.54,-1.08),V(3.12,8.74,-1.08),V(1.14,1.16,.33)),
+	},
+}
+
+local function sampleGesture(track,t,emote)
+	local a,b=track[1],track[1]
+	for i=2,#track do
+		if t<=b.t then break end
+		a,b=b,track[i]
+	end
+	local u=a==b and 0 or smooth(a.t,b.t,t)
+	local weight=smooth(0,track[1].t,t)
+	if emote then weight*=1-smooth(.8,1,t) end
+	return a,b,u,weight
 end
 
 function Robot.pose(model,action,t,clock,hitAge,gait)
@@ -294,13 +343,19 @@ function Robot.pose(model,action,t,clock,hitAge,gait)
 	local walking = action=="Walk"
 	local advance = walking and Robot.walkDistance(t)/2 or 0
 	local swing = sin(math.pi*advance)
-	local weight = smooth(0,.36,t)
-	local salute = action=="Salute" and weight or 0
-	local beckon = action=="Beckon" and weight or 0
-	local curl = .5+.5*sin(clock*12)
-	local steelGuard = action=="SteelGuard" and weight or 0
-	local overload = action=="Overdrive" and smooth(.2,.56,t) or 0
-	local prime = action=="Overdrive" and window(t,0,.17,.23,.48) or 0
+	local track=gestures[action]
+	local a,b,u,weight,wrists
+	local lean,overload=0,0
+	if track then
+		a,b,u,weight=sampleGesture(track,t,gait and action~="Victory")
+		local shift=a.hips:Lerp(b.hips,u)*weight
+		local body=a.body:Lerp(b.body,u)*weight
+		x,y,z=x+shift.X,y+shift.Y,z+shift.Z
+		pitch,twist,lean=pitch+body.X,twist+body.Y,body.Z
+		roll+=lean*.5
+		wrists=a.wrists:Lerp(b.wrists,u)
+		if action=="Overdrive" then overload=weight*smooth(.23,.49,t) end
+	end
 	if walking then
 		local gait = 1-smooth(.81,1,t)
 		x -= .24*swing*gait
@@ -308,9 +363,6 @@ function Robot.pose(model,action,t,clock,hitAge,gait)
 		twist += .16*sin(math.pi*(advance-.5))*gait
 		pitch -= .085*gait
 	end
-	twist += .32*salute-.32*steelGuard+beckon*(.31-.09*curl)
-	pitch += .14*overload-.14*prime-.08*steelGuard
-	y -= .33*prime+.14*steelGuard
 	local footWeight=gait and gait.weight*(1-fall)*(1-.65*dodge) or 0
 	if footWeight>0 then
 		y-=footWeight*(.13+.06*math.cos(gait.phase*2))
@@ -321,7 +373,7 @@ function Robot.pose(model,action,t,clock,hitAge,gait)
 	local pelvis = target(blend,"hips",C(x,y,z)*A(pitch*.46,twist*.60+.105*lead,roll))
 	twist+=.065*lead-.07*recoil
 
-	local chest = C(x,y,z)*A(pitch-.025*breath+.05*wobble,twist,(.05-.29*slip)*dodge-.17*hit+.03*sway-.16*turn+tremor+.033*lead)
+	local chest = C(x,y,z)*A(pitch-.025*breath+.05*wobble,twist,(.05-.29*slip)*dodge-.17*hit+.03*sway-.16*turn+tremor+.033*lead+lean)
 		*C(0,2.03+.02*breath,0)
 	chest=target(blend,"chest",chest)
 	drive(r.pelvis,CFrame.identity,pelvis)
@@ -330,6 +382,10 @@ function Robot.pose(model,action,t,clock,hitAge,gait)
 	local neckPose = C(0,nk[1],nk[2])*A(-pitch*.63+.32*hit-.28*guard+.30*jolt+.12*wobble
 		+.77*fall-.38*slump+.06*charge+.02*breath,
 		-twist*.82+.05*sway+.33*turn,-.1*hit-.19*turn+.10*slump)
+	if track then
+		local look=a.look:Lerp(b.look,u)*weight
+		neckPose*=A(look.X,look.Y,look.Z)
+	end
 	r.head.C0=target(blend,"head",neckPose)
 	local head = chest*r.head.C0
 	for i=1,2 do
@@ -391,12 +447,10 @@ function Robot.pose(model,action,t,clock,hitAge,gait)
 			pos = V(x+s*(dims[1]+.29),4.12+.14*bob,z-1.12+s*1.07*math.cos(advance*math.pi))
 				:Lerp(pos,smooth(.8,1,t))
 		end
-		local raised = s==1 and V(2.44,8.87,-.92) or V(-1.67,4.12,-1.64)
-		local invite = s==1 and V(1.84,5.5+1.48*curl,-4.6+2.36*curl) or V(-2.56,4.11,-.86)
-		local brace = s==1 and V(1.04,6.51,-2.05) or V(-1.12,5.67,-2.85)
-		pos = pos:Lerp(raised,salute):Lerp(brace,steelGuard):Lerp(invite,beckon)
-			:Lerp(V(s*.92,5.24,-2.36),prime)
-			:Lerp(V(s*4.18,6.84+.13*breath,-1.03),overload)
+		if track then
+			local offset=V(.06*sway,.085*bob+.04*breath-crouch[style],0)
+			pos=pos:Lerp(a[i]:Lerp(b[i],u)+offset,weight)
+		end
 		-- O alvo do soco fica exatamente no alcance do braço: a extensão
 		-- completa coincide com o instante do contato.
 		local aim = shoulder+(V(s*.30+x*.4,5.92,-6.6)-shoulder).Unit*(REACH*.985)
@@ -433,11 +487,16 @@ function Robot.pose(model,action,t,clock,hitAge,gait)
 			pos+=V(s*(cross and .56 or .23)*arc,-.26*arc,-.05*arc)
 		end
 		pos=target(blend,side.fist,pos+V(tremor*s,tremor*.7,0))
-		local pole = target(blend,side.arm,V(s*(.53+.72*pull+.85*charge+.69*fall),-1+.78*fall,.32))
+		local flare=track and wrists.Z*weight or 0
+		local pole = target(blend,side.arm,V(s*(.53+.72*pull+.85*charge+.69*fall+flare),-1+.78*fall,.32))
 		local elbow,palm,bend = chain(shoulder,pos,pole,1.68,2.13)
-		local arm,fore = segment(shoulder,elbow),segment(elbow,palm)
+		-- Quando o cotovelo sobe de lado, o braço passa quase paralelo
+		-- a X. Inclinar a referência evita que a blindagem gire sobre o eixo.
+		local axis=target(blend,side,V(1,0,s*(weight or 0)*.92))
+		local arm,fore = segment(shoulder,elbow,axis),segment(elbow,palm)
 		local extend = max(strikeW,power)
 		local angle = (.49-.27*guard-.32*charge)*(1-extend)-.69*fall
+		if track then angle+=((i==1 and wrists.X or wrists.Y)-angle)*weight end
 		local fist = C(palm)*A(angle,s*.16,s*(.21+.06*guard))
 		if extend > 0 then
 			-- No golpe, a manopla alinha com o antebraço e gira para dentro.
@@ -509,115 +568,52 @@ local function joint(group,base,name)
 	m.Name,m.Part0,m.Part1,m.Parent = name.."Motor",base,bone,base
 	return m,bone
 end
--- Cunha com a rampa voltada para "out" e a aresta alta oposta a ela.
--- up e out são ortogonais, no espaço local de quem chama.
-local function slope(pos,up,out)
-	return CFrame.fromMatrix(pos,up:Cross(-out),up,-out)
+-- Cada encaixe tem apenas um conjunto de malhas. A mesma lista abastece
+-- a montagem, a luta e o visor estático de fabricação.
+local sockets={
+	Rebite=C(0,.28,-.856),Ressaca=C(0,.18,-.915),Onix=C(0,.71,-.825),
+	Centuriao=C(0,.47,-.875),Shogun=C(0,.57,-.864),Fornalha=C(0,-.292,-1.005),
+	Bastiao=C(0,.69,-1.012),
+}
+local optics={
+	Rebite=RGB(190,245,255),Ressaca=RGB(131,251,255),Onix=RGB(198,255,56),
+	Centuriao=RGB(255,240,155),Shogun=RGB(255,226,151),Fornalha=RGB(255,151,44),Bastiao=RGB(255,82,77),
+}
+local wristWidth={Rebite=.93,Ressaca=1.06,Onix=1,Centuriao=.84,Shogun=1.07,Fornalha=1,Bastiao=1.16}
+local reach={Marreta=1.70,Broca=2.34,Pistao=1.35}
+
+local function weld(group,bone,p,cf)
+	local w=Instance.new("Weld")
+	w.Part0,w.Part1,w.C0=bone,p,cf
+	p.CFrame=bone.CFrame*cf
+	w.Parent,p.Parent=p,group
+	return w
 end
 
--- Amostras de acabamento por raridade. Cada chave devolve cor, material e
--- refletância. O estilo 4 (Eclipse) usa estrutura mais escura em qualquer nível.
-local function look(spec,slot,style)
-	local tier = math.clamp(math.floor(tonumber(spec.parts and spec.parts[slot]) or 1),1,5)
-	local palette = chassis[style]
-	local base = spec.color or palette[5]
-	local boss = style == 4
-	local L = { tier = tier, eye = palette[4] }
-	local struct = boss and RGB(30,27,38) or iron
-	if tier == 1 then
-		L.paint = {base:Lerp(rust,.38):Lerp(dark,.12), M.CorrodedMetal, 0}
-		L.patch = {RGB(104,112,96), M.CorrodedMetal, 0}
-		L.trim = {RGB(128,68,40), M.CorrodedMetal, 0}
-		L.frame = {struct:Lerp(rust,.32), M.CorrodedMetal, 0}
-		L.bolt = {RGB(120,104,88), M.CorrodedMetal, 0}
-		L.glow = palette[4]:Lerp(dark,.30)
-	elseif tier == 2 then
-		L.paint = {base, M.Metal, .02}
-		L.trim = {RGB(124,134,140), M.Metal, .04}
-		L.frame = {struct, M.Metal, .02}
-		L.bolt = {steel, M.Metal, .08}
-		L.glow = rarity[2]
-	elseif tier == 3 then
-		L.paint = {base:Lerp(steel,.16), M.Metal, .07}
-		L.trim = {RGB(42,100,206), M.Metal, .12}
-		L.frame = {boss and struct or RGB(92,102,112), M.Metal, .08}
-		L.bolt = {RGB(190,200,210), M.Metal, .15}
-		L.glow = rarity[3]
-	elseif tier == 4 then
-		L.paint = {base:Lerp(RGB(26,22,36),.45), M.Metal, .10}
-		L.trim = {RGB(70,38,112), M.Metal, .14}
-		L.frame = {RGB(34,32,44), M.Metal, .12}
-		L.bolt = {RGB(150,140,170), M.Metal, .15}
-		L.glow = rarity[4]
-	else
-		L.paint = {base:Lerp(white,.06), M.SmoothPlastic, .18}
-		L.trim = {RGB(255,190,62), M.Foil, .22}
-		L.frame = {boss and RGB(44,40,52) or RGB(176,184,196), M.Metal, .22}
-		L.bolt = {RGB(255,210,110), M.Metal, .25}
-		L.glow = rarity[5]
-	end
-	if boss then L.paint[1] = L.paint[1]:Lerp(dark,.18) end
-	L.dark = {dark, M.Metal, tier==5 and .10 or 0}
-	L.steel = {tier==1 and RGB(122,116,104) or steel, tier==1 and M.CorrodedMetal or M.Metal, tier==1 and 0 or .14}
-	L.rubber = {tyre, M.Rubber, 0}
-	L.brass = {tier==1 and RGB(158,112,58) or brass, tier==1 and M.CorrodedMetal or M.Metal, tier==1 and 0 or .12}
-	L.tread = {L.frame[1]:Lerp(dark,.25), M.DiamondPlate, 0}
-	L.lamp = {L.glow, M.Neon, 0}
-	L.eyes = {L.eye, M.Neon, 0}
-	L.white = {white, M.Neon, 0}
-	L.glass = {RGB(24,30,38), M.Glass, .25}
-	L.rust = {RGB(110,52,30), M.CorrodedMetal, 0}
-	return L
-end
-
-local function mount(group,bone,L)
-	-- Todas as medidas são locais. O pacote inteiro gira com o robô
-	-- e funciona tanto na arena quanto no WorldModel da oficina.
-	local b = {}
-	local painted, last = 0, L.paint
-	local function make(class,name,size,cf,key,shape)
-		local sw = L[key] or L.frame
-		if key == "paint" and L.patch then
-			-- Comum: uma em cada três chapas pintadas (pequenas ou médias) é um
-			-- remendo de outra sucata. O chanfro segue a cor da chapa anterior.
-			if class == "WedgePart" then
-				sw = last
-			elseif not shape and size.X*size.Y*size.Z < 1.2 then
-				painted += 1
-				if painted%3 == 2 then sw = L.patch end
-				last = sw
-			end
-		end
-		local p = part(name,size,bone.CFrame*cf,sw[1],sw[2],class)
-		if shape then p.Shape = shape end
-		if sw[3] > 0 then p.Reflectance = sw[3] end
-		p.Parent = group
-		local weld = Instance.new("Weld")
-		weld.Part0,weld.Part1,weld.C0,weld.Parent = bone,p,cf,p
+local function mount(group,bone,tint)
+	local b={}
+	function b.box(size,cf,key,name)
+		local neon=key=="lamp" or key=="white"
+		local color=if key=="lamp" then tint elseif key=="white" then white elseif key=="dark" then dark else iron
+		local p=part(name,size,bone.CFrame*cf,color,neon and M.Neon or M.Metal)
+		weld(group,bone,p,cf)
 		return p
 	end
-	function b.box(size,cf,key,name)
-		return make("Part",name or "Chapa",size,cf,key)
-	end
-	function b.wedge(size,cf,key,name)
-		return make("WedgePart",name or "Chanfro",size,cf,key)
-	end
 	function b.drum(d,len,cf,key,name)
-		return make("Part",name or "Tambor",V(len,d,d),cf,key,Enum.PartType.Cylinder)
-	end
-	function b.rod(a,c,d,key,name)
-		local up = math.abs((a-c).Unit.Y)>.98 and Vector3.xAxis or Vector3.yAxis
-		return b.drum(d,(c-a).Magnitude,CFrame.lookAt((a+c)*.5,c,up)*Y90,key,name or "Tubo")
-	end
-	-- Rebite com a cabeça para -Z (frente) do cframe informado.
-	function b.rivet(cf)
-		return b.drum(.11,.06,cf*Y90,"bolt","Rebite")
-	end
-	-- Cilindro hidráulico de duas partes com a solda recalculada em pose.
-	function b.sleeve(d,len,key,name)
-		return make("Part",name or "Camisa do cilindro",V(len,d,d),C(),key,Enum.PartType.Cylinder):FindFirstChildOfClass("Weld")
+		local p=b.box(V(len,d,d),cf,key,name)
+		p.Shape=Enum.PartType.Cylinder
+		return p
 	end
 	return b
+end
+
+local function hydraulic(group,a,b,d,x,y)
+	local function rod(bone,width,length,color)
+		local p=part("Haste",V(length,width,width),bone.CFrame,color)
+		p.Shape=Enum.PartType.Cylinder
+		return weld(group,bone,p,C())
+	end
+	return {rod(a,d,x,iron),rod(b,d*.61,y,steel),x,y}
 end
 
 local function badge(b,cf,number)
@@ -651,542 +647,215 @@ local function graphic(b,cf,id)
 	end
 end
 
--- Emissor de partículas apenas com propriedades (seguro no gerador).
--- textura: fumaça por padrão; "brilho" usa as centelhas nativas. SquareParticle virava quadrados cinza.
-local function emitter(parent,color,rate,life,size,speed,light,trans,textura)
-	local e = Instance.new("ParticleEmitter")
-	e.Name = "Efeito"
-	e.Texture = textura == "brilho" and "rbxasset://textures/particles/sparkles_main.dds" or "rbxasset://textures/particles/smoke_main.dds"
-	e.Color = ColorSequence.new(color)
-	e.Rate = rate
-	e.Lifetime = NumberRange.new(life*.7,life)
-	e.Speed = NumberRange.new(speed*.6,speed)
-	e.Size = NumberSequence.new({NumberSequenceKeypoint.new(0,size*.45),NumberSequenceKeypoint.new(1,size)})
-	e.Transparency = NumberSequence.new({NumberSequenceKeypoint.new(0,trans),NumberSequenceKeypoint.new(1,1)})
-	e.LightEmission = light
-	e.Rotation = NumberRange.new(0,90)
-	e.RotSpeed = NumberRange.new(-60,60)
-	e.SpreadAngle = Vector2.new(14,14)
-	e.EmissionDirection = Enum.NormalId.Top
-	e.Drag = 1.5
-	e.Parent = parent
-	return e
-end
-
-local function torso(r,spec,group,bone,hips)
-	local style = r.style
-	local w = chassis[style][3]
-	local L = look(spec,"Torso",style)
-	-- Bacia: bloco estrutural, cinto frontal com LED e escarcelas laterais.
-	local b = mount(group,hips,L)
-	b.box(V(1.65*w,.56,1.05),C(),"frame","Bacia")
-	local belt = C(0,-.02,-.56)*A(-.15,0,0)
-	b.box(V(1.1*w,.42,.16),belt,"paint","Cinto")
-	b.box(V(.58*w,.07,.05),belt*C(0,.06,-.085),"lamp","Carga")
-	b.box(V(1.0*w,.40,.14),C(0,-.02,.57),"frame","Placa traseira")
-	for _,s in ipairs({-1,1}) do
-		b.box(V(.20,.58,.84),C(s*.93*w,-.12,-.02)*A(0,0,s*.14),"paint","Escarcela")
+local function geometry(r,spec,only,bones,groups)
+	local robot=spec.robot
+	local w=wristWidth[robot]
+	local tint=spec.color
+	local function light(key)
+		local tier=spec.parts and spec.parts[key] or 1
+		return tier>1 and rarity[tier] or optics[robot]
 	end
-
-	b = mount(group,bone,L)
-	-- Coluna sanfonada entre o tórax e a bacia.
-	b.drum(.92,1.25,C(0,-1.30,.05)*Z90,"rubber","Coluna")
-	for i=1,3 do b.drum(1.04,.09,C(0,-.88-i*.24,.05)*Z90,i==2 and "trim" or "frame","Anel da coluna") end
-	b.box(V(1.0*w,.30,.22),C(0,-.80,-.47)*A(.08,0,0),"paint","Abdômen")
-	b.box(V(.86*w,.26,.20),C(0,-1.12,-.44)*A(.04,0,0),"trim","Abdômen")
-	if style == 1 then
-		-- Caldeira soldada: barril horizontal com cintas de latão e costura rebitada.
-		b.box(V(2.0*w,.82,1.12),C(0,-.06,.06),"frame","Fornalha")
-		b.drum(1.42,2.2*w,C(0,.62,.04),"paint","Caldeira")
-		for _,s in ipairs({-1,1}) do
-			b.drum(1.48,.12,C(s*.58*w,.62,.04),"brass","Cinta")
-			b.rivet(C(s*.30*w,.62,-.705))
+	-- Envelopes estruturais leves em caso de limite de memória. São também
+	-- a referência de enquadramento enquanto o cliente carrega o Blender.
+	local function shell(group,bone,id,offset)
+		local item={group=group,bone=bone,id=id,offset=offset or C(),proxies={}}
+		table.insert(r.meshes,item)
+		return function(size,cf,color,shape)
+			local p=part(id,size,bone.CFrame,color or tint)
+			if shape then p.Shape=shape end
+			weld(group,bone,p,item.offset*cf)
+			table.insert(item.proxies,p)
 		end
-		b.box(V(1.9*w,.07,.07),C(0,.62,-.685),"rust","Solda")
-	else
-		b.box(V(2.2*w,1.4,1.2),C(0,.35,.05),"frame","Monobloco")
 	end
-	b.box(V(1.3*w,.28,.95),C(0,1.12,.12),"frame","Gola")
-	for _,s in ipairs({-1,1}) do
-		-- Trapézio em cunha: liga o pescoço aos ombros e alarga a silhueta.
-		b.wedge(V(.95,.42,.80*w),slope(V(s*1.05*w,1.26,.10),Vector3.yAxis,V(s,0,0)),"frame","Trapézio")
-		if style ~= 1 then
-			-- Peitorais em camadas, com chanfro superior, LED e rebite.
-			local tilt = ({0,.22,.10,.16})[style]
-			local plate = C(s*.56*w,.86,-.70)*A(-.14-.06*tilt,s*tilt,s*(.04+.45*tilt))
-			b.box(V(1.02*w,.56,.30),plate,"paint","Peitoral")
-			b.wedge(V(1.02*w,.18,.30),plate*C(0,.37,0),"paint","Chanfro")
-			b.box(V(.50*w,.07,.04),plate*C(s*.12,-.17,-.16),"lamp","Baliza")
-			b.rivet(plate*C(s*.40*w,.14,-.16))
-			if L.tier >= 4 then
-				b.box(V(.06,.46,.04),plate*C(-s*.30*w,-.02,-.16),"lamp","Costura")
+	local chest,hips,head=bones.Tronco,bones.Quadril,bones["Pescoço"]
+	local body=groups.Torso
+	if not only or only=="Torso" then
+		local torso=shell(body,chest,"Tronco")
+		torso(V(2.48,1.09,1.39),C(0,.55,0))
+		torso(V(1.52,.93,1.15),C(0,-.44,0))
+		torso(V(1.17,.91,.91),C(0,-1.32,0)*Z90,iron,Enum.PartType.Cylinder)
+		shell(body,hips,"Quadril")(V(1.77,.68,1.03),C(),iron)
+		r.ledColor=light("Torso")
+		local rear=mount(body,chest,r.ledColor)
+		local turbine=robot=="Rebite" or robot=="Ressaca" or robot=="Fornalha"
+		for j=-1,1 do
+			table.insert(r.leds,rear.box(V(.115,.054,.045),C(j*.193,turbine and -.34 or .69,turbine and .89 or .94),"lamp","LED de estado"))
+		end
+	end
+	local socket=sockets[robot]
+	local heart=Instance.new("Attachment")
+	heart.Name,heart.Position,heart.Parent="Nucleo",socket.Position,chest
+	if not only or only=="Core" then
+		local group=groups.Core
+		local core=shell(group,chest,"Nucleo",socket)
+		core(V(.16,.55*w,.55*w),Y90,iron,Enum.PartType.Cylinder)
+		core(V(.07,.45*w,.45*w),C(0,0,-.061)*Y90,tint,Enum.PartType.Cylinder)
+		core(V(.05,.32*w,.32*w),C(0,0,-.094)*Y90,dark,Enum.PartType.Cylinder)
+		r.glow=light("Core")
+		r.lens=mount(group,chest,r.glow).drum(.205*w,.04,socket*C(0,0,-.134)*Y90,"lamp","Lente")
+		r.lightBase=.25+.12*(spec.parts and spec.parts.Core or 1)
+		r.light=Instance.new("PointLight")
+		r.light.Color,r.light.Range,r.light.Shadows=r.glow,5,false
+		r.light.Parent=r.lens
+	end
+	if not only or only=="Head" then
+		local group=groups.Head
+		local mask=shell(group,head,"Pescoço")
+		mask(V(.81,1.06,.82),C(0,.15,0))
+		mask(V(.67,.581,.16),C(0,.088,-.416),dark)
+		mask(V(.55,.51,.51),C(0,-.43,0)*Z90,iron,Enum.PartType.Cylinder)
+		r.eyeColor=light("Head")
+		local b=mount(group,head,r.eyeColor)
+		for i,s in {-1,1} do
+			local eye
+			if robot=="Rebite" then
+				eye=b.drum(.174,.035,C(s*.161,.169,-.553)*Y90,"lamp","Olho")
+			else
+				eye=b.box(V(.255,.068,.029),C(s*.193,.157,-.559)*A(0,0,s*.34),"lamp","Olho")
+			end
+			table.insert(r.eyes,eye)
+			r.neck[i]=hydraulic(group,chest,head,.135,.42,.42)
+		end
+	end
+	for i,s in {-1,1} do
+		local prefix=i==1 and "Left" or "Right"
+		local side=r[i]
+		local arm,leg=groups[prefix.."Arm"],groups[prefix.."Leg"]
+		if not only or only==arm.Name then
+			local a,b,c=side.arm.Part1,side.fore.Part1,side.fist.Part1
+			local upper=shell(arm,a,a.Name)
+			upper(V(1.19*w,1.01,1.21),C(0,.18,0))
+			upper(V(1.34,.61,.61),C(0,-.89,0)*Z90,iron,Enum.PartType.Cylinder)
+			local fore=shell(arm,b,b.Name)
+			fore(V(1.83,.77*w,.77*w),C(0,-.93,0)*Z90,tint,Enum.PartType.Cylinder)
+			fore(V(.92,.64,.64),C(),iron,Enum.PartType.Cylinder)
+			side.elbow=hydraulic(arm,a,b,.19,.72,.70)
+			local mark=mount(arm,a,light(arm.Name))
+			local z=if robot=="Bastiao" then -.821 elseif robot=="Onix" then -.75 else -.686
+			local plate=C(s*.065,.025,z-.022)
+			mark.box(V(.765,.56,.08),plate,"frame","Plaqueta")
+			if s==1 then badge(mark,plate*C(0,0,-.054),spec.number or 7)
+			else graphic(mark,plate*C(0,0,-.054),spec.decal) end
+			local id=spec.models and spec.models[arm.Name]
+			local tip=Instance.new("Attachment")
+			tip.Name="Impacto"
+			if reach[id] then
+				-- O engate pertence ao pulso. Só a cabeça recebe a rotação
+				-- da broca, o curso do pistão ou a inclinação da marreta.
+				local rotor
+				side.motor,rotor=joint(arm,c,"Ferramenta")
+				side.tool,side.color=id,light(arm.Name)
+				shell(arm,c,"Engate")(V(.61,.91*w,.91*w),C(0,0,-.056)*Y90,tint,Enum.PartType.Cylinder)
+				local tool=shell(arm,rotor,id)
+				if id=="Broca" then
+					for j=1,6 do
+						local d=w*(1.21-.169*j)
+						tool(V(.337,d,d),C(0,0,-.24-.32*j)*Y90,j==1 and tint or steel,Enum.PartType.Cylinder)
+					end
+				else
+					tool(V(1.39*w,1.24*w,reach[id]-.31),C(0,0,-(reach[id]+.31)/2))
+				end
+				side.beacon=mount(arm,c,side.color).drum(.156,.043,C(s*.542*w,0,0),"lamp","Pulso")
+				tip.Position,tip.Parent=V(0,0,-reach[id]),rotor
+			else
+				shell(arm,c,c.Name)(V(1.09,.91,1.24)*w,C(0,0,-.10))
+				tip.Position,tip.Parent=V(0,.06,-.76)*w,c
 			end
 		end
-		-- Costelas que emolduram o reator sem invadir o disco.
-		b.box(V(.48*w,.78,.44),C(s*.90*w,-.04,-.48)*A(0,s*.38,0),"trim","Costela")
-		-- Pistões da cintura e feixe de cabos das costas.
-		b.rod(V(.62*w*s,-1.75,-.15),V(.92*w*s,-.40,-.22),.15,"steel","Haste")
-		b.rod(V(.70*w*s,-1.30,-.17),V(.90*w*s,-.46,-.21),.27,"frame","Pistão")
-		local a,c,d = V(s*.70*w,.10,.98),V(s*1.02*w,-.55,.72),V(s*.50,-1.50,.36)
-		b.rod(a,c,.17,"rubber","Cabo")
-		b.rod(c,d,.17,"rubber","Cabo")
-	end
-	if style == 3 then
-		-- Lastro: gola blindada extra sobre os peitorais.
-		b.box(V(2.1*w,.34,.32),C(0,1.08,-.60)*A(-.2,0,0),"trim","Couraça")
-	end
-	-- Mochila de força com grelha e LEDs de estado.
-	b.box(V(1.40*w,1.0,.45),C(0,.42,.80),"frame","Mochila")
-	for k=0,1 do b.box(V(1.10*w,.07,.06),C(0,.12+k*.2,1.03),"dark","Grelha") end
-	r.leds, r.ledColor = {}, L.glow
-	for k=-1,1 do
-		table.insert(r.leds,b.box(V(.17,.12,.05),C(k*.30*w,.74,1.035),"lamp","LED de estado"))
-	end
-	if style == 1 then
-		for _,s in ipairs({-1,1}) do
-			b.drum(.32,1.15,C(s*.42*w,1.28,.86)*Z90,"brass","Chaminé")
-			local cap = b.drum(.42,.12,C(s*.42*w,1.90,.86)*Z90,"dark","Respiro")
-			if s == 1 then emitter(cap,RGB(205,200,190),5,1.6,1.1,2.6,0,.55) end
-		end
-	elseif style == 2 then
-		for _,s in ipairs({-1,1}) do
-			local fin = C(s*.55*w,1.40,.98)*A(.45,0,-s*.52)
-			b.box(V(.16,1.45,.50),fin,"paint","Aleta")
-			b.box(V(.17,.40,.51),fin*C(0,.56,0),"lamp","Ponta")
-		end
-	elseif style == 3 then
-		for _,s in ipairs({-1,1}) do
-			b.drum(.44,1.25,C(s*.56*w,1.18,.92)*Z90,"frame","Escape")
-			b.drum(.56,.36,C(s*.56*w,1.90,.92)*Z90,"tread","Abafador")
-			b.drum(.44,.08,C(s*.56*w,2.10,.92)*Z90,"dark","Bocal")
-		end
-	else
-		for _,s in ipairs({-1,1}) do
-			local wing = C(s*.52*w,1.48,1.02)*A(.35,0,-s*.30)
-			b.box(V(.14,1.80,.58),wing,"frame","Asa")
-			b.box(V(.08,1.66,.07),wing*C(s*.02,0,-.30),"lamp","Gume")
-		end
-		local vent = b.drum(.36,.14,C(0,1.02,1.08)*Y90,"dark","Respiro de vapor")
-		emitter(vent,RGB(120,70,140),4,1.4,1.2,1.4,.15,.6)
-	end
-end
-
-local function core(r,spec,group,bone)
-	local L = look(spec,"Core",r.style)
-	local b = mount(group,bone,L)
-	local tier = L.tier
-	-- Reator no plexo solar, recuado entre as costelas e abaixo dos peitorais.
-	local function ring(d,z,len,key,name)
-		return b.drum(d,len,C(0,-.02,z)*Y90,key,name or "Reator")
-	end
-	ring(1.10,-.62,.36,"dark","Reator")
-	ring(1.24,-.70,.10,"trim","Aro")
-	ring(.90,-.81,.06,"lamp","Anel")
-	ring(.72,-.85,.06,"frame","Miolo")
-	r.lens = ring(.50,-.89,.06,"lamp","Lente")
-	r.glow = L.glow
-	for n=1,4 do
-		local ray = C(0,-.02,-.905)*A(0,0,n*math.pi/2+math.pi/4)
-		b.box(V(.08,.20,.06),ray*C(0,.31,0),tier>=4 and "bolt" or "steel","Trava")
-	end
-	if r.style == 1 then
-		for j=-1,1,2 do b.box(V(.66,.05,.05),C(0,-.02+j*.13,-.935),"frame","Grade térmica") end
-	elseif r.style == 3 then
-		for _,s in ipairs({-1,1}) do b.box(V(.20,.62,.22),C(s*.63,-.02,-.80),"steel","Trava de aço") end
-	elseif r.style == 4 then
-		b.box(V(.22,.22,.04),C(0,-.02,-.94)*A(0,0,.7854),"white","Diamante")
-	end
-	if tier >= 5 then
-		-- Cristal solar com brilho suave e centelhas raras.
-		local crystal = b.box(V(.26,.26,.26),C(0,-.02,-.95)*A(.62,.785,0),"white","Cristal solar")
-		crystal.Color = RGB(255,240,190)
-		local spark = emitter(crystal,RGB(255,214,120),3,.9,.22,1.2,1,.1,"brilho")
-		spark.SpreadAngle = Vector2.new(180,180)
-		spark.Drag = 3
-	end
-	local light = Instance.new("PointLight")
-	light.Color, light.Range, light.Shadows = L.glow, 5+tier*.5, false
-	r.lightBase = .25+.12*tier
-	light.Brightness = r.lightBase
-	light.Parent = r.lens
-	r.light = light
-end
-
-local function helmet(r,spec,group,bone,spine)
-	local L = look(spec,"Head",r.style)
-	local b = mount(group,bone,L)
-	local style, tier = r.style, L.tier
-	local hw = headScale[style]
-	local function P(x,y,z) return C(x*hw,y*hw,z*hw) end
-	local function S(x,y,z) return V(x*hw,y*hw,z*hw) end
-	b.drum(.50,.50,C(0,-.46,.08)*Z90,"rubber","Pescoço flexível")
-	b.box(S(1.04,.86,1.0),P(0,.08,.06),"frame","Crânio")
-	b.box(S(1.16,.24,1.02),P(0,.58,.12),"paint","Casco")
-	b.wedge(S(1.16,.24,.26),P(0,.58,-.52),"paint","Testa")
-	for _,s in ipairs({-1,1}) do
-		b.wedge(S(1.02,.24,.20),P(s*.68,.58,.12)*slope(Vector3.zero,Vector3.yAxis,V(s,0,0)),"paint","Chanfro")
-	end
-	b.box(S(.98,.30,.10),P(0,.27,-.47),"glass","Óptica")
-	b.box(S(1.08,.13,.20),P(0,.45,-.50),"trim","Sobrancelha")
-	b.box(S(.84,.36,.46),P(0,-.32,-.30),"paint","Mandíbula")
-	b.box(S(.70,.14,.40),P(0,-.52,-.32),"trim","Queixeira")
-	for k=-1,1 do b.box(S(.06,.20,.05),P(k*.14,-.30,-.535),"frame","Respirador") end
-	for _,s in ipairs({-1,1}) do
-		b.box(S(.20,.46,.40),P(s*.48,-.18,-.30)*A(0,0,-s*.15),"paint","Maxilar")
-		b.drum(.56*hw,.18*hw,P(s*.56,.10,.08),"dark","Ouvido")
-		b.drum(.26*hw,.06*hw,P(s*.665,.10,.08),"lamp","Sensor")
-	end
-	r.eyes, r.eyeColor = {}, L.eye
-	if style == 1 then
-		-- Óculos redondos de fornalha com aro de latão e costura soldada.
-		for _,s in ipairs({-1,1}) do
-			b.drum(.40*hw,.06*hw,P(s*.25,.27,-.525)*Y90,"brass","Aro")
-			table.insert(r.eyes,b.drum(.28*hw,.07*hw,P(s*.25,.27,-.545)*Y90,"eyes","Olho"))
-		end
-		b.box(S(.06,.06,1.0),P(0,.71,.12),"rust","Solda")
-		b.rivet(P(.36,.43,-.61))
-		b.rivet(P(-.36,.43,-.61))
-	elseif style == 2 then
-		-- Fenda única de mira, queixo em quilha e antenas varridas.
-		table.insert(r.eyes,b.box(S(.88,.07,.05),P(0,.27,-.53),"eyes","Visor"))
-		b.box(S(.46,.26,.26),P(0,-.58,-.44)*A(math.pi/4,0,0),"paint","Queixo")
-		b.box(S(.12,.30,1.2),P(0,.78,.16)*A(-.15,0,0),"frame","Quilha")
-		for _,s in ipairs({-1,1}) do
-			local horn = P(s*.62,.60,.30)*A(1.0,0,-s*.25)
-			b.box(S(.10,.80,.18),horn,"paint","Antena")
-			b.box(S(.11,.22,.19),horn*C(0,.38*hw,0),"lamp","Sinal")
-		end
-	elseif style == 3 then
-		-- Capacete com pala larga e olho de ciclope.
-		b.box(S(1.46,.12,1.30),P(0,.75,-.10),"paint","Pala")
-		b.drum(.44,.10,P(0,.25,-.53)*Y90,"dark","Órbita")
-		table.insert(r.eyes,b.drum(.30,.06,P(0,.25,-.59)*Y90,"eyes","Olho"))
-		b.drum(.13,.05,P(0,.25,-.62)*Y90,"white","Pupila")
-		for _,s in ipairs({-1,1}) do
-			b.box(S(.22,.56,.24),P(s*.56,-.20,-.52)*A(-.22,0,-s*.20),"tread","Grade de proteção")
-		end
-	else
-		-- Coroa de chefe: crista central e pontas laterais com neon.
-		for _,s in ipairs({-1,1}) do
-			table.insert(r.eyes,b.box(S(.34,.085,.05),P(s*.22,.26,-.535)*A(0,0,s*.30),"eyes","Olho"))
-			local spike = P(s*.36,.82,.10)*A(-.20,0,-s*.42)
-			b.box(S(.13,.62,.30),spike,"frame","Coroa")
-			b.box(S(.14,.18,.31),spike*C(0,.29*hw,0),"lamp","Ponta")
-		end
-		b.box(S(.16,.78,.92),P(0,.98,.12)*A(-.25,0,0),"trim","Crista")
-		b.box(S(.06,.70,.06),P(0,.98,-.36)*A(-.25,0,0),"lamp","Gume")
-		b.box(S(.18,.18,.05),P(0,.48,-.62)*A(0,0,.785),"lamp","Diadema")
-	end
-	if tier >= 3 then b.box(S(.10,.05,.88),P(0,.715,.14),"lamp","Fibra") end
-	-- Cilindros do pescoço: camisa presa ao tronco, haste presa à cabeça.
-	local nb = mount(group,spine,L)
-	r.neck = {}
-	for i=1,2 do
-		r.neck[i] = {nb.sleeve(.18,.42,"frame","Camisa do pescoço"),b.sleeve(.11,.42,"steel","Haste do pescoço"),.42,.42}
-	end
-end
-
--- Ombreira, braço, antebraço e manopla formam um único item do inventário.
--- A cabeça de cada ferramenta tem seu próprio motor. A manopla original
--- continua exatamente igual nos encaixes que usam o modelo de fábrica.
-local function toolHead(group,hand,side,L,id,s)
-	local b=mount(group,hand,L)
-	b.drum(1.04,.76,C(0,0,.08)*Y90,"frame","Engate")
-	b.drum(1.12,.17,C(0,0,-.19)*Y90,"brass","Trava")
-	local rotor
-	side.motor,rotor=joint(group,hand,"Ferramenta")
-	side.tool=id
-	local g=mount(group,rotor,L)
-	local length
-	if id=="Marreta" then
-		length=1.7
-		g.box(V(1.34,1.54,1.29),C(0,0,-.82),"paint","Marreta")
-		g.box(V(1.5,1.66,.20),C(0,0,-1.55),"tread","Bigorna")
-		for _,sign in {-1,1} do
-			g.box(V(1.47,.18,1.32),C(0,sign*.49,-.84),"frame","Cinta")
-			g.box(V(1.20,.08,.05),C(0,sign*.48,-1.66),"lamp","Friso")
-			g.drum(.78,.11,C(sign*.70,0,-.84),"dark","Cubo")
-			g.drum(.51,.16,C(sign*.75,0,-.84),"brass","Contrapeso")
-		end
-		for j=-1,1 do
-				g.box(V(.24,.70,.06),C(j*.35,0,-1.67)*A(0,0,-.29),"brass","Dente")
-		end
-		side.beacon=g.drum(.25,.09,C(s*.85,0,-.84),"lamp","Pulso")
-	elseif id=="Broca" then
-		length=2.34
-		g.drum(1.27,.34,C(0,0,-.39)*Y90,"paint","Broca")
-		side.beacon=g.drum(1.16,.09,C(0,0,-.6)*Y90,"lamp","Indutor")
-		-- Dois filetes helicoidais cônicos com dentes de metal alternados.
-		for j=0,7 do
-			local radius=.52-j*.061
-			local z=-.73-j*.201
-			g.drum(radius*2,.23,C(0,0,z)*Y90,j%2==0 and "steel" or "dark","Espiral")
-			for _,a in {0,math.pi} do
-				g.box(V(.22,.13,.32),C(0,0,z)*A(0,0,a+j*.64)*C(0,radius,0)*A(0,.55,.1),"brass","Corte")
+		if not only or only==leg.Name then
+			local a,b,c=side.thigh.Part1,side.shin.Part1,side.foot.Part1
+			shell(leg,a,a.Name)(V(.81*w,1.49,.83),C(0,-.69,0))
+			shell(leg,b,b.Name)(V(1.53,.64,.64),C(0,-.68,0)*Z90,iron,Enum.PartType.Cylinder)
+			shell(leg,c,c.Name)(V(1,.60,1.89),C(0,-.17,-.25))
+			side.knee=hydraulic(leg,a,b,.19,.79,.77)
+			local id=spec.models and spec.models[leg.Name]
+			if id=="Leve" or id=="Blindada" or id=="Industrial" then
+				shell(leg,b,id)(V(.87*w,.94,.29),C(0,-.84,-.353))
 			end
-		end
-	else
-		length=1.35
-		b.drum(1.21,.47,C(0,0,-.44)*Y90,"paint","Pistão")
-		g.drum(.62,1.45,C(0,0,-.31)*Y90,"steel","Êmbolo")
-		side.beacon=g.drum(.84,.14,C(0,0,-.81)*Y90,"lamp","Indutor")
-		g.box(V(1.24,.96,.28),C(0,0,-1.02),"frame","Punho de pistão")
-		for j=-1,1 do
-			g.box(V(.36,.91,.34),C(j*.4,0,-1.19),"brass","Batedor")
-			g.box(V(.24,.09,.05),C(j*.4,.18,-1.37),"lamp","Indicador")
-		end
-		for _,x in {-.43,.43} do
-			g.rod(V(x,0,.18),V(x,0,-1.05),.14,"steel","Guia")
+			mount(leg,b,light(leg.Name)).box(V(.31,.041,.041),C(0,.125,-.53),"lamp","Qualidade")
 		end
 	end
-	side.color=side.beacon.Color
-	local tip=Instance.new("Attachment")
-	tip.Name,tip.Position,tip.Parent="Impacto",V(0,0,-length),rotor
 end
 
-
-local function armature(r,spec,group,s,upper,lower,hand,chest)
-	local style = r.style
-	local L = look(spec,group.Name,style)
-	local tier = L.tier
-	local sc = gloveScale[style]
-	local side = r[s==-1 and 1 or 2]
-	local b = mount(group,chest,L)
-	local c = C(s*(chassis[style][1]+.06),.62,0)
-	b.drum(1.0*sc,.95,c,"frame","Rotor")
-	b.drum(1.10*sc,.12,c*C(s*.50,0,0),"trim","Tampa")
-	b.drum(.56*sc,.05,c*C(s*.58,0,0),"lamp","Anel")
-	-- Ombreira chanfrada em três lados, com lâmina inferior sobreposta.
-	local pad = c*C(s*.06,.55*sc+.05,0)*A(0,0,-s*.22)
-	b.box(V(1.30*sc,.34,1.40*sc),pad,"paint","Ombreira")
-	b.wedge(V(1.40*sc,.34,.24),pad*slope(V(s*(.65*sc+.12),0,0),Vector3.yAxis,V(s,0,0)),"paint","Chanfro")
-	b.wedge(V(1.30*sc,.34,.22),pad*C(0,0,-(.70*sc+.11)),"paint","Chanfro")
-	b.wedge(V(1.30*sc,.34,.22),pad*C(0,0,(.70*sc+.11))*A(0,math.pi,0),"paint","Chanfro")
-	b.box(V(1.0*sc,.18,1.30*sc),pad*C(s*.40*sc,-.22,0)*A(0,0,-s*.25),"trim","Lâmina")
-	b.drum(.11,.06,pad*C(-s*.30*sc,.18,-.40*sc)*Z90,"bolt","Rebite")
-	b.drum(.11,.06,pad*C(-s*.30*sc,.18,.40*sc)*Z90,"bolt","Rebite")
-	local plate = c*C(s*.02,-.04,-(.50*sc+.05))
-	b.box(V(.86*sc,.66,.12),plate,"paint","Para-choque")
-	if s==1 then badge(b,plate*C(0,0,-.07),spec.number or 7)
-	else graphic(b,plate*C(0,0,-.07),spec.decal) end
-	if style==1 then
-		for k=-1,1,2 do
-			b.box(V(.12,.05,1.20*sc),pad*C(k*.28,.18,0)*A(0,-.30,0),"brass","Sinalização")
+local function loadMeshes(model,spec,items,static)
+	if not game then return end
+	local Cascos=require(script.Parent:WaitForChild("Cascos"))
+	Cascos.load(model,spec,function(entry)
+		for _,item in items do
+			local block=entry.parts[item.id]
+			local p=block.master:Clone()
+			local localFrame=item.offset*C(block.center)
+			if static then
+				p.Anchored=true
+				p.CFrame=item.base*localFrame
+				p.Parent=model
+			else
+				weld(item.group,item.bone,p,localFrame)
+			end
+			for _,proxy in item.proxies do proxy:Destroy() end
 		end
-	elseif style==2 then
-		local fin = pad*C(s*.10,.60,.20)*A(.50,0,-s*.55)
-		b.box(V(.18,1.15,.60),fin,"frame","Aleta")
-		b.box(V(.19,.20,.61),fin*C(0,.50,0),"lamp","Ponta")
-	elseif style==3 then
-		b.box(V(1.56*sc,.24,1.56*sc),pad*C(0,.27,0),"trim","Blindagem")
-		b.box(V(.28,.50,1.50*sc),pad*C(s*.84*sc,-.22,0)*A(0,0,s*.20),"tread","Saia")
-	elseif style==4 then
-		for k=1,2 do
-			local spur = pad*C(s*(.05+.30*k),.28+.16*k,.15)*A(.40,0,-s*(.36+.20*k))
-			b.box(V(.22,1.0,.36),spur,"frame","Espora")
-			b.box(V(.23,.34,.37),spur*C(0,.33,0),"lamp","Lâmina")
-		end
-	end
-	if tier>=4 then b.box(V(1.06*sc,.05,.05),pad*C(0,-.19,-(.70*sc+.12)),"lamp","Fibra") end
-
-	-- Braço: cilindro do bíceps, braçal e mangueira em dois gomos.
-	b = mount(group,upper,L)
-	b.drum(.60,1.10,C(0,-.80,0)*Z90,"frame","Bíceps")
-	b.box(V(.72,.80,.70),C(s*.04,-.84,-.02),"paint","Braçal")
-	b.box(V(.14,.66,.56),C(s*.42,-.84,-.02),"trim","Placa")
-	b.drum(.11,.06,C(s*.505,-.62,-.02),"bolt","Rebite")
-	local hose = V(-s*.30,-.80,.44)
-	b.rod(V(-s*.24,-.12,.30),hose,.14,"rubber","Mangueira")
-	b.rod(hose,V(-s*.20,-1.52,.30),.14,"rubber","Mangueira")
-	local sleeve = b.sleeve(.22,.72,"frame","Camisa do tríceps")
-
-	-- Antebraço: tambor do cotovelo exposto, manga blindada e punho com LED.
-	b = mount(group,lower,L)
-	b.drum(.68,.84,C(),"dark","Cotovelo")
-	b.drum(.46,.10,C(s*.44,0,0),"trim","Tampa")
-	b.drum(.20,.10,C(s*.51,0,0),"steel","Eixo")
-	b.drum(.30,.10,C(-s*.44,0,0),"steel","Eixo interno")
-	b.drum(.66,1.30,C(0,-.90,0)*Z90,"rubber","Antebraço interno")
-	b.box(V(.98*sc,1.0,.96*sc),C(0,-1.12,0),"paint","Manga")
-	if style==3 then
-		b.box(V(.26,1.25,1.30),C(s*(.49*sc+.18),-1.05,0),"paint","Escudo")
-		b.box(V(.10,.22,1.32),C(s*(.49*sc+.32),-.92,0),"trim","Cinta")
-	else
-		b.box(V(.16,.86,.70*sc),C(s*(.49*sc+.06),-1.10,0),"trim","Guarda")
-		b.drum(.11,.06,C(s*(.49*sc+.155),-.80,0),"bolt","Rebite")
-		b.drum(.11,.06,C(s*(.49*sc+.155),-1.40,0),"bolt","Rebite")
-	end
-	b.box(V(1.06*sc,.15,1.04*sc),C(0,-1.68,0),"trim","Bracelete")
-	b.box(V(.56*sc,.07,.05),C(0,-1.68,-(.52*sc+.01)),"lamp","Carga")
-	for k=-1,1,2 do
-		b.rod(V(k*.22,-.50,.54*sc),V(k*.22,-1.60,.54*sc),.11,"steel","Haste")
-	end
-	side.elbow = {sleeve,b.sleeve(.13,.70,"steel","Haste do tríceps"),.72,.70}
-
-	local id=spec.models and spec.models[group.Name]
-	if id=="Marreta" or id=="Broca" or id=="Pistao" then
-		toolHead(group,hand,side,L,id,s)
-		return
-	end
-	-- Manopla: punho fechado, quatro nós blindados, polegar e eixo dos dedos.
-	b = mount(group,hand,L)
-	b.box(V(1.12,.98,.98)*sc,C(),"dark","Punho")
-	b.box(V(1.20,.40,.86)*sc,C(V(0,.33,.08)*sc),"paint","Manopla")
-	for k=1,4 do
-		local knuckle = C(V((k-2.5)*.285,.06,-.60+.03*math.abs(k-2.5))*sc)*A(-.08,0,0)
-		b.box(V(.27,.56,.36)*sc,knuckle,"trim","Nó")
-	end
-	b.box(V(1.0,.06,.10)*sc,C(V(0,.36,-.60)*sc),"lamp","Ignição")
-	b.box(V(.30,.56,.66)*sc,C(V(-s*.62,-.18,-.16)*sc)*A(-.10,0,s*.25),"trim","Polegar")
-	b.drum(.20*sc,1.16*sc,C(V(0,-.34,-.50)*sc),"frame","Eixo dos dedos")
-	b.drum(.78*sc,.30,C(V(0,-.02,.52)*sc)*Y90,"frame","Punho do pulso")
-	b.drum(.60,.14,C(V(s*.60,.06,.04)*sc),"dark","Circuito")
-	b.drum(.36,.06,C(V(s*.60,.06,.04)*sc+V(s*.09,0,0)),"lamp","Circuito")
-	-- Ponto de contato real da manopla para efeitos de impacto.
-	local tip = Instance.new("Attachment")
-	tip.Name, tip.Position, tip.Parent = "Impacto", V(0,.06,-.82)*sc, hand
-end
-
-local function suspension(r,spec,group,s,upper,lower,foot)
-	local L = look(spec,group.Name,r.style)
-	local scale = legScale[r.style]
-	local side = r[s==-1 and 1 or 2]
-	local b = mount(group,upper,L)
-	b.drum(.80,.88,C(),"dark","Articulação")
-	b.drum(.50,.14,C(.47*s,0,0),"trim","Mancal")
-	b.drum(.24,.18,C(.50*s,0,0),"steel","Eixo")
-	b.drum(.70,1.30,C(0,-.82,0)*Z90,"frame","Fêmur")
-	local thigh = C(0,-.80,-.16)*A(-.10,0,s*.06)
-	b.box(V(.92*scale,.92,.56),thigh,"paint","Coxa")
-	b.box(V(.94*scale,.12,.10),thigh*C(0,-.30,-.29),"trim","Cinta")
-	b.box(V(.14,.78,.72),C(s*(.46*scale+.06),-.82,0),"trim","Placa lateral")
-	b.drum(.11,.06,C(s*(.46*scale+.145),-.56,0),"bolt","Rebite")
-	b.drum(.30,.20,C(s*.56*scale,-.94,.16),"steel","Pino superior")
-	local sleeve = b.sleeve(.24,.79,"frame","Camisa do amortecedor")
-	b = mount(group,lower,L)
-	side.knee = {sleeve,b.sleeve(.16,.77,"steel","Êmbolo do amortecedor"),.79,.77}
-	b.drum(.28,.24,C(s*.50*scale,-.72,.31),"trim","Pino inferior")
-	b.drum(.88,1.0*scale,C(),"dark","Joelho")
-	b.drum(.60,.16,C(s*.53*scale,0,0),"trim","Tampa")
-	b.drum(.32,.18,C(s*.56*scale,0,0),"lamp","Rolamento")
-	local cap = C(0,-.04,-.50)*A(.25,0,0)
-	b.box(V(.84*scale,.52,.32),cap,"paint","Joelheira")
-	b.wedge(V(.84*scale,.16,.32),cap*C(0,.34,0),"paint","Chanfro")
-	b.drum(.62,1.40,C(0,-.86,0)*Z90,"frame","Tíbia")
-	local greave = C(0,-.88,-.33)*A(-.10,0,0)
-	b.box(V(.98*scale,.98,.50),greave,"paint","Canela")
-	b.box(V(.86*scale,.18,.10),greave*C(0,.26,-.27),"trim","Estribo")
-	b.rivet(greave*C(.32*scale,-.30,-.25))
-	b.rivet(greave*C(-.32*scale,-.30,-.25))
-	b.box(V(.78*scale,.80,.40),C(0,-.80,.30),"frame","Panturrilha")
-	for k=-1,1,2 do
-		b.rod(V(k*.30,-.25,.55),V(k*.30,-1.45,.55),.15,"steel","Haste")
-		b.rod(V(k*.30,-.30,.55),V(k*.30,-.82,.55),.26,"frame","Camisa")
-	end
-	if r.style==3 then
-		b.box(V(1.24*scale,.32,.70),greave*C(0,-.30,.03),"tread","Reforço")
-	elseif r.style==2 then
-		b.box(V(.11,.96,.26),greave*C(.42*s,.07,-.16)*A(-.16,0,-s*.16),"lamp","Estabilizador")
-	elseif r.style==4 then
-		b.box(V(.46,.46,.07),cap*C(0,.02,-.18)*A(0,0,.785),"brass","Brasão")
-	end
-	local id=spec.models and spec.models[group.Name]
-	if id=="Blindada" then
-		for i=-1,1 do
-			local cf=greave*C(0,i*.34,-.36)*A(.14,0,0)
-			b.box(V(1.18*scale,.33,.28),cf,"tread","Blindagem")
-			b.box(V(.99*scale,.06,.035),cf*C(0,.1,-.15),"brass","Friso")
-		end
-	elseif id=="Industrial" then
-		for i=-1,1,2 do
-			b.drum(.19,1.17,greave*C(i*.39*scale,0,-.35)*Z90,"steel","Amortecedor")
-			b.drum(.23,.56,greave*C(i*.39*scale,-.22,-.35)*Z90,"brass","Mancal")
-		end
-	elseif id=="Leve" then
-		for i=-1,1 do
-			b.wedge(V(.12,.52,.82),greave*C(s*.55*scale,i*.26,.07)*A(.5,0,0),"lamp","Aleta")
-		end
-	end
-	if L.tier>=3 then b.box(V(.60,.06,.08),greave*C(0,-.05,-.26),"lamp","Fibra") end
-	b = mount(group,foot,L)
-	b.drum(.66,.92*scale,C(),"dark","Tornozelo")
-	b.drum(.44,.12,C(s*.50*scale,0,0),"steel","Eixo")
-	b.box(V(1.22*scale,.18,1.92),C(0,-.38,-.25),"rubber","Sola")
-	b.box(V(1.14*scale,.42,1.72),C(0,-.09,-.25),"tread","Bota")
-	b.box(V(1.12*scale,.44,.82),C(0,-.04,-.74)*A(-.16,0,0),"paint","Biqueira")
-	b.box(V(.78*scale,.10,.12),C(0,-.12,-1.17),"trim","Batente")
-	b.box(V(.90*scale,.32,.30),C(0,-.14,.66),"trim","Calcanhar")
+		model:SetAttribute("Malha",spec.robot)
+	end)
 end
 
 local function assemble(parent,cf,spec,only)
-	spec = spec or {}
-	local root = frame(nil,"Boxeador")
-	local origin = part("Base",V(.2,.2,.2),cf,dark)
-	origin.Transparency,origin.Anchored,origin.Parent = 1,true,root
-	root.PrimaryPart = origin
-	local style = math.clamp(math.floor(tonumber(spec.style) or 1),1,4)
-	local r = { style = style, eyes = {}, leds = {}, neck = {} }
-	spec = table.clone(spec)
-	spec.style = style
-	rigs[root] = r
-	-- Ao substituir o modelo da oficina, liberar os motores do conjunto anterior.
-	if game then
-		root.Destroying:Once(function() rigs[root] = nil end)
+	spec=table.clone(spec or {})
+	spec.robot=spec.robot or "Rebite"
+	spec.color=spec.color or steel
+	local root=frame(nil,"Boxeador")
+	local origin=part("Base",V(.2,.2,.2),cf,dark)
+	origin.Transparency,origin.Anchored,origin.Parent=1,true,root
+	root.PrimaryPart=origin
+	root:SetAttribute("Robo",spec.robot)
+	local r={style=math.clamp(math.floor(tonumber(spec.style) or 1),1,4),eyes={},leds={},neck={},meshes={}}
+	rigs[root]=r
+	if game then root.Destroying:Once(function() rigs[root]=nil end) end
+	local groups={Torso=frame(root,"Torso"),Core=frame(root,"Core"),Head=frame(root,"Head")}
+	local hips,chest,head
+	r.pelvis,hips=joint(groups.Torso,origin,"Quadril")
+	r.chest,chest=joint(groups.Torso,hips,"Tronco")
+	r.head,head=joint(groups.Head,chest,"Pescoço")
+	for i,prefix in {"Left","Right"} do
+		local arm,leg=frame(root,prefix.."Arm"),frame(root,prefix.."Leg")
+		groups[arm.Name],groups[leg.Name]=arm,leg
+		local side={}
+		r[i]=side
+		local a,b
+		side.thigh,a=joint(leg,hips,prefix.."Hip")
+		side.shin,b=joint(leg,a,prefix.."Knee")
+		side.foot=joint(leg,b,prefix.."Ankle")
+		side.arm,a=joint(arm,chest,prefix.."Shoulder")
+		side.fore,b=joint(arm,a,prefix.."Elbow")
+		side.fist=joint(arm,b,prefix.."Wrist")
 	end
-	local body = frame(root,"Torso")
-	local hips,spine,head
-	r.pelvis,hips = joint(body,origin,"Quadril")
-	r.chest,spine = joint(body,hips,"Tronco")
-	local cap = frame(root,"Head")
-	r.head,head = joint(cap,spine,"Pescoço")
-	if not only or only=="Torso" then torso(r,spec,body,spine,hips) end
-	if not only or only=="Core" then core(r,spec,frame(root,"Core"),spine) end
-	if not only or only=="Head" then helmet(r,spec,cap,head,spine) end
-	-- Centro do reator, para efeitos de carga e de nocaute.
-	local heart = Instance.new("Attachment")
-	heart.Name, heart.Position, heart.Parent = "Nucleo", V(0,-.02,-.95), spine
-	for i=1,2 do
-		local prefix,s = i==1 and "Left" or "Right", i==1 and -1 or 1
-		local arm,leg = frame(root,prefix.."Arm"),frame(root,prefix.."Leg")
-		local side = {}
-		r[i] = side
-		local a,b,c
-		side.thigh,a = joint(leg,hips,prefix.."Hip")
-		side.shin,b = joint(leg,a,prefix.."Knee")
-		side.foot,c = joint(leg,b,prefix.."Ankle")
-		if not only or only==prefix.."Leg" then suspension(r,spec,leg,s,a,b,c) end
-		side.arm,a = joint(arm,spine,prefix.."Shoulder")
-		side.fore,b = joint(arm,a,prefix.."Elbow")
-		side.fist,c = joint(arm,b,prefix.."Wrist")
-		if not only or only==prefix.."Arm" then armature(r,spec,arm,s,a,b,c,spine) end
-	end
-	Robot.pose(root,"Idle",0,0)
-	-- A primeira imagem deve sair montada mesmo antes do primeiro
-	-- passo de física e em visualizações estáticas do Studio.
+	geometry(r,spec,only,{Quadril=hips,Tronco=chest,["Pescoço"]=head},groups)
+	Robot.pose(root,only and "Preview" or "Idle",0,0)
 	local function place(bone)
-		for _,child in ipairs(bone:GetChildren()) do
+		for _,child in bone:GetChildren() do
 			if child:IsA("Motor6D") then
-				child.Part1.CFrame = bone.CFrame*child.C0
+				child.Part1.CFrame=bone.CFrame*child.C0
 				place(child.Part1)
 			end
 		end
 	end
 	place(origin)
-	for _,node in ipairs(root:GetDescendants()) do
-		if node:IsA("Weld") then node.Part1.CFrame = node.Part0.CFrame*node.C0 end
+	for _,node in root:GetDescendants() do
+		if node:IsA("Weld") then node.Part1.CFrame=node.Part0.CFrame*node.C0 end
 	end
-	root.Parent = parent
-	return root
+	root.Parent=parent
+	return root,r.meshes,spec
 end
 
 function Robot.build(parent,cf,spec)
-	return assemble(parent,cf,spec)
+	local model,items,normalized=assemble(parent,cf,spec)
+	loadMeshes(model,normalized,items,false)
+	return model
 end
 
 -- Gera a geometria de um único encaixe. O esqueleto temporário resolve a posição
 -- dos pistões e soldas fora da cena. Só as peças visíveis vão para o visor.
 function Robot.piece(parent,spec,key)
-	local rig=assemble(nil,CFrame.identity,spec,key)
+	local rig,items,normalized=assemble(nil,CFrame.identity,spec,key)
 	local piece=frame(nil,key)
 	local lo,hi=V(1e4,1e4,1e4),V(-1e4,-1e4,-1e4)
 	for _,p in ipairs(rig:FindFirstChild(key):GetDescendants()) do
@@ -1204,12 +873,17 @@ function Robot.piece(parent,spec,key)
 			hi=V(math.max(hi.X,b.X),math.max(hi.Y,b.Y),math.max(hi.Z,b.Z))
 		end
 	end
+	local center=(hi+lo)*.5
+	for _,item in items do
+		item.base=item.bone.CFrame-center
+		item.bone,item.group=nil,nil
+	end
 	rigs[rig]=nil
 	rig:Destroy()
-	local center=(hi+lo)*.5
 	for _,p in ipairs(piece:GetChildren()) do p.CFrame=p.CFrame-center end
 	piece.Parent=parent
-	return piece,(hi-lo).Magnitude*.5
+	loadMeshes(piece,normalized,items,true)
+	return piece,(hi-lo).Magnitude*.57
 end
 
 return Robot

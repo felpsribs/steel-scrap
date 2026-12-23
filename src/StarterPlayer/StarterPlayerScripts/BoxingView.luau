@@ -19,8 +19,22 @@ function View.clock(s,t)
 	return t-math.min(dt,pause)*(1-recover)
 end
 
-function View.shot(s,center,size,dt,elapsed)
+function View.shot(s,center,size,dt,elapsed,victory)
 	local data=s.state
+	if victory then
+		-- Corte após a queda. Deixa o adversário fora do eixo da lente
+		-- mesmo quando os dois terminam de pé na decisão por pontos.
+		local winner=data.winner
+		local base=center+s.pos[winner]
+		local front=(s.pos[3-winner]-s.pos[winner]).Unit
+		local side=front:Cross(Vector3.yAxis)
+		local arc=s.reduced and .5 or ease(victory/.84)
+		local angle=(data.a.hp>0 and data.b.hp>0 and 1.05 or .7)-.31*arc
+		local radius=math.max(12.6-1.1*arc,9/math.max(.35,size.X/math.max(1,size.Y)))
+		local eye=base+(front*math.cos(angle)+side*math.sin(angle))*radius+V(0,3.8-arc,0)
+		local focus=base+V(0,4.9+arc*.62,0)
+		return CFrame.lookAt(eye,focus),focus,57
+	end
 	local a=center+s.pos[s.side]
 	local b=center+s.pos[3-s.side]
 	local gap=(b-a).Magnitude
