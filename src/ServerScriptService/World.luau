@@ -4,37 +4,32 @@
 local World = {}
 local lighting = game:GetService("Lighting")
 local CF, V, rgb = CFrame.new, Vector3.new, Color3.fromRGB
-local rand = Random.new(7331)
 local M = Enum.Material
-local ferro, casco, chapa, tinta = M.Metal, M.CorrodedMetal, M.DiamondPlate, M.SmoothPlastic
-local luz, cimento = M.Neon, M.Concrete
+local ferro, chapa, tinta = M.Metal, M.DiamondPlate, M.SmoothPlastic
+local luz = M.Neon
 local preto, grafite, chumbo, aco = rgb(15,20,26), rgb(32,43,52), rgb(64,77,83), rgb(144,156,152)
-local ferrugem, barro, cobre = rgb(130,58,35), rgb(82,51,42), rgb(185,89,43)
+local cobre = rgb(185,89,43)
 local ciano, laranja = rgb(41,240,249), rgb(255,112,35)
-local papel, amarelo, gelo = rgb(255,239,203), rgb(255,176,42), rgb(167,232,255)
-local turquesa, marinho = rgb(23,108,115), rgb(34,51,76)
+local papel, amarelo = rgb(255,239,203), rgb(255,176,42)
 local function rot(x,y,z)
 	return CFrame.Angles(math.rad(x),math.rad(y),math.rad(z))
 end
-local frente, discoY, discoZ = rot(0,180,0),rot(0,0,90),rot(0,90,0)
-local function escolha(cores)
-	return cores[rand:NextInteger(1,#cores)]
-end
+local frente, discoY = rot(0,180,0),rot(0,0,90)
 -- Iluminação base gravada no place: é o preset do Ferro Velho, onde todos surgem.
 -- Cada cliente troca o preset por zona com Ambiente.apply (StarterPlayerScripts).
 -- Mantenha estes valores iguais a Ambiente.Presets.Yard.
 local function iluminacao()
-	-- TimeOfDay (texto) é o campo gravado no arquivo; 17:45 equivale a ClockTime 17,75.
-	lighting.TimeOfDay = "17:45:00"
+	-- TimeOfDay (texto) é o campo gravado no arquivo; 17:21 equivale a ClockTime 17,35.
+	lighting.TimeOfDay = "17:21:00"
 	lighting.GeographicLatitude = 21
 	lighting.Brightness = 2.4
 	lighting.GlobalShadows = true
-	lighting.ExposureCompensation = 0.38
-	-- Sombras escuras e quentes. O céu alaranjado entra pelo OutdoorAmbient.
-	lighting.Ambient = rgb(117,100,92)
-	lighting.OutdoorAmbient = rgb(188,153,127)
-	lighting.ColorShift_Top = rgb(255,188,128)
-	lighting.ColorShift_Bottom = rgb(92,60,48)
+	lighting.ExposureCompensation = 0.23
+	-- Luz rasante e sombras frias para separar os planos da fundição.
+	lighting.Ambient = rgb(94,99,123)
+	lighting.OutdoorAmbient = rgb(152,161,185)
+	lighting.ColorShift_Top = rgb(255,218,181)
+	lighting.ColorShift_Bottom = rgb(75,80,104)
 	lighting.EnvironmentDiffuseScale = 0.42
 	lighting.EnvironmentSpecularScale = 0.55
 	local function efeito(class)
@@ -43,15 +38,15 @@ local function iluminacao()
 		return obj
 	end
 	local ar = efeito("Atmosphere")
-	ar.Color,ar.Decay = rgb(255,178,115),rgb(194,116,79)
-	ar.Haze, ar.Glare, ar.Density, ar.Offset = 4.15,0.22,0.445,0.035
+	ar.Color,ar.Decay = rgb(171,184,213),rgb(91,95,138)
+	ar.Haze, ar.Glare, ar.Density, ar.Offset = 3.45,0.22,0.43,0.08
 	local raios = efeito("SunRaysEffect")
 	raios.Intensity,raios.Spread = .055,.72
 	local brilho = efeito("BloomEffect")
 	brilho.Intensity,brilho.Size,brilho.Threshold = 0.3,24,1.12
 	local filtro = efeito("ColorCorrectionEffect")
-	filtro.Contrast,filtro.Saturation,filtro.Brightness = 0.063,-0.14,0
-	filtro.TintColor = rgb(255,232,208)
+	filtro.Contrast,filtro.Saturation,filtro.Brightness = 0.063,-0.13,0
+	filtro.TintColor = rgb(247,246,255)
 end
 
 local function referencias()
@@ -124,12 +119,26 @@ function World.gate(door)
 end
 
 
-function World.build()
-	rand = Random.new(7331)
+-- No editor, só o ramo Yard é substituído. As bancadas, o estádio e suas
+-- referências continuam exatamente como foram salvos no place.
+function World.build(rebuildYard)
 	iluminacao()
 	local anterior = workspace:FindFirstChild("SteelWorld")
-	if anterior then anterior:Destroy() end
-	local mapa = Instance.new("Folder")
+	if rebuildYard then
+		assert(anterior and anterior:FindFirstChild("Yard"))
+		anterior.Yard:Destroy()
+		lighting:SetAttribute("PreviaArena",nil)
+		lighting:SetAttribute("PreviaOficina",nil)
+		local cam=workspace.CurrentCamera
+		cam.CFrame=CFrame.lookAt(V(2,9,86),V(0,16,-4))
+		cam.Focus=CF(0,16,-4)
+		cam.FieldOfView=57
+		lighting.FogStart,lighting.FogEnd,lighting.FogColor=48,348,rgb(119,134,166)
+		-- Ambiente instala a atmosfera das zonas internas ao iniciar o cliente.
+		lighting:FindFirstChildOfClass("Atmosphere"):Destroy()
+	end
+	if anterior and not rebuildYard then anterior:Destroy() end
+	local mapa = rebuildYard and anterior or Instance.new("Folder")
 	mapa.Name = "SteelWorld"
 	mapa.Parent = workspace
 	local data = referencias()
@@ -160,22 +169,10 @@ function World.build()
 		obj.Parent = pasta
 		return obj
 	end
-	local function disco(d,h,cf,cor,mat,eixo,solido)
-		return p(V(h,d,d),cf*(eixo or discoY),cor,mat,solido,"Cilindro",true)
-	end
-	local function barra(a,b,w,cor,mat)
-		return disco(w,(b-a).Magnitude,CFrame.lookAt((a+b)/2,b),cor,mat,discoZ)
-	end
 	local function foco(obj,cor,alcance,intensidade)
 		local led = Instance.new("PointLight")
 		led.Color,led.Range,led.Brightness = cor,alcance,intensidade
 		led.Parent = obj
-		return led
-	end
-	local function cone(obj,face,cor,angulo,alcance,intensidade)
-		local led = Instance.new("SpotLight")
-		led.Face,led.Angle,led.Range = face,angulo,alcance
-		led.Color,led.Brightness,led.Parent = cor,intensidade,obj
 		return led
 	end
 	local function placa(cf,w,h,txt,cor,fundo)
@@ -189,14 +186,6 @@ function World.build()
 		label.Font,label.TextScaled,label.TextColor3,label.Text = Enum.Font.GothamBlack,true,cor,txt
 		label.Parent = gui
 		return face
-	end
-	local function som(par,arquivo,volume,pitch,loop)
-		local s = Instance.new("Sound")
-		s.SoundId = "rbxasset://sounds/"..arquivo
-		s.RollOffMinDistance,s.RollOffMaxDistance = 5,65
-		s.Volume,s.PlaybackSpeed,s.Looped = volume,pitch,loop
-		s.Parent = par
-		return s
 	end
 	local function particula(obj,tex,cor,taxa,vida,v,ini,fim,opacidade)
 		local e = Instance.new("ParticleEmitter")
@@ -214,52 +203,6 @@ function World.build()
 		e.Rotation,e.RotSpeed = NumberRange.new(0,360), NumberRange.new(-50,50)
 		e.Parent = obj
 		return e
-	end
-	local function fumaca(obj,cor,d)
-		local e = particula(obj,"smoke_main.dds",cor,3,7,4,d,d*2.8,0.28)
-		-- Os cilindros têm eixo local X, orientado para cima.
-		e.EmissionDirection = Enum.NormalId.Right
-		e.Acceleration = V(0.8,0.2,0)
-		return e
-	end
-	local function pisca(obj,periodo,fase)
-		obj:SetAttribute("Pisca",periodo)
-		obj:SetAttribute("Fase",fase or 0)
-		return obj
-	end
-	-- Silhueta distante de guindaste portuário. Sem sombras e sem colisão.
-	local function silhueta(cf,altura,braco)
-		local antes = pasta
-		pasta = Instance.new("Folder")
-		pasta.Name,pasta.Parent = "Silhueta",antes
-		local cor = rgb(34,29,30)
-		grupo(cf,function()
-			for _,s in {-1,1} do
-				for _,t in {-1,1} do
-					p(V(1.2,altura,1.2),CF(s*3,altura/2,t*3),cor,ferro)
-				end
-			end
-			for i=0,math.floor(altura/8)-1 do
-				barra(V(-3,i*8,3.1),V(3,i*8+8,3.1),0.45,cor,ferro)
-				barra(V(3.1,i*8,-3),V(3.1,i*8+8,3),0.45,cor,ferro)
-			end
-			p(V(braco,2,2.4),CF(braco*0.3,altura+1,0),cor,ferro)
-			p(V(7,5,5),CF(-braco*0.16,altura+3.2,0),cor,ferro)
-			barra(V(0,altura+1,0),V(0,altura+10,0),0.7,cor,ferro)
-			barra(V(0,altura+10,0),V(braco*0.78,altura+1.6,0),0.25,cor,ferro)
-			barra(V(0,altura+10,0),V(-braco*0.2,altura+1.6,0),0.25,cor,ferro)
-			barra(V(braco*0.64,altura,0),V(braco*0.64,altura-16,0),0.2,cor,ferro)
-			-- Luz de balizamento piscando no topo (animada pelo cliente).
-			pisca(p(V(0.9,0.9,0.9),CF(0,altura+10.7,0),rgb(255,58,40),luz),1.7)
-		end)
-		for _,obj in pasta:GetChildren() do obj.CastShadow = false end
-		pasta = antes
-	end
-	-- Chanfros de segurança nos portais e bancadas.
-	local function faixas(cf,n)
-		for i=1,n do
-			p(V(0.46,0.75,0.07),cf*CF(i-(n+1)/2,0,0)*rot(0,0,-25),amarelo,tinta)
-		end
 	end
 	local function portal(cf,destino)
 		local cor = ({Yard=amarelo,Shop=ciano})[destino]
@@ -290,7 +233,11 @@ function World.build()
 
 	-- O ferro velho é independente dos galpões. Nós e portais continuam no mesmo registro.
 	zona("Yard",0)
-	require(script.Parent.Yard).build(pasta,data,portal,silhueta)
+	require(script.Parent.Yard).build(pasta,data,portal)
+	if rebuildYard then
+		for door in pairs(data.portals) do World.gate(door) end
+		return data
+	end
 	zona("Shop",600)
 	require(script.Parent.Oficina).build(pasta,data)
 	for door in pairs(data.portals) do World.gate(door) end

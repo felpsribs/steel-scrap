@@ -82,7 +82,7 @@ local function setup(o,small)
 		e.Acceleration=V(1.1,.31,.14)
 	elseif t=="Fire" then
 		light(o,amber,17,1.9)
-		local e=emitter(o,"fire_main.dds",9*rate,.92,3,2.63,.4,amber)
+		local e=emitter(o,"fire_main.dds",16*rate,1.09,3.6,3.1,.4,amber)
 		e.LightEmission=1
 		e.Rotation=NumberRange.new(-14,14)
 		emitter(o,"smoke_main.dds",rate*1.7,3,3,1,3.3,hex("716A62"))
@@ -94,7 +94,7 @@ local function setup(o,small)
 	elseif t=="Arc" then
 		o.anchor.CFrame=F()
 		light(o,blue,8,0)
-		o.spark=emitter(o,"fire_sparks_main.dds",0,.62,14,.85,.08,amber)
+		o.spark=emitter(o,"fire_sparks_main.dds",0,.69,14,1.12,.08,amber)
 		o.spark.LightEmission,o.spark.Acceleration,o.spark.SpreadAngle=1,V(0,-47,0),Vector2.new(69,69)
 		o.nodes,o.beams={},{}
 		local last=o.anchor
@@ -159,7 +159,7 @@ local function tickFX(o,now,small)
 	elseif t=="Shop" or t=="Arc" then
 		local shop=t=="Shop"
 		if now>=o.next then
-			o.next=now+rng:NextNumber(1.7,6)
+			o.next=now+rng:NextNumber(1.7,shop and 6 or 4)
 			o.untilTime=now+rng:NextNumber(.12,.26)
 			local amount=rng:NextInteger(4,small and 9 or 19)
 			if shop then
@@ -194,7 +194,7 @@ local function tickFX(o,now,small)
 			o.creak:Play()
 			o.next=now+rng:NextNumber(6,13)
 		elseif t=="Lamp" or t=="Crown" or t=="Live" or t=="Fault" then
-			local on=t=="Live" or rng:NextNumber()<(t=="Lamp" and .82 or .43)
+			local on=t=="Live" or rng:NextNumber()<(t=="Lamp" and .82 or t=="Crown" and .76 or .43)
 			p.Transparency=on and .05 or .84
 			o.light.Brightness=on and (t=="Lamp" and 1.5 or .62) or .03
 			if t=="Crown" then o.next=now+(on and .4 or rng:NextNumber(.6,1.4))
@@ -203,7 +203,31 @@ local function tickFX(o,now,small)
 		end
 	end
 end
+-- Ao parar de costas para o batente, a câmera pode estar dentro da parede.
+-- Reenquadra uma vez por aproximação, sem tomar o controle do personagem.
+local gate,framed
+local function returnGate(p)
+	if p.Name=="Portal_Yard" and p:IsA("BasePart") then gate=p end
+end
+local function frameGate(root)
+	if not gate or not gate.Parent or not root or (root.Position-gate.Position).Magnitude>11 then
+		framed=false
+		return
+	end
+	if framed or (root.Position-gate.Position).Magnitude>8.9 or root.AssemblyLinearVelocity.Magnitude>1 then return end
+	local cam=workspace.CurrentCamera
+	if not cam or cam.CameraType~=Enum.CameraType.Custom then return end
+	local focus=cam.Focus.Position
+	local localCam=gate.CFrame:PointToObjectSpace(cam.CFrame.Position)
+	if localCam.Z<.9 and (cam.CFrame.Position-focus).Magnitude>4 then
+		local offset=gate.CFrame:VectorToWorldSpace(V(-3,3.5,9))
+		cam.CFrame=CFrame.lookAt(focus+offset,focus)
+		framed=true
+	end
+end
 world:WaitForChild("Yard")
+world.DescendantAdded:Connect(returnGate)
+gate=world:FindFirstChild("Portal_Yard",true)
 world.DescendantAdded:Connect(watch)
 world.DescendantRemoving:Connect(function(p)
 	local o=catalog[p]
@@ -234,6 +258,7 @@ while world.Parent do
 		local char=player.Character
 		local root=char and char:FindFirstChild("HumanoidRootPart")
 		local pos=root and root.Position or V(0,-1000,0)
+		frameGate(root)
 		local here=pos.Magnitude<161
 		air.Position=pos+V(0,4,0)
 		dust.Enabled,haze.Enabled,dust.Rate=here,here and not small,small and 3 or 7

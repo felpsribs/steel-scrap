@@ -1,4 +1,4 @@
--- Exercita o place final, sem serviços de rede. Rodar depois de Gerar --mapa --modelos.
+-- Exercita o place final, sem serviços de rede. Rodar depois de Gerar --yard.
 local r,fs,luau=require("@lune/roblox"),require("@lune/fs"),require("@lune/luau")
 local game=r.deserializePlace(fs.readFile("Steel Scrap.rbxl"))
 local yard=game.Workspace.SteelWorld.Yard
@@ -14,10 +14,19 @@ local rng={
 	NextInteger=function(_,a,b) return math.random(a,b) end,
 }
 local nodes,heroes,fires,solids,fx={},0,0,{},{}
+local dies=luau.load(game.StarterPlayer.StarterPlayerScripts.Matrizes.Source)()
+local used,casts,triangles={},0,0
 for _,p in yard:GetDescendants() do
 	if p:GetAttribute("Champion") then heroes+=1 end
 	if p:IsA("BasePart") then
 		assert(p.Anchored and not p.CanTouch)
+		local id=p:GetAttribute("Molde")
+		if id then
+			assert(dies[id] and not p.CanCollide and not p.CanQuery and not p:IsDescendantOf(yard.Depositos),id)
+			used[id]=true
+			casts+=1
+			triangles+=#dies[id].f/4
+		end
 		local t=p:GetAttribute("YardFX")
 		if t then fx[t]=(fx[t] or 0)+1 end
 		if p.Name:match("^Node%d+$") then
@@ -30,6 +39,21 @@ for _,p in yard:GetDescendants() do
 		end
 	end
 end
+local countDies=0
+for name,m in dies do
+	countDies+=1
+	assert(used[name] and #m.v%3==0 and #m.f%4==0,name)
+	local function vertex(i)
+		local index=m.f[i]*3
+		return r.Vector3.new(m.v[index-2],m.v[index-1],m.v[index])
+	end
+	for i=1,#m.f,4 do
+		local a,b,c=vertex(i),vertex(i+1),vertex(i+2)
+		assert((b-a):Cross(c-a).Magnitude>0 and m.f[i+3]>=1 and m.f[i+3]<=5,name)
+	end
+end
+assert(casts>=150 and triangles<30000)
+print("PASS | Matrizes",countDies,"instâncias",casts,"triângulos",triangles)
 assert(heroes==5 and #nodes==20 and fx.Fire==4 and fx.Crown==1)
 for _,k in {"Arc","Drip","Steam","Wire","Sheet","Stack","Fault","Live","Lamp"} do assert(fx[k],k) end
 -- Grade de navegação conservadora. Dilata obstáculos para simular a largura do avatar.
@@ -66,6 +90,8 @@ for _,node in nodes do
 	local p=node.CFrame.Position
 	assert(seen[key(math.round(p.X),math.round(p.Z))],node.Name)
 end
+local approach=yard.Portal_Shop.CFrame*r.Vector3.new(0,0,5)
+assert(seen[key(math.round(approach.X),math.round(approach.Z))],"Entrada da oficina bloqueada")
 print("PASS | 5 campeões, 4 fogueiras, 20 depósitos acessíveis na grade, colisões e efeitos")
 -- Cobertura real dos dois anéis. Interseção de raio com as caixas orientadas
 -- do arquivo gravado, sem contar o céu nem a névoa como parte do relevo.
@@ -150,7 +176,7 @@ for _,a in ranges do
  assert(a.minX< -60 and a.maxX>60 and a.minZ< -60 and a.maxZ>60,"Distribuição limitada")
 end
 assert(outside>count*.55)
-print("PASS | Posições válidas",count,"fora dos quatro círculos de areia",outside,"todas as pilhas cruzaram o mapa")
+print("PASS | Posições válidas",count,"fora dos quatro veios",outside,"todas as pilhas cruzaram o mapa")
 
 -- Janelas independentes por volta. Não se aceita o relógio do cliente.
 local total=0

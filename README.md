@@ -2,6 +2,12 @@
 
 Abra **Steel Scrap.rbxl** no Roblox Studio e inicie com **F5**. Esta revisão da Etapa 5 Polimento usa a oficina real e mantém o escopo anterior à etapa 6. O kit inicial mantém Gancho, Martelo, Impulso, Arranque, Mira, Couraça e Dínamo comuns, 45 CR e a pá original.
 
+## Ferro Velho • Doca 09
+
+Ao entrar, siga os trilhos até o Quebra-Mar ajoelhado na mesa de desmonte. O ramal da direita leva ao pórtico ciano da Oficina. O Escafandro marca o corredor oeste, a prensa fica ao fundo e a Viúva está tombada a leste. Procure os lacres amarelos nos montes de sucata. A escavação, a bolsa e a entrega dos achados continuam sob controle do servidor.
+
+Veja as [capturas no Studio e os arquivos de modelagem](Arte/FerroVelho/README.md). A câmera do editor abre no pátio. As malhas de acabamento, o movimento e os efeitos de proximidade aparecem durante a partida.
+
 ## Arte da interface
 
 A interface combina aço grafite, rebites, sinalização âmbar e iluminação ciano. A abertura em etapas e a revelação de itens usam como referência a demonstração Aurora do [RoDesigner](https://rodesigner.com/). As chapas e partículas vêm do tema Works e dos atlas de efeitos do UiLook. Bangers identifica a marca, Oswald destaca as ações principais e Montserrat e Builder Sans organizam títulos e valores.
@@ -149,7 +155,7 @@ lune run Ferramentas/Gerar
 ./Ferramentas/Validar.ps1
 ```
 
-O gerador usa o place incluído como base para preservar o cenário. A opção --check confere o conteúdo sem escrever. O fluxo .github/workflows/validar.yml repete a validação no GitHub Actions. A execução local está em Resultados.txt.
+O gerador usa o place incluído como base para preservar o cenário. A opção `--check` confere o conteúdo sem escrever. Para reconstruir a geometria após alterar `Yard.luau`, use `lune run Ferramentas/Gerar --yard`. Essa opção substitui toda a pasta `Workspace.SteelWorld.Yard`, inclusive alterações manuais, e restaura a luz e a câmera da prévia. O fluxo .github/workflows/validar.yml repete a validação no GitHub Actions. A execução local está em Resultados.txt.
 
 ## Opções para decisão futura
 

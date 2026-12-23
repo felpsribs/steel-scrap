@@ -43,9 +43,28 @@ for _,label in shop:GetDescendants() do
 end
 -- Usa a mesma geometria tanto na compilação do mapa como na construção em tempo de execução.
 local env=table.clone(r)
-env.game={GetService=function() return g.Lighting end}
-env.Random={new=function() return {} end}
+env.game,env.workspace,env.script=g,g.Workspace,g.ServerScriptService.World
+env.Random={new=function(seed)
+	math.randomseed(seed)
+	return {
+		NextNumber=function(_,a,b) return a+math.random()*(b-a) end,
+		NextInteger=function(_,a,b) return math.random(a,b) end,
+	}
+end}
+env.require=function(module)
+	local path="src/ServerScriptService/"..module.Name..".luau"
+	return luau.load(fs.readFile(path),{environment=env,debugName=path})()
+end
 local world=luau.load(fs.readFile("src/ServerScriptService/World.luau"),{environment=env})()
+if require("@lune/process").args[1]=="--yard" then
+	local refs=world.build(true)
+	assert(#refs.nodes==20 and next(refs.portals))
+	-- No Lune, a propriedade legada Font não converte o enum para FontFace.
+	local face=shop:FindFirstChildWhichIsA("TextLabel",true).FontFace
+	for _,label in g.Workspace.SteelWorld.Yard:GetDescendants() do
+		if label:IsA("TextLabel") then label.FontFace=face end
+	end
+end
 for _,name in {"Portal_Shop","Portal_Yard"} do
 	local door=assert(g.Workspace.SteelWorld:FindFirstChild(name,true))
 	if not verify then world.gate(door) end
