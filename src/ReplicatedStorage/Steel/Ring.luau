@@ -25,11 +25,12 @@ function Ring.intent(x,z)
 	return v.Magnitude>1 and v.Unit or v
 end
 
-function Ring.speed(stats,action)
+-- slow é o fator do núcleo criogênico (nil ou false sem efeito).
+function Ring.speed(stats,action,slow)
 	local scale=action=="Block" and R.guardSpeed or (C.Moves[action] and C.Moves[action].contact and R.punchSpeed or 1)
 	if action=="Broken" or action=="Exhausted" or action=="Stunned" then scale=.1 end
 	if action=="Dodge" then scale=.22 end
-	return stats.speed*R.speed*scale
+	return stats.speed*R.speed*scale*(slow or 1)
 end
 
 -- Distância integrada da esquiva e do pequeno avanço do soco. Usada

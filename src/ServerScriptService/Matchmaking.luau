@@ -69,14 +69,14 @@ local function reserve(p,t,other)
   match.code,match.id=code,privateId
  end
  local a,b=t.entry.uid,other.value.uid
- rooms:SetAsync(match.id,{a=a,b=b},P.transfer)
+ rooms:SetAsync(match.id,{a=a,b=b,mode=t.entry.mode},P.transfer)
  if not change(other.key,id,match) then change(t.key,id,nil) return end
  change(t.key,id,match)
 end
 local function transfer(p,t,match)
  if not current(p,t) or t.moving then return end
  t.moving=true
- Q.send(p,"Battle",{kind="Queue",transfer=true})
+ Q.send(p,"Battle",{kind="Queue",transfer=true,mode=t.mode})
  local options=Instance.new("TeleportOptions")
  if match.code then options.ReservedServerAccessCode=match.code else options.ReservedServerId=match.id end
  -- Nenhuma referência à reserva ou ao perfil é enviada por RemoteEvent.
@@ -106,8 +106,9 @@ local function poll(p,t)
  end
  if best and current(p,t) then reserve(p,t,best) end
 end
-function Q.enqueue(p,t,d)
- t.entry=L.ticket(p,d,os.time())
+function Q.enqueue(p,t,d,mode)
+ t.mode=mode or t.mode or "Ranked"
+ t.entry=L.ticket(p,d,os.time(),t.mode)
  pending[p]=t
  if studio then
   task.spawn(function()
@@ -161,11 +162,14 @@ function Q.arrive(p,d)
  local ok,room=pcall(function() stores() return rooms:GetAsync(game.PrivateServerId) end)
  if not current(p,t) then return end
  if not ok or not room or room.used or (room.a~=p.UserId and room.b~=p.UserId) then abort() return end
+ -- O modo vem da sala reservada no servidor, nunca do cliente.
+ t.mode=room.mode or "Ranked"
+ t.entry.mode=t.mode
  arrivals[p]=true
  for q in pairs(arrivals) do
   local u=pending[q]
   if q==p or not u or q.UserId==p.UserId or (q.UserId~=room.a and q.UserId~=room.b) then continue end
-  if math.abs(t.entry.gear-u.entry.gear)>P.gearGap or math.abs(t.entry.elo-u.entry.elo)>P.maxGap then abort() return end
+  if t.mode=="Ranked" and (math.abs(t.entry.gear-u.entry.gear)>P.gearGap or math.abs(t.entry.elo-u.entry.elo)>P.maxGap) then abort() return end
   local nonce=guid()
   local consumed,res=pcall(function()
    return rooms:UpdateAsync(game.PrivateServerId,function(v)

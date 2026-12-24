@@ -11,7 +11,7 @@ local mid=Vector2.new(.5,.5)
 local E={}
 local active,previous
 function E.detect(before,after)
-	if not before or not after or before.robot~=after.robot then return end
+	if not before or not after or before.demo~=after.demo or before.gen~=after.gen or before.robot~=after.robot then return end
 	if C.tier(after)>C.tier(before) then
 		local level=C.tier(after)
 		return {level=level,name=C.Tools[level].name,tag="PÁ EQUIPADA",color=W.hot}
@@ -52,7 +52,7 @@ function E.clear()
 end
 local function model(parent,reward,d)
 	if not reward.key then
-		local icon=W.icon(parent,8+reward.level,146,60,188)
+		local icon=W.tool(parent,reward.level,146,60,188)
 		return function(t) icon.Rotation=22*(1-t)^2 end
 	end
 	local spec=C.fighter(d).spec

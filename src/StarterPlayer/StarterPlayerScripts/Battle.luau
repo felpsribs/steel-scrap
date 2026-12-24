@@ -115,6 +115,19 @@ local function ambiance(active)
 	if ok and type(A) == "table" and A.luta then pcall(A.luta, active) end
 end
 
+local function scenery(theme)
+	local mod = script.Parent:FindFirstChild("Ambiente")
+	if not mod then return end
+	local ok, A = pcall(require, mod)
+	if ok and type(A) == "table" and A.theme then pcall(A.theme, theme) end
+end
+
+-- Núcleo de cada lutador. Pacotes antigos, sem núcleo, usam o Dínamo.
+local function coreOf(s,i)
+	local c = s.info[i].core
+	return Config.Cores[c and c.id] or Config.Cores.Base
+end
+
 -- Avatares somem localmente durante a luta para não cobrir o ringue.
 local function hideAvatars(s)
 	s.avatars = s.avatars or {}
@@ -162,7 +175,7 @@ local function close()
 	if not s then return end
 	session = nil
 	teardown(s)
-	if s.bots then ambiance(false) end
+	if s.bots then ambiance(false) scenery(nil) end
 	if controls then controls:Enable() end
 	Prompts.Enabled = s.prompts
 	setActive(false,s.chapter)
@@ -216,7 +229,8 @@ local function askExit(s)
 	s.resetInput()
 	local bg, card = modal(s, "DUELO", "ABANDONAR?", red)
 	s.confirm = bg
-	label(card, s.pvp and "Abandonar conta como derrota e tira pontos do seu rank." or "A luta continua. Se sair agora, você perde o prêmio.", U(0.08, 0, 0.40, 0),
+	label(card, s.pvp and s.mode~="Ranked" and "Este duelo não vale pontos. Se sair agora, a vitória fica com o rival."
+		or s.pvp and "Abandonar conta como derrota e tira pontos do seu rank." or "A luta continua. Se sair agora, você perde o prêmio.", U(0.08, 0, 0.40, 0),
 		U(0.84, 0, 0.19, 0), bold, 15, dim).TextWrapped = true
 	button(card, Input.GamepadEnabled and "SAIR [A]" or "SAIR", U(0.07, 0, 0.71, 0), U(0.37, 0, 0.17, 0), steel, leave)
 	button(card, Input.GamepadEnabled and "VOLTAR [B]" or "VOLTAR À LUTA", U(0.47, 0, 0.71, 0), U(0.46, 0, 0.17, 0), amber, function()
@@ -695,9 +709,10 @@ local function impact(s,effect)
 	local power=result=="Ultimate" or effect.finale
 	local kind=power and "Special" or guard and "Block" or effect.heavy and "Right" or "Left"
 	local feel=FEEL[kind]
-	local color=power and cyan or (guard or effect.flurry) and violet or gold
+	local core=coreOf(s,3-index)
+	local color=(power or effect.core) and C(core.color) or (guard or effect.flurry) and violet or gold
 	if result=="Break" then notice(s,index,"GUARDA QUEBRADA!",violet)
-	elseif result=="Ultimate" then notice(s,3-index,"SUPREMA!",cyan)
+	elseif result=="Ultimate" then notice(s,3-index,core.ultimate,color)
 	elseif effect.counter then notice(s,3-index,"CONTRA-ATAQUE!",C("FF483B")) end
 	local point=contact(s,index,effect.hand)
 	local clock=os.clock()
@@ -800,6 +815,9 @@ local function update(s,data)
 		end
 		animate(board.energy,.08,{Size=U(f.energy/stats.energy,0,1,0)})
 		drawShield(board.shield,f)
+		-- Só anuncia quando o efeito começa. O contorno do robô mostra o restante.
+		if old and f.burn and not old.burn then notice(s,i,"QUEIMANDO!",C("FF6A2B")) end
+		if old and f.slow and not old.slow then notice(s,i,"CONGELANDO!",C("9FE8FF")) end
 		if not old or old.start~=f.start or old.action~=f.action then
 			if f.action=="Exhausted" then notice(s,i,"VIGOR QUEIMADO!",cyan)
 			elseif f.action=="Dodge" then
@@ -840,7 +858,7 @@ local function position(s,data,dt,t,clock)
 	local previous=table.clone(s.pos)
 	for _,i in {other,mine} do
 		local f=i==1 and data.a or data.b
-		local speed=Ring.speed(s.info[i].stats,f.action)
+		local speed=Ring.speed(s.info[i].stats,f.action,f.slow and t<f.slowUntil and f.slow)
 		local target=f.pos
 		if data.phase=="End" and f.hp<=0 then
 			-- Recolhe o corpo do limite das cordas durante a queda.
@@ -928,7 +946,7 @@ local function render(s, dt)
 		s.stick.Visible,s.touch.Visible=s.pad.Visible,s.pad.Visible
 	end
 	CombatHUD.recovery(s,data,t,sound)
-	if s.display and s.display.Parent then s.display.Text=movie and "SUPREMA!" or s.score.Text end
+	if s.display and s.display.Parent then s.display.Text=movie and coreOf(s,data.movie).ultimate or s.score.Text end
 	local word=""
 	local beat=elapsed
 	if data.phase=="Count" then
@@ -1002,8 +1020,9 @@ local function render(s, dt)
 		glow.Enabled=true
 		glow.FillTransparency=flash and .54 or action=="Dodge" and .68 or (wind or aura) and .79 or 1
 		glow.FillColor=flash and s.flashColor[i] or wind and C("FF102A") or aura and violet or cyan
-		glow.OutlineTransparency=(flash or aura or wind) and .18 or .68
-		glow.OutlineColor=aura and cyan or flash and glow.FillColor or i==s.side and cyan or C("FF5861")
+		local tint=aura and C(coreOf(s,i).color) or f.burn and C("FF6A2B") or f.slow and C("9FE8FF")
+		glow.OutlineTransparency=(flash or aura or wind or tint) and .18 or .68
+		glow.OutlineColor=tint or flash and glow.FillColor or i==s.side and cyan or C("FF5861")
 	end
 	-- Avatares que surgirem no meio da luta também ficam ocultos.
 	if clockNow - (s.avatarCheck or 0) > 1 then
@@ -1039,6 +1058,7 @@ local function start(packet)
 	local s = open()
 	s.match,s.watching=packet.match,packet.watching
 	s.info, s.side, s.pvp = { packet.a, packet.b }, packet.side, packet.pvp
+	s.mode = packet.mode or (packet.pvp and "Ranked" or "Campaign")
 	s.lado = { packet.side == 1 and -1 or 1, packet.side == 1 and 1 or -1 }
 	s.pos={Ring.origin(1),Ring.origin(2)}
 	s.gait={{phase=0,weight=0,dir=Vector3.zero,continuous=true},{phase=0,weight=0,dir=Vector3.zero,continuous=true}}
@@ -1081,6 +1101,7 @@ local function start(packet)
 	effects(s)
 	hideAvatars(s)
 	ambiance(true)
+	scenery(packet.theme)
 	drawCinema(s)
 	drawHUD(s)
 	drawIntro(s)
@@ -1088,14 +1109,55 @@ local function start(packet)
 	s.render = Run.RenderStepped:Connect(function(dt) render(s, dt) end)
 end
 
+-- Convite de duelo direto. Fica no alto da tela, fora do caminho dos controles.
+local invite
+local function dismiss()
+	if invite then invite:Destroy() end
+	invite=nil
+end
+local function offer(packet)
+	dismiss()
+	local width=gui.AbsoluteSize.X
+	local box=W.frame(gui,0,0,440,132,W.ink,9)
+	invite=box
+	box.Name="Convite"
+	box.AnchorPoint=Vector2.new(.5,0)
+	box.Position=U(.5,0,0,66)
+	box.ZIndex=20
+	W.make("UIScale",box,{Scale=math.clamp((width-20)/440,.7,1)})
+	W.plate(box,W.hot)
+	W.label(box,packet.name.." desafiou você!",14,8,412,30,22,W.paper,W.black,true)
+	local left=W.label(box,"Duelo amistoso, sem pontos.",14,38,412,22,16,W.dim,W.bold,true)
+	local function answer(action)
+		if invite~=box then return end
+		dismiss()
+		remote:FireServer("Fight",action,packet.from)
+	end
+	W.button(box,"RECUSAR",14,68,200,56,W.steel,function() answer("Decline") end).Name="Recusar"
+	W.button(box,"ACEITAR",226,68,200,56,W.hot,function() answer("Accept") end).Name="Aceitar"
+	task.spawn(function()
+		while invite==box and box.Parent do
+			local remaining=math.ceil(packet.untilAt-now())
+			if remaining<=0 then dismiss() return end
+			left.Text="Duelo amistoso, sem pontos.   "..remaining.." s"
+			task.wait(.5)
+		end
+	end)
+end
+
 function Battle.receive(packet)
 	local s = session
+	if packet.kind == "Invite" then
+		if not s then offer(packet) end
+		return
+	end
+	if packet.kind == "Start" or packet.kind == "Queue" then dismiss() end
 	if packet.kind == "Exit" then
 		close()
 	elseif packet.kind == "Queue" then
 		s = open()
 		s.transfer=packet.transfer
-		local _, card = modal(s, "PVP    /    1 × 1", packet.transfer and "ENTRANDO NA ARENA" or "BUSCANDO DUELO", aqua)
+		local _, card = modal(s, packet.mode=="Casual" and "CASUAL    /    SEM PONTOS" or "PVP    /    1 × 1", packet.transfer and "ENTRANDO NA ARENA" or "BUSCANDO DUELO", aqua)
 		local track=panel(card,U(.12,0,.44,0),U(.76,0,0,6),steel,3)
 		local scan=panel(track,U(),U(.26,0,1,0),aqua,3)
 		Tween:Create(scan,TweenInfo.new(.72,Enum.EasingStyle.Sine,Enum.EasingDirection.InOut,-1,true),

@@ -325,7 +325,7 @@ local function options(panel,d,w,refresh,compact)
 			local hit,skill=C.move(draft,hand),C.move(draft,hand.."Skill")
 			desc=string.format("%d → %d de dano  •  %d EN  •  %.1f studs  •  %.2f s\n%s  /  %d EN",C.damage(d,hand),C.damage(draft,hand),hit.cost,hit.reach,C.duration(C.stats(draft),hit),skill.name,skill.cost)
 		else
-			desc=item and string.format("Defesa %+d p.p.    /    Velocidade %+d",item.armor,item.speed) or "Suspensão original"
+			desc=item and (item.effect or string.format("Defesa %+d p.p.    /    Velocidade %+d",item.armor,item.speed)) or (kind=="Leg" and "Suspensão original" or kind=="Core" and "Dínamo original. Suprema de dano puro." or "Peça original, sem bônus nem perda.")
 		end
 		L(panel,desc,0,y,w,43,16,ice,bold).TextWrapped=true
 		y+=53

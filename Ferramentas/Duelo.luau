@@ -10,7 +10,7 @@ local function signal(cls,event)
 		return {Connect=function(_,fn) bindings[o:GetDebugId()..event]=fn return {Disconnect=function() end} end}
 	end)
 end
-for _,name in {"Activated","MouseEnter","MouseLeave","InputBegan","InputEnded"} do signal("TextButton",name) end
+for _,name in {"Activated","MouseEnter","MouseLeave","InputBegan","InputEnded","SelectionGained","SelectionLost","MouseButton1Down","MouseButton1Up"} do signal("TextButton",name) end
 signal("Frame","InputBegan")
 env.Instance={new=function(name)
 	local obj=r.Instance.new(name)
@@ -444,3 +444,73 @@ end
 B.receive({kind="Exit"})
 print("PASS | Toque curto e longo para os dois braços sem botões de habilidade")
 print("PASS | Battle, cancelamento, legendas, bloqueio de comandos, golpe e restauração da câmera")
+
+-- Convite direto e telas de liga, PvP e desafio em um celular de 800 × 360.
+gui.AbsoluteSize=r.Vector2.new(800,360)
+env.task.spawn=function(f) coroutine.wrap(f)() end
+env.task.wait=coroutine.yield
+local answered
+local old=remote.FireServer
+remote.FireServer=function(_,...) answered=table.concat({...},"/") end
+B.receive({kind="Invite",from=77,name="Ana",untilAt=time+20})
+local pop=assert(gui:FindFirstChild("Convite"))
+assert(text("Ana desafiou você!"))
+activate(pop:FindFirstChild("Aceitar",true))
+assert(answered=="Fight/Accept/77" and not gui:FindFirstChild("Convite"))
+B.receive({kind="Invite",from=78,name="Beto",untilAt=time+20})
+activate(gui:FindFirstChild("Recusar",true))
+assert(answered=="Fight/Decline/78" and not gui:FindFirstChild("Convite"))
+B.receive({kind="Invite",from=79,name="Caio",untilAt=time-1})
+assert(not gui:FindFirstChild("Convite"),"Convite vencido não fica na tela")
+remote.FireServer=old
+
+steel.Expansao="Expansao"
+local common=table.clone(r)
+common.script={Parent={Config="Config"}}
+common.require=function() return C end
+modules.Expansao=luau.load(fs.readFile("src/ReplicatedStorage/Steel/Expansao.luau"),{environment=common})()
+env.game.GuiService={}
+input.GamepadEnabled=false
+local Duels=load("Duels")
+local screen=r.Instance.new("Frame")
+screen.Size=r.UDim2.fromOffset(800,360)
+screen.AbsoluteSize=r.Vector2.new(800,360)
+local starter=C.starter("Rebite")
+local profile=table.clone(starter)
+for k,v in {name=1,elo=1340,pvpWins=3,pvpLosses=2,campaignWins=5,campaignLosses=1,xp=0,regions={},garage={},credits=0,scrap={0,0,0,0,0},firsts={true,true,true,true,true}} do profile[k]=v end
+local sent
+local function show(page,chapter) Duels.show(screen,profile,function(...) sent=table.concat({...},"/") end,function() end,page,nil,chapter) end
+local function get(name) return screen:FindFirstChild(name,true) end
+local function touchable(name)
+ local b=assert(get(name),name)
+ assert(b.Size.Y.Offset*.815>=44 and b.Size.X.Offset*.815>=44,name)
+ return b
+end
+local function has(pattern)
+ for _,o in screen:GetDescendants() do if o:IsA("TextLabel") and o.Text:find(pattern) then return true end end
+end
+show("Home")
+assert(not get("Chefe"))
+profile.boss={hp=450,max=900,untilAt=0}
+show("Home")
+assert(has("50%%"))
+activate(touchable("Chefe"))
+assert(sent=="Fight/Boss")
+show("Campaign")
+assert(touchable("Capitulo6") and touchable("LigaAnterior") and touchable("LigaSeguinte") and not get("Lutar") and has("nível 26"))
+activate(get("LigaAnterior"))
+assert(get("Capitulo5") and not get("Capitulo6") and get("Lutar") and has("LIGA DE SUCATA") and not get("LigaAnterior"))
+activate(get("Lutar"))
+assert(sent=="Fight/Campaign/5")
+show("Campaign",31)
+assert(touchable("Capitulo31") and not get("LigaSeguinte") and not get("Lutar"))
+show("PvP")
+assert(has("Ouro") and has("160 pontos até Platina") and has("Não vale pontos"))
+activate(touchable("Casual"))
+assert(sent=="Fight/PvP/Casual")
+env.game.Players.GetPlayers=function() return {player,{UserId=9,DisplayName="Dora"}} end
+activate(touchable("Desafio"))
+activate(touchable("Desafiar9"))
+assert(sent=="Fight/Invite/9" and has("Dora"))
+Duels.clear()
+print("PASS | Convite aceito, recusado e vencido; ligas, chefe, casual e desafio com toque de 44 px em 800 × 360")

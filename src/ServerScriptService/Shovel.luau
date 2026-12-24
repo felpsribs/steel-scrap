@@ -2,6 +2,9 @@
 local C=require(game.ReplicatedStorage.Steel.Config)
 local Tween=game:GetService("TweenService")
 local S={}
+-- Todas as regiões de mineração do circuito usam a ferramenta física.
+local mines={}
+for _,l in C.Circuit do mines[l.region]=true end
 local base=CFrame.new(0,0.32,0)*CFrame.Angles(-0.45,0,0)
 function S.equip(player,data,zone)
 	local char=player.Character
@@ -13,7 +16,7 @@ function S.equip(player,data,zone)
 		end
 	end
 	local hum=char:FindFirstChildOfClass("Humanoid")
-	if not hum or hum.Health<=0 or zone~="Yard" then return end
+	if not hum or hum.Health<=0 or not mines[zone] then return end
 	local tier=C.tier(data)
 	local spec=C.Tools[tier]
 	local item=Instance.new("Tool")
@@ -56,7 +59,31 @@ function S.equip(player,data,zone)
 	end
 	bar("Lâmina",0,-1.91,0,1.02,.89,.13,spec.color,finish)
 	bar("Nervura",0,-1.65,-.09,.18,.98,.1,metal)
-	local blade=bar("Gume",0,-2.39,0,.9,.13,.14,tier==5 and spec.color or metal,tier==5 and Enum.Material.Neon or nil)
+	local blade=bar("Gume",0,-2.39,0,.9,.13,.14,tier>=5 and spec.color or metal,tier>=5 and Enum.Material.Neon or nil)
+	-- Ferramentas da expansão: silhueta provisória, montada só com peças simples.
+	local neon=Enum.Material.Neon
+	if tier==6 then
+		for i=0,2 do bar("Bobina",0,-.45+i*.34,0,.34,.12,.34,i==1 and spec.color or dark,i==1 and neon or nil) end
+	elseif tier==7 then
+		for _,side in ipairs({1,-1}) do
+			bar("Cilindro",side*.27,-.55,0,.2,1.35,.2,dark)
+			bar("Haste",side*.27,-1.35,0,.1,.6,.1,metal)
+		end
+		bar("Garra",0,-2.52,.12,1.16,.2,.3,spec.color)
+	elseif tier==8 then
+		for _,side in ipairs({1,-1}) do
+			bar("Polo",side*.52,-2.3,0,.24,.72,.3,side==1 and Color3.fromRGB(214,60,66) or Color3.fromRGB(66,120,224))
+			bar("Contato",side*.52,-2.72,0,.24,.14,.3,metal)
+		end
+		bar("Ímã",0,-1.3,0,.86,.26,.34,spec.color,neon)
+	elseif tier==9 then
+		bar("Emissor",0,-1.05,0,.5,.3,.36,dark)
+		bar("Feixe",0,-2.2,0,.62,1.25,.06,spec.color,neon)
+	elseif tier==10 then
+		bar("Anel",0,-1.25,0,1.24,.12,.5,spec.color,neon)
+		bar("Anel",0,-2.62,0,1,.1,.42,spec.color,neon)
+		bar("Singularidade",0,-1.95,-.16,.44,.44,.3,Color3.fromRGB(24,12,36),neon,45)
+	end
 	-- A trilha dura somente durante a pancada. Não fica desenhando no mapa ao andar.
 	local a,b=Instance.new("Attachment"),Instance.new("Attachment")
 	a.Position,b.Position=Vector3.new(-.44,0,0),Vector3.new(.44,0,0)

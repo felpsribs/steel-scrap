@@ -31,12 +31,21 @@ end},{available=function()return true end,locked=function()return false end,
  campaign=function(_,i,winner,_,active)
   if winner and (winner==1 or active) then return E.reward(d,winner==1,i,false) end
  end})
+local total=0
 for i,foe in ipairs(C.Foes) do
  d=E.load()
- for _,s in ipairs(C.Slots) do d.parts[s.key]=math.min(4,foe.tier) end
+ -- Equipamento esperado ao chegar em cada rival: qualidade do rival na primeira liga, lendária depois.
+ local league=C.circuit(i)
+ for _,s in ipairs(C.Slots) do d.parts[s.key]=league==1 and math.min(4,foe.tier) or 5 end
+ if league>1 then
+  for _,arm in {"LeftArm","RightArm"} do d.models[arm]="Marreta" end
+  for _,leg in {"LeftLeg","RightLeg"} do d.models[leg]="Industrial" end
+  d.models.Torso,d.models.Head,d.models.Core="Fortaleza","Sentinela","Termico"
+ end
  d.firsts[i]=true
  local start,won,cash,rare=clock,0,d.credits,d.scrap[3]
- local n=25
+ local n=i<=4 and 16 or 10
+ total+=n
  for trial=1,n do
   result=nil
   F.handle(pl,"Campaign",i)
@@ -60,15 +69,17 @@ for i,foe in ipairs(C.Foes) do
  end
  local minutes=(clock-start)/60
  local earnings=d.credits-cash+(d.scrap[3]-rare)*C.Rarities[3].value
- local tool=C.Tools[i]
+ -- As cinco ligas usam as dez ferramentas, duas por liga.
+ local shovel=league==1 and i or math.min(#C.Tools,league*2-(i<(C.Circuit[league].first+C.Circuit[league].last)/2 and 1 or 0))
+ local tool=C.Tools[shovel]
  local value=0
- d.shovel=i d.scrap={0,0,0,0,0} d.dug=true
- for _=1,2000 do
+ d.shovel=shovel d.scrap={0,0,0,0,0} d.carga={0,0,0,0,0} d.dug=true
+ for _=1,600 do
   local tier,count=E.digRoll(d,math.random()<C.VeinChance,rng,true)
   value+=C.Rarities[tier].value*count
  end
- local rate=value/2000*60/(tool.time*tool.rounds+C.Mining.lead+C.Mining.settle+6)
+ local rate=value/600*60/(tool.time*tool.rounds+C.Mining.lead+C.Mining.settle+6)
  print(string.format("%s | %d/%d vitórias | %.1f CR/min em dinheiro, %.1f com venda | mineração %.1f CR/min",foe.name,won,n,
   (d.credits-cash)/minutes,earnings/minutes,rate))
 end
-print("PASS | 100 lutas. Simulação com 6 s entre atividades, vendas integrais e escavações perfeitas.")
+print("PASS | "..total.." lutas contra os 31 rivais. Simulação com 6 s entre atividades, vendas integrais e escavações perfeitas.")

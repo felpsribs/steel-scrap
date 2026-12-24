@@ -62,7 +62,7 @@ end
 local function recipe(d,entry,id)
 	local key=entry.key
 	local spec=C.fighter(d).spec
-	local title,desc,price,materials,has,ready,tag
+	local title,desc,price,materials,has,ready,tag,extra,lock
 	if type(id)=="string" then
 		local item=C.Models[id]
 		spec.models[key]=id
@@ -70,11 +70,13 @@ local function recipe(d,entry,id)
 		desc=item.effect or string.format("Defesa %+d p.p.   •   Velocidade %+d por perna.",item.armor,item.speed)
 		price,materials=item.price,item.materials
 		has,ready=C.owns(d,key,id),C.missing(d,item)==""
-		tag=item.skill and item.skill.name or "Suspensão"
+		tag=item.skill and item.skill.name or item.kind=="Leg" and "Suspensão" or C.Slots[table.find({"Head","Torso","_","_","_","_","Core"},item.kind)].name
+		extra=item.extra
+		lock=item.league and not C.champion(d,item.league) and C.Circuit[item.league].belt or nil
 	else
 		local plan=id==0 and C.Recipe or C.Plans[id]
 		price,materials=plan.price,{plan.cost}
-		ready=C.count(d)>=plan.cost and d.credits>=price
+		ready=C.count(d)>=plan.cost and d.credits>=C.price(d,price)
 		tag=entry.model
 		local equipped=C.Models[spec.models[key]]
 		if equipped then tag=equipped.name end
@@ -95,7 +97,7 @@ local function recipe(d,entry,id)
 			ready=ready and total>0
 		end
 	end
-	return spec,title,tag,desc,price,materials,has,ready
+	return spec,title,tag,desc,price,materials,has,ready,extra,lock
 end
 function Forge.draw(gui,d,send,refresh)
 	Forge.clear()
@@ -123,7 +125,7 @@ function Forge.draw(gui,d,send,refresh)
 	local heading=C.Robots[d.robot or "Rebite"].name
 	local space=R.stock(strip,d,width,small,detail~=nil,heading)
 	if detail~=nil then
-		local spec,title,tag,desc,price,mats,has,ready=recipe(d,entry,detail)
+		local spec,title,tag,desc,price,mats,has,ready,extra,lock=recipe(d,entry,detail)
 		local wide=w>h*1.12 or h<590
 		local paneW=wide and math.min(405,math.max(228,width*.4)) or width
 		local paneH=wide and math.min(404,h-93) or 336
@@ -145,11 +147,11 @@ function Forge.draw(gui,d,send,refresh)
 		L(p,space>16 and tag or entry.name.."  •  "..tag,16,10,paneW-32,24,17,W.ice,W.code)
 		L(p,title,16,34,paneW-32,36,27,paper,W.black)
 		L(p,desc,16,72,paneW-32,49,17,dim,W.bold).TextWrapped=true
-		local rows=R.requirements(d,price,mats,quality)
+		local rows=R.requirements(d,price,mats,quality,extra)
 		local use=quality and not has and C.count(d)>=mats[1] and C.scrapUse(d,mats[1]) or nil
 		R.detail(p,rows,paneW,paneH,use)
 		local enabled=ready and not has
-		local txt=R.action(rows,has,ready,detail)
+		local txt=R.action(rows,has,ready,detail,lock)
 		button(p,"AcaoPeca",txt,15,paneH-61,paneW-30,47,enabled and gold or ink,function()
 			if enabled then send(quality and "Craft" or "ForgeModel",slot,detail) end
 		end,enabled and ink or dim)
@@ -209,7 +211,7 @@ function Forge.draw(gui,d,send,refresh)
 	local visible=math.min(count,#ids-first+1)
 	for j=0,visible-1 do
 		local id=ids[first+j]
-		local spec,title,tag,desc,price,mats,has,ready=recipe(d,entry,id)
+		local spec,title,tag,desc,price,mats,has,ready,extra,lock=recipe(d,entry,id)
 		local card=F(strip,(width-visible*(cw+14)+14)/2+j*(cw+14),rowY+inset,cw,ch,plate,10)
 		card.Name="Cartao"..id
 		local rarity=type(id)=="number" and id>0 and C.Rarities[id]
@@ -230,7 +232,7 @@ function Forge.draw(gui,d,send,refresh)
 		local badge=F(inspect,artWidth-58,6,35,32,ink,8)
 		W.line(badge,W.ice)
 		L(badge,"+",4,4,27,24,24,W.ice,W.code,true)
-		local rows=R.requirements(d,price,mats,quality)
+		local rows=R.requirements(d,price,mats,quality,extra)
 		local bx,by,bw,bh=11,ch-55,cw-22,45
 		if compact then
 			-- Em paisagem, uma ficha por página mantém a prévia grande e os custos visíveis.
@@ -249,7 +251,7 @@ function Forge.draw(gui,d,send,refresh)
 			R.card(card,rows,cw,ch)
 		end
 		local enabled=ready and not has
-		local txt=R.action(rows,has,ready,id)
+		local txt=R.action(rows,has,ready,id,lock)
 		local btn=button(card,"Receita"..id,txt,bx,by,bw,bh,enabled and gold or ink,function()
 			if enabled then send(quality and "Craft" or "ForgeModel",slot,id) end
 		end,enabled and ink or (has and W.ice or dim))

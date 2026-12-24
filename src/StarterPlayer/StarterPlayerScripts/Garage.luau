@@ -55,8 +55,8 @@ local function action(parent,id,txt,x,y,w,h,color,fn,enabled)
 end
 local function materials(list,d,w,send,x,y)
 	local parent=F(list,x,y,w,36)
-	L(parent,"MATERIAIS",0,0,w-160,32,23,paper,black)
-	local used,cap=C.count(d),C.Tools[C.tier(d)].cap
+	L(parent,"ESTOQUE",0,0,w-160,32,23,paper,black)
+	local used,cap=C.load(d),C.capacity(d)
 	local barW=math.min(135,w-254)
 	R.icon(parent,6,w-barW-113,3,26)
 	L(parent,used.." / "..cap,w-barW-82,0,78,32,16,paper,code).Name="Capacidade"
@@ -74,7 +74,7 @@ local function materials(list,d,w,send,x,y)
 		W.screenPrint(well,2,2,51,51,r.color,.45,true)
 		if n>0 and i>=3 then fx.live(well,r.color) end
 		R.icon(row,i,7,6,53)
-		local value=n*r.value
+		local value=C.sale(d,i,n)
 		local width=math.clamp(w*.36,108,165)
 		local qty=w-width-70
 		L(row,r.item,68,6,qty-72,27,19,r.color,bold)
@@ -91,11 +91,11 @@ local function toolCard(parent,tool,tier,y,w,title)
 	W.shade(card,paper,Color3.fromHex("8DA7D3"),15)
 	W.screenPrint(card,5,4,w-10,91,W.blue,.38)
 	fx.scope(F(card,3,3,93,93),89,color)
-	I(card,8+tier,5,3,88,tool.color)
+	W.tool(card,tier,5,3,88,tool.color)
 	L(card,title,102,7,w-115,20,16,color,code)
 	L(card,tool.name,102,29,w-115,30,23,paper,black)
 	local arc=math.round(360*tool.window/tool.time)
-	local stats=tool.cap.." SC  •  "..tool.rounds..(tool.rounds==1 and " volta" or " voltas").."  •  "..arc.."°"
+	local stats="+"..(4+(tool.qty or 0)).."–"..(7+(tool.qty or 0)).." SC  •  "..tool.rounds..(tool.rounds==1 and " volta" or " voltas").."  •  "..arc.."°"
 	L(card,stats,102,62,w-115,25,16,dim,bold)
 end
 local function equipment(parent,d,w,send)
@@ -118,7 +118,8 @@ local function equipment(parent,d,w,send)
 	end
 	toolCard(parent,nextTool,tier+1,253,w,"PRÓXIMA MELHORIA")
 	local price=nextTool.price
-	local enough=d.credits>=price
+	local missing=C.gear(d,nextTool)
+	local enough=missing==""
 	action(parent,"Melhorar","Comprar por "..price.." CR",0,360,w,55,enough and hot or metal,
 		function() send("Upgrade",tier+1) end,true)
 	if d.canBuyPass and C.Pass>0 and tier==1 then
@@ -126,7 +127,7 @@ local function equipment(parent,d,w,send)
 			pcall(function() Market:PromptGamePassPurchase(Players.LocalPlayer,C.Pass) end)
 		end)
 	elseif not enough then
-		L(parent,"Faltam "..(price-d.credits).." CR",0,417,w,24,16,dim,code,true)
+		L(parent,"Falta "..missing,0,417,w,24,16,dim,code,true)
 	end
 end
 -- A vitrine serve para comparar também as pás ainda bloqueadas. Só o nível
@@ -136,18 +137,25 @@ local function store(list,d,width,send,refresh,scale,short)
 	local now,tool=C.Tools[tier],C.Tools[offer]
 	local compact=width<550
 	local w=width-4
-	local step=(w+8)/#C.Tools
+	-- Cinco ferramentas por página. A seta alterna entre pás e extratores.
+	local base=math.floor((offer-1)/5)*5
+	local step=(w+8-60)/5
 	local height=scale<1 and math.max(55,math.ceil(44/scale)) or 68
-	for i,item in C.Tools do
+	action(list,"PaginaLoja",base==0 and "›" or "‹",7+5*step,4,52,height,metal,function()
+		offer=base==0 and math.min(6,#C.Tools) or 5
+		refresh()
+	end,true)
+	for i=base+1,math.min(base+5,#C.Tools) do
+		local item=C.Tools[i]
 		local selected=offer==i
 		local col=selected and ice or (i<=tier and metal or steelBg)
-		local tile=action(list,"Pa"..i,"",7+(i-1)*step,4,step-8,height,col,function()
+		local tile=action(list,"Pa"..i,"",7+(i-base-1)*step,4,step-8,height,col,function()
 			offer=i
 			refresh()
 		end,true)
 		local tag=i==tier and "Em uso" or i<tier and "Já obtida" or item.price.." CR"
 		local ix=step>=133 and 53 or 4
-		if ix>3 then I(tile,8+i,6,(height-44)/2-2,44,item.color) end
+		if ix>3 then W.tool(tile,i,6,(height-44)/2-2,44,item.color) end
 		L(tile,"NÍVEL "..i,ix,4,step-ix-12,23,17,selected and ink or paper,black,true)
 		L(tile,tag,ix,26,step-ix-12,height-31,16,selected and ink or (i>tier and hot or dim),code,true)
 		if selected then fx.live(tile,paper) end
@@ -161,7 +169,7 @@ local function store(list,d,width,send,refresh,scale,short)
 	W.screenPrint(hero,8,8,heroW-16,heroH-16,W.blue,.39)
 	fx.scope(hero,diameter,tool.color:Lerp(ice,.45))
 	local size=diameter*.76
-	local icon=I(hero,8+offer,(heroW-size)/2,(heroH-size)/2,size,tool.color)
+	local icon=W.tool(hero,offer,(heroW-size)/2,(heroH-size)/2,size,tool.color)
 	if showroom~=offer then
 		fx.slide(icon,-32,22,0)
 		fx.weld(hero,UDim2.fromScale(.64,.61),tool.color,.87)
@@ -171,12 +179,13 @@ local function store(list,d,width,send,refresh,scale,short)
 	local details=F(list,compact and 7 or heroW+29,compact and y+heroH+9 or y,span,short and 167 or 334)
 	L(details,tool.name,0,0,span,38,28,paper,black)
 	local nextTier=offer==tier+1
-	local remaining=math.max(0,(tool.price or 0)-d.credits)
+	local missing=C.gear(d,tool)
+	local remaining=missing=="" and 0 or 1
 	local tag=offer==tier and "Em uso" or (offer<tier and "Nível concluído" or
-		(nextTier and (remaining==0 and "Melhoria disponível" or "Faltam "..remaining.." CR") or "Requer "..C.Tools[offer-1].name))
+		(nextTier and (remaining==0 and "Melhoria disponível" or "Falta "..missing) or "Requer "..C.Tools[offer-1].name))
 	L(details,tag,0,40,span,24,18,nextTier and hot or ice,code)
 	local function arc(t) return math.round(t.window/t.time*360).."°" end
-	for i,row in {{"Capacidade",now.cap,tool.cap},{"Voltas",now.rounds,tool.rounds},{"Arco",arc(now),arc(tool)}} do
+	for i,row in {{"Por acerto","+"..(now.qty or 0),"+"..(tool.qty or 0)},{"Voltas",now.rounds,tool.rounds},{"Arco",arc(now),arc(tool)}} do
 		local top=71+(i-1)*32
 		local line=F(details,0,top,span,29,steelBg,3)
 		L(line,row[1],9,0,span*.44,29,17,dim,bold)
@@ -217,10 +226,11 @@ local function collection(list,d,width,models)
 		local item=C.Models[C.model(d,key)]
 		L(row,models and (item and item.name or "Base") or C.Rarities[d.parts[key]].name,54,28,start-57,24,16,ice,code)
 		if models then
-			local step=(width-start-8)/2
+			local cols=#C.Catalog[kind]>4 and 4 or 2
+			local step=(width-start-8)/cols
 			for j,id in C.Catalog[kind] do
 				local have,equipped=C.owns(d,key,id),C.model(d,key)==id
-				local cell=F(row,start+(j-1)%2*step,5+math.floor((j-1)/2)*42,step-4,38,ink,5)
+				local cell=F(row,start+(j-1)%cols*step,5+math.floor((j-1)/cols)*42,step-4,38,ink,5)
 				local col=equipped and ice or have and W.green or dim
 				L(cell,id=="Base" and "Base" or C.Models[id].name,2,0,step-8,20,17,col,bold,true)
 				L(cell,equipped and "Em uso" or have and "Na coleção" or "Não fabricado",2,19,step-8,18,15,col,code,true)
@@ -257,7 +267,7 @@ function Garage.draw(gui,d,send,refresh,close)
 	local total=(stacked and 428 or 0)+(d.canBuyPass and C.Pass>0 and C.tier(d)==1 and 481 or 453)
 	if offer then total=short and 244 or width<550 and 602 or 432
 	elseif tab==2 then total=64*#C.Slots+5
-	elseif tab==3 then total=401 end
+	elseif tab==3 then total=99*#C.Slots+5 end
 	local height=math.min(h-24,top+total+8)
 	local keep=scroller and scroller.CanvasPosition.Y or 0
 	if scope then scope:Destroy() end
@@ -291,7 +301,7 @@ function Garage.draw(gui,d,send,refresh,close)
 		W.icon(header,offer and "Shovel" or "Crate",width/2-163,4,headerH-9)
 		W.stripes(header,width/2+150,headerH/2-11,22,ice)
 	end
-	L(header,offer and "LOJA DE PÁS" or "INVENTÁRIO",104,0,width-(short and 338 or 172),headerH,32,paper,black,true).Name="TituloInventario"
+	L(header,offer and "LOJA DE FERRAMENTAS" or "INVENTÁRIO",104,0,width-(short and 338 or 172),headerH,32,paper,black,true).Name="TituloInventario"
 	local exit=action(header,"Sair","Sair",width-58,7,82,exitH,W.red,close,true)
 	F(header,0,headerH-2,width+36,2,W.ice)
 	if not short then

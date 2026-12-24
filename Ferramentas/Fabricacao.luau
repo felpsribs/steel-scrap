@@ -28,17 +28,26 @@ for _,k in {"Left","Right","LeftSkill","RightSkill"} do assert(C.move(d,k)==C.Mo
 local original=E.load({version=1,credits=2157,parts={LeftArm=4},bag={LeftArm={1,0,0,1,0}},firsts={true,true},elo=1289,
  models={RightArm="Marreta"},forged={LeftArm={Blindada=true}}})
 assert(original.parts.LeftArm==4 and original.models.RightArm=="Base" and not original.forged.LeftArm.Blindada)
-assert(not E.act(original,"MountModel",3,"Blindada") and not E.act(original,"ForgeModel",7,"Broca"))
+assert(not E.act(original,"MountModel",3,"Blindada") and not E.act(original,"ForgeModel",1,"Broca"))
 assert(not E.act(original,"MountModel",3,"Broca"))
 assert(not E.act(original,"ForgeModel",3,"Base"))
 local bought=0
-for idx=3,6 do
+for idx=1,#C.Slots do
  local key=C.Slots[idx].key
  for _,id in ipairs(C.Catalog[C.kind(key)]) do
   if id=="Base" then continue end
   local item=C.Models[id]
   original.scrap={0,0,0,0,0}
   original.credits=item.price
+  if item.league then
+   -- Projeto de liga: sem o cinturão, nem com todos os recursos.
+   local last=C.Circuit[item.league].last
+   original.firsts[last]=false
+   original.scrap,original.materials={99,99,99,0,0},{99,99,99,99}
+   assert(not E.act(original,"ForgeModel",idx,id) and C.count(original)==297)
+   original.scrap,original.materials,original.firsts[last]={0,0,0,0,0},{0,0,0,0},true
+  end
+  for t,n in ipairs(item.extra or {}) do original.materials[t]=n end
   assert(not E.act(original,"ForgeModel",idx,id) and original.credits==item.price)
   for t,n in ipairs(item.materials) do original.scrap[t]=n end
   local total=C.count(original)
@@ -46,6 +55,7 @@ for idx=3,6 do
   assert(not E.act(original,"ForgeModel",idx,id) and C.count(original)==total)
   original.credits+=1
   assert(E.act(original,"ForgeModel",idx,id))
+  for _,n in original.materials do assert(n==0) end
   assert(C.count(original)==0 and original.credits==0 and C.model(original,key)~=id)
   if idx==3 or idx==5 then assert(not E.act(original,"MountModel",idx+1,id)) end
   original.scrap={14,4,2,0,0}
@@ -54,11 +64,11 @@ for idx=3,6 do
   assert(C.count(original)==20 and original.credits==300)
   assert(E.act(original,"MountModel",idx,id))
   original=E.load(original)
-  assert(original.models[key]==id and original.parts.LeftArm==4 and original.elo==1289 and C.unlocked(original)==3)
+  assert(original.models[key]==id and original.parts.LeftArm==4 and original.elo==1289 and original.firsts[2])
   bought+=1
  end
 end
-assert(bought==12)
+assert(bought==2*(#C.Catalog.Arm+#C.Catalog.Leg-2)+#C.Catalog.Head+#C.Catalog.Torso+#C.Catalog.Core-3)
 for i,slot in C.Slots do
  local kind=C.kind(slot.key)
  for _,id in (kind and C.Catalog[kind] or {"Base"}) do
@@ -72,8 +82,9 @@ for i,slot in C.Slots do
   model:Destroy()
  end
 end
-print("PASS | Vistas isoladas, sem outros encaixes, nos 19 conjuntos do catálogo")
+print("PASS | Vistas isoladas, sem outros encaixes, nos conjuntos do catálogo")
 local n=0
+local rotary={Broca=true,Marreta=true,Pistao=true} -- só estas têm peça móvel no punho
 for _,a in ipairs(C.Catalog.Arm) do
  for _,b in ipairs(C.Catalog.Arm) do
   assert(E.act(original,"MountModel",3,a) and E.act(original,"MountModel",4,b))
@@ -93,11 +104,11 @@ for _,a in ipairs(C.Catalog.Arm) do
    for _,side in {"Left","Right"} do
     local arm=robot:FindFirstChild(side.."Arm")
     assert(arm:FindFirstChild("Impacto",true))
-    assert((arm:FindFirstChild("Ferramenta",true)~=nil)==(C.model(spec,side.."Arm")~="Base"))
+    assert((arm:FindFirstChild("Ferramenta",true)~=nil)==(rotary[C.model(spec,side.."Arm")]==true))
    end
    robot:Destroy()
    n+=1
   end
  end
 end
-print("PASS | Kit original, migração v1, 12 receitas por lado, rejeição de repetição e",n,"montagens 3D em oito poses")
+print("PASS | Kit original, migração v1, "..bought.." receitas, rejeição de repetição e",n,"montagens 3D em oito poses")

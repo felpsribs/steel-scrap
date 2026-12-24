@@ -10,8 +10,6 @@ local Central={}
 local scope,list,shown
 local groups={
 	Robots={"ROBÔS","Helmet",ice,{"Resumo","Equipamento","Melhorias"}},
-	Missions={"MISSÕES","Belt",hot,{"Desafios","Conquistas","Recompensas"}},
-	More={"MAIS","Gear",ice,{}},
 }
 
 function Central.clear()
@@ -65,8 +63,8 @@ local function robot(p,d,w,h,tab,tap,guide)
 					note,col="Na mochila",W.green
 				else
 					local cost=C.Plans[target]
-					note=cost.price.." CR  +  "..cost.cost.." sucata"
-					col=d.credits>=cost.price and C.count(d)>=cost.cost and W.green or hot
+					note=C.price(d,cost.price).." CR  +  "..cost.cost.." sucata"
+					col=d.credits>=C.price(d,cost.price) and C.count(d)>=cost.cost and W.green or hot
 				end
 			end
 			local half=math.floor((step-5)*.5)
@@ -82,57 +80,15 @@ local function robot(p,d,w,h,tab,tap,guide)
 	return b
 end
 
-local function missions(p,d,w,h,tab,open)
-	local step=math.clamp(math.floor(h/#C.Foes),58,88)
-	scrolling(p,0,0,w,h,#C.Foes*step)
-	local focus
-	for i,foe in C.Foes do
-		local done,locked=d.firsts[i],i>C.unlocked(d)
-		local y=(i-1)*step
-		local row=F(list,1,y+1,w-10,step-7,metal,7)
-		local accent=done and W.green or locked and dim or hot
-		F(row,0,6,4,step-19,accent,2)
-		local side=step-12
-		I(row,tab==3 and 20 or tab==2 and "Cup" or "Duel",8,2,side)
-		local x=step+10
-		local endW=math.floor(w*.27)
-		local desc=w-endW-x-22
-		local half=math.floor((step-7)/2)
-		local bonus,reward=C.Rewards.first[i],C.Rewards.npc[i]
-		local status=locked and "Bloqueado" or done and "Vencido" or "Disponível"
-		local title=string.format("%02d   %s",i,foe.name)
-		local text=foe.hp.." de vida   /   "..foe.damage.." de dano"
-		if tab==2 then
-			text="Primeira vitória   •   +"..bonus[1].." CR  e  "..bonus[2].." de sucata épica"
-			status=done and "Recebido" or locked and "Bloqueado" or "Pendente"
-		elseif tab==3 then
-			text="Por vitória   •   "..reward[1].." CR  e  "..reward[3].." de sucata rara"
-			status="+"..reward[2].." troféus"
-		end
-		L(row,title,x,1,desc,half,22,paper,W.black)
-		L(row,text,x,half,desc,half,17,dim,W.bold)
-		if tab==1 and not locked then
-			local action=B(row,done and "Revanche" or "Ver desafio",w-endW-16,2,endW,step-11,done and W.metal or hot,
-				function() open("Duels","Campaign",nil,i) end)
-			action.Name="Desafio"..i
-			if i==C.unlocked(d) then focus=action end
-		else
-			L(row,status,w-endW-16,2,endW,step-11,18,accent,W.code,true).Name="Estado"..i
-		end
-	end
-	return focus
-end
-
 function Central.draw(gui,d,mode,tab,choose,open,guide,close)
 	local size=gui.AbsoluteSize
 	if size.X<120 or size.Y<120 then return end
 	local title,icon,color,tabs=table.unpack(groups[mode])
-	local more=mode=="More"
-	local width=more and 420 or 740
+	local width=740
 	local scale=math.min((size.X-20)/width,math.clamp((size.Y-20)/420,.8,1.18))
 	local tap=math.max(48,math.ceil(44/scale))
 	local header=tap+20
-	local height=math.min(math.floor((size.Y-16)/scale),more and 196 or 420)
+	local height=math.min(math.floor((size.Y-16)/scale),420)
 	local keep=shown==tab and list and list.CanvasPosition.Y or 0
 	local entering=not scope
 	local switched=shown~=tab
@@ -146,9 +102,8 @@ function Central.draw(gui,d,mode,tab,choose,open,guide,close)
 	W.make("UIScale",panel,{Scale=scale})
 	W.plate(panel,color)
 	W.screenPrint(panel,6,4,width-12,header-7,W.blue,.35)
-	local art=I(panel,icon,9,7,header-15)
-	if more then fx.spin(art,12) end
-	L(panel,title,header,7,more and 190 or 108,tap+4,25,paper,W.title)
+	I(panel,icon,9,7,header-15)
+	L(panel,title,header,7,108,tap+4,25,paper,W.title)
 	local focus
 	local step=146
 	for i,name in tabs do
@@ -160,19 +115,7 @@ function Central.draw(gui,d,mode,tab,choose,open,guide,close)
 	F(panel,16,header-1,width-32,1,W.edge)
 	local w,h=width-36,height-header-24
 	local p=F(panel,18,header+8,w,h)
-	if more then
-		for i,entry in {{"Ranking","Cup","Ranking"},{"Settings","Gear","Ajustes"}} do
-			local b=B(p,"",(i-1)*198,0,186,h,metal,function() open(entry[1]) end)
-			b.Name=entry[3]
-			I(b,entry[2],93-(h-34)/2,0,h-34)
-			L(b,entry[3],4,h-37,178,29,20,paper,W.black,true)
-			if i==1 then focus=b end
-		end
-	elseif mode=="Robots" then
-		focus=robot(p,d,w,h,tab,tap,guide)
-	else
-		focus=missions(p,d,w,h,tab,open) or focus
-	end
+	focus=robot(p,d,w,h,tab,tap,guide)
 	if list then list.CanvasPosition=Vector2.new(0,keep) end
 	if entering then fx.dock(panel,color) end
 	if switched then fx.slide(p,entering and 0 or 35,entering and 24 or 0,.03) end

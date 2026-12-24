@@ -94,6 +94,15 @@ assert(not L.distance(tx,tx,0) and L.distance(tx,ty,0)==0)
 ty.gear=4 assert(not L.distance(tx,ty,1000))
 ty.gear=1 ty.elo+=200
 assert(not L.distance(tx,ty,0) and L.distance(tx,ty,30))
+-- Casual ignora peças e distância de Elo, mas nunca mistura filas nem perfis de demonstração.
+local ca,cb=L.ticket(a,x,0,"Casual"),L.ticket(b,y,0,"Casual")
+cb.gear,cb.elo=5,2400
+assert(L.distance(ca,cb,0) and not L.distance(ca,ty,1000))
+cb.demo=true
+assert(not L.distance(ca,cb,1000))
+for i,row in {{0,"Bronze"},{1100,"Prata"},{1300,"Ouro"},{1500,"Platina"},{1700,"Diamante"},{1900,"Mestre"},{2200,"Grão-Mestre"},{2500,"Lenda de Aço"}} do
+ assert(C.rank(row[1])==row[2] and (i==1 or C.rank(row[1]-1)~=row[2]))
+end
 local leaderboard=load("GlobalBoard")
 local first=L.settle(x,y,11,12,1,false,true,clock)
 assert(x.elo==1016 and y.elo==984 and first[1].paid and x.pvpWins==1 and y.pvpLosses==1)
@@ -137,7 +146,7 @@ assert(a.to and a.to==b.to and rooms[a.to].a==11 and rooms[a.to].b==12)
 one.remove(a,ta) two.remove(b,tb)
 local room=lobby(a.to)
 room.arrive(a,x)
-assert(count==0)
+assert(count==0 and a.ticket.mode=="Ranked")
 room.arrive(b,y)
 assert(count==1)
 local replay=lobby(a.to)
@@ -151,4 +160,17 @@ assert(fake.failed and fake.to=="public")
 lonely.arrive(b,y)
 advance(C.PvP.arrival+1)
 assert(b.failed and count==1 and b.to=="public")
+-- O modo casual atravessa a reserva de servidor.
+local ka,kb={Parent=players,UserId=21},{Parent=players,UserId=22}
+y.elo=2400
+local c1,c2=lobby(),lobby()
+c1.enqueue(ka,{},x,"Casual")
+c2.enqueue(kb,{},y,"Casual")
+advance(14)
+assert(ka.to and ka.to==kb.to and rooms[ka.to].mode=="Casual")
+local friendly=lobby(ka.to)
+friendly.arrive(ka,x)
+friendly.arrive(kb,y)
+assert(count==2 and ka.ticket.mode=="Casual" and kb.ticket.mode=="Casual")
+print("PASS | Fila casual separada, modo gravado na sala reservada e oito patentes")
 print("PASS | Dois lobbies, fila sem bot, mesma sala, reserva de uso único, intruso e expiração")

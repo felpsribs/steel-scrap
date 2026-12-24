@@ -124,7 +124,20 @@ local function balance(parent,rail,width,small,n,cap,credits,counter,open)
 	return bar,below and h+top or math.max(0,h+top-(parent.AbsolutePosition.Y-rail.AbsolutePosition.Y)),x
 end
 
-function HUD.draw(parent,rail,size,jump,n,cap,credits,counter,open,duel)
+-- Nível, XP e objetivo atual. Só aparece quando cabe entre as duas colunas de atalhos.
+local function journey(parent,x,y,w,h,info,open)
+	local b=hit(parent,"Jornada",x,y,w,h,function() open("Missions") end)
+	local body=F(b,0,0,w,h,W.ink,7)
+	W.line(body,info.ready and gold or cyan)
+	local badge=math.floor(h*1.5)
+	L(b,"NV "..info.level,4,1,badge,h-7,h>32 and 19 or 16,gold,W.black,true).Name="NivelHUD"
+	local text=L(b,info.text,badge+10,1,w-badge-18,h-7,h>32 and 17 or 15,info.ready and gold or white,W.bold)
+	text.Name="ObjetivoHUD"
+	F(b,6,h-6,w-12,3,W.metal,2)
+	if info.ratio>0 then F(b,6,h-6,math.max(3,(w-12)*info.ratio),3,cyan,2) end
+	if info.ready then W.fx.live(b,gold) end
+end
+function HUD.draw(parent,rail,size,jump,n,cap,credits,counter,open,duel,info)
 	local sw,sh=size.X,size.Y
 	local mobile=jump and true or sw<720 or sh<420
 	local margin=mobile and 8 or 17
@@ -141,6 +154,14 @@ function HUD.draw(parent,rail,size,jump,n,cap,credits,counter,open,duel)
 		if jump then top=math.max(3,math.min(top,jump.y-2*step,sh-2*step-(sh<500 and 108 or 198))) end
 		if barX<2*w+2*gap+margin then top=math.max(top,bottom+gap) end
 	end
+	if info then
+		local free=sw-2*(margin+(mobile and 2*w+gap or w)+gap)
+		if free>=170 and sh>=250 then
+			local cw,ch=math.min(free,mobile and 300 or 360),mobile and 30 or 38
+			journey(parent,math.floor((sw-cw)/2),bottom+5,cw,ch,info,open)
+			bottom+=ch+7
+		end
+	end
 	local function add(id,x,y) return shortcut(parent,id,x,y,w,h,mobile,open) end
 	local robot=add("Robôs",margin,top)
 	local bag=add("Inventário",mobile and margin+w+gap or margin,mobile and top or top+step)
@@ -149,6 +170,8 @@ function HUD.draw(parent,rail,size,jump,n,cap,credits,counter,open,duel)
 	local across=jump and top+step+h+4>jump.y
 	local side=add(mobile and "Mais" or "Ranking",across and right-w-gap or right,across and top or top+step)
 	local settings
+	local more
+	if not mobile then more=add("Mais",right,top+2*step) end
 	if not mobile then settings=shortcut(parent,"Ajustes",sw-margin-62,sh-margin-57,62,57,false,open) end
 
 	local main=mobile and math.clamp(math.floor(sw*.255),152,217) or math.clamp(math.floor(sw*.19),232,286)
@@ -175,7 +198,8 @@ function HUD.draw(parent,rail,size,jump,n,cap,credits,counter,open,duel)
 		robot.NextSelectionRight,bag.NextSelectionLeft,bag.NextSelectionUp=bag,robot,bar
 	else
 		bag.NextSelectionUp=robot
-		settings.NextSelectionUp,settings.NextSelectionLeft=side,play
+		settings.NextSelectionUp,settings.NextSelectionLeft=more,play
+		side.NextSelectionDown,more.NextSelectionUp,more.NextSelectionDown,more.NextSelectionLeft=more,side,settings,play
 	end
 	local hintW=math.min(256,sw-2*(margin+10))
 	return math.floor((sw-hintW)/2),y-(mobile and 46 or 55),hintW,bottom

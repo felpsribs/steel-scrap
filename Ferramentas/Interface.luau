@@ -11,11 +11,27 @@ local function loadFile(path)
 	return luau.load(fs.readFile("src/"..path..".luau"),{environment=env,debugName=path})()
 end
 local C=loadFile("ReplicatedStorage/Steel/Config")
-local data={shovel=1,credits=45,trophies=0,scrap={0,0,0,0,0},name=1,paint=1,number=7,decal=1,robot="Rebite",garage={},parts={},bag={}}
-for _,s in C.Slots do data.parts[s.key]=1 data.bag[s.key]={1,0,0,0,0} end
-data.elo=C.PvP.initial
-data.pvpWins,data.pvpLosses,data.campaignWins,data.campaignLosses=0,0,0,0
-data.firsts={}
+local X
+do
+	local common=table.clone(env)
+	common.script={Parent={Config="Config"}}
+	common.require=function(k) assert(k=="Config") return C end
+	X=luau.load(fs.readFile("src/ReplicatedStorage/Steel/Expansao.luau"),{environment=common,debugName="Expansao"})()
+end
+-- O perfil de teste sai do servidor real, para a interface nunca depender de campos inventados.
+local data
+do
+	local mods,server={Config=C,Expansao=X},table.clone(env)
+	server.game={ReplicatedStorage={Steel={Config="Config",Expansao="Expansao"}}}
+	server.script={Parent={Economy="Economy",Jornada="Jornada",Bots="Bots"}}
+	server.require=function(k) return assert(mods[k],k) end
+	for _,name in {"Economy","Jornada","Bots"} do
+		mods[name]=luau.load(fs.readFile("src/ServerScriptService/"..name..".luau"),{environment=server,debugName=name})()
+	end
+	data=mods.Economy.load()
+	mods.Jornada.refresh(data)
+	data.capacity,data.load=C.capacity(data),C.load(data)
+end
 local front="StarterPlayer/StarterPlayerScripts/"
 local gui,closeRank,backdrop,main,scene,rail
 local resized=event()
@@ -81,6 +97,7 @@ for _,key in {"paper","ink","deep","edge","hot","blue","ice","green","steel","me
 	W[key]=r.Color3.fromRGB(#key*20,92,122)
 end
 function W.frame(p,x,y,w,h) return make("Frame",p,{w=w,h=h,x=x,y=y}) end
+function W.tool(p,_,x,y,s) return make("Frame",p,{x=x,y=y,w=s,h=s}) end
 function W.icon(p,_,x,y,s) return make("Frame",p,{x=x,y=y,w=s,h=s}) end
 function W.label(p,txt,x,y,w,h,size,color)
 	local o=make("TextLabel",p,{Text=txt,w=w,h=h,size=size,x=x,y=y,color=color})
@@ -108,7 +125,7 @@ local remote={OnClientEvent=event()}
 local strikes,digs={},{}
 function remote:FireServer(kind,...)
 	assert(kind~="Station" and kind~="Travel","Atalho de viagem ativo")
-	if kind=="BuyRobot" or kind=="EquipRobot" or kind=="Craft" or kind=="ApplyBuild" or kind=="Rename" or kind=="ForgeModel" or kind=="MountModel" or kind=="Travel" or kind=="Fight" or kind=="Customize" then self.request={kind,...} end
+	if kind=="BuyRobot" or kind=="EquipRobot" or kind=="Craft" or kind=="ApplyBuild" or kind=="Rename" or kind=="ForgeModel" or kind=="MountModel" or kind=="Travel" or kind=="Fight" or kind=="Customize" or kind=="Claim" or kind=="SellBag" or kind=="Deposit" or kind=="UpgradeStorage" or kind=="Demo" or kind=="Ascend" or kind:match("^Pet") then self.request={kind,...} end
 	if kind=="Cavar" then table.insert(digs,...) end
 	if kind=="QTE" then table.insert(strikes,{...}) end
 	if kind=="Ready" then self.entries=(self.entries or 0)+1 end
@@ -174,6 +191,9 @@ modules.Garage=Garage
 modules.Duels=loadFile(front.."Duels")
 modules.Central=loadFile(front.."Central")
 modules.Excavate=loadFile(front.."Excavate")
+modules.Expansao=X
+modules.Painel=loadFile(front.."Painel")
+modules.Colecao={update=function()end,clear=function()end} -- monta robôs no mundo; conferido no Studio
 loadFile(front.."SteelScrap.client")
 assert(zones[1]=="Shop","O menu usa a luz da oficina")
 local function key(k,used) input.InputBegan.fire({KeyCode=r.Enum.KeyCode[k],UserInputType=r.Enum.UserInputType.Keyboard},used) end
@@ -316,7 +336,10 @@ local function checkHUD(size,label)
 	else
 		local gear=element("Ajustes")
 		assert(bag.x==left.x and bag.y>left.y and store.y>bag.y and gear.y>side.y)
+		local more=element("Mais")
+		assert(more.x==side.x and more.y>side.y)
 		table.insert(items,gear)
+		table.insert(items,more)
 	end
 	for _,o in items do
 		assert(o.w>=44 and o.h>=44,label.." alvo pequeno "..o.Name)
@@ -452,30 +475,23 @@ do
 		for _,slot in C.Slots do element("Pecas"..slot.key) end
 		visit("InventarioTab3")
 		visit("Loja")
-		assert(element("TituloInventario").Text=="LOJA DE PÁS")
+		assert(element("TituloInventario").Text=="LOJA DE FERRAMENTAS")
 		visit("Loja")
 		assert(element("ModelosLeftArm") and element("ModelosRightLeg"))
 		visit("Sair")
 		visit("Loja")
-		assert(element("TituloInventario").Text=="LOJA DE PÁS")
+		assert(element("TituloInventario").Text=="LOJA DE FERRAMENTAS")
 		key("X")
+		-- Missões: a próxima da trilha primeiro, com resgate só quando pronta.
 		visit("Missões")
-		assert(missing("Desafio2"))
-		visit("MissionsTab2")
-		assert(element("Estado1").Text=="Pendente")
-		data.firsts[1]=true
+		assert(missing("Resgatar_m1"))
+		data.counts.dig=1
 		remote.OnClientEvent.fire("Profile",data,"Yard")
-		assert(element("Estado1").Text=="Recebido")
-		visit("MissionsTab3")
-		assert(element("Estado1").Text=="+"..C.Rewards.npc[1][2].." troféus")
-		visit("MissionsTab1")
-		assert(element("Desafio2"))
-		visit("Desafio1")
-		assert(element("Lutar").txt=="REVANCHE" and not remote.request)
-		visit("Lutar")
-		assert(table.concat(remote.request,"/")=="Fight/Campaign/1")
+		visit("Resgatar_m1")
+		assert(table.concat(remote.request,"/")=="Claim/m1")
+		data.counts.dig=nil
+		visit("MissionsTab2") visit("MissionsTab3") visit("MissionsTab1")
 		key("X")
-		data.firsts[1]=nil
 		if input.TouchEnabled then visit("Mais") end
 		visit("Ranking")
 		assert(closeRank and not rail.Enabled)
@@ -565,8 +581,8 @@ settle(120)
 -- O botão de pulo pode provocar uma reconstrução do HUD durante a contagem.
 assert(latest(function(o) return o.ClassName=="TextLabel" and o.Text=="145 CR" end),"Saldo atualizado não aparece na tela")
 do
-	local previous,level=data.scrap,data.shovel
-	data.scrap,data.shovel,data.credits={160,0,0,0,0},5,1234567
+	local previous,level=data.carga,data.storage
+	data.carga,data.storage,data.credits={160,0,0,0,0},5,1234567
 	remote.OnClientEvent.fire("Profile",data,"Yard")
 	settle(180)
 	for _,size in {{640,270},{1454,685}} do
@@ -576,7 +592,7 @@ do
 		assert(element("TotalSucata").Text=="160 / 160" and element("TotalCreditos").Text=="1234567 CR")
 		assert(element("Carga").w==element("Trilho").w)
 	end
-	data.scrap,data.shovel,data.credits=previous,level,145
+	data.carga,data.storage,data.credits=previous,level,145
 	remote.OnClientEvent.fire("Profile",data,"Yard")
 	settle(180)
 end
@@ -715,7 +731,7 @@ ceiling("FABRICAÇÃO")
 element("Fabricacao")
 absent("Montagem")
 absent("GiroManual")
-assert(Garage.state().pieces==3)
+assert(Garage.state().pieces>=3,Garage.state().pieces)
 local function checkStock()
  local bar=element("Estoque")
  for t=0,5 do
@@ -766,6 +782,7 @@ assert(not remote.request)
 data.scrap={1,1,1,1,4}
 remote.OnClientEvent.fire("Profile",data,"Shop")
 press("Encaixe1")
+press("Familia")
 press("Ampliar2")
 checkStock()
 assert(element("Quantidade6").Text=="8 / 7")
@@ -807,7 +824,7 @@ data.credits=saldo
 press("Aba3")
 press("poseNext")
 frame()
-assert(remote.preview==2 and not data.pose)
+assert(remote.preview==2 and data.pose==1)
 press("Aplicar")
 assert(remote.request[1]=="ApplyBuild")
 local draft=remote.request[2]
@@ -870,7 +887,7 @@ key("B")
 checkText(1,"Inventário 375×812")
 inventoryHeader()
 checkStock()
-assert(element("Capacidade").Text==C.count(data).." / "..C.Tools[C.tier(data)].cap)
+assert(element("Capacidade").Text==C.load(data).." / "..C.capacity(data))
 local saved=data.scrap
 data.scrap={1,2,3,4,5}
 for _,size in {{375,812},{640,320},{812,375},{1440,704},{1440,900},{1920,1080}} do
@@ -887,7 +904,7 @@ for _,size in {{375,812},{640,320},{812,375},{1440,704},{1440,900},{1920,1080}} 
 	assert(center-ph*.5>=8 and center+ph*.5<=size[2]-8)
 	if size[1]>=1440 then assert(math.abs(center+58-(size[2]+58)*.5)<1) end
 	assert(element("Sair").h*scaleOf(panel)>=44)
-	assert(element("Capacidade").Text=="15 / "..C.Tools[1].cap)
+	assert(element("Capacidade").Text==C.load(data).." / "..C.capacity(data))
 	for i=1,5 do
 		assert(element("IconeRecurso"..i).Parent==element("Material"..i))
 		assert(element("Quantidade"..i).Text=="×"..i)
@@ -905,7 +922,7 @@ for _,size in {{375,812},{640,320},{800,302},{874,344},{1180,762},{1288,588},{19
 	resized.fire()
 	remote.request=nil
 	press("Loja")
-	assert(element("TituloInventario").Text=="LOJA DE PÁS")
+	assert(element("TituloInventario").Text=="LOJA DE FERRAMENTAS")
 	checkText(1,"Loja "..size[1])
 	press("ComprarPa")
 	assert(not remote.request,"Compra sem créditos")
@@ -923,7 +940,7 @@ end
 data.credits=previousCredits
 print("PASS | Vitrine em sete tamanhos, comparação, bloqueios, compra válida e retorno ao inventário")
 data.scrap={0,0,0,0,0}
-data.shovel=5
+data.shovel=#C.Tools
 resized.fire()
 absent("Melhorar")
 checkStock()

@@ -34,7 +34,8 @@ env.script=main
 env.os=table.clone(os)
 env.os.clock=function()return now end
 env.task={
- delay=function(delay,fn)table.insert(queue,{now+delay,fn})end,
+ -- Cada callback roda na própria rotina: um laço com wait não pode suspender o teste.
+ delay=function(delay,fn)table.insert(queue,{now+delay,function()env.task.spawn(fn)end})end,
  spawn=function(fn,...)
   local th=coroutine.create(fn)
   local ok,err=coroutine.resume(th,...)
@@ -123,13 +124,18 @@ r.implementMethod("Model","PivotTo",function(m,cf)m.HumanoidRootPart.Position=cf
 r.implementMethod("Player","Kick",function(p,msg)print("Kick",p,msg) p:SetAttribute("Kicked",true) end)
 local modules={}
 env.require=function(o)return assert(modules[o.Name],o.Name)end
+local common={Config=true,Ring=true,Expansao=true}
 local function run(name)
- local body=fs.readFile("src/"..((name=="Config" or name=="Ring") and "ReplicatedStorage/Steel/" or "ServerScriptService/")..name..".luau")
- if name~="Game.server" then obj("ModuleScript",name,(name=="Config" or name=="Ring") and rs or sss)end
+ local body=fs.readFile("src/"..(common[name] and "ReplicatedStorage/Steel/" or "ServerScriptService/")..name..".luau")
+ local module=name~="Game.server" and obj("ModuleScript",name,common[name] and rs or sss)
+ env.script=module or main
  modules[name]=luau.load(body,{environment=env,debugName=name})()
  return modules[name]
 end
 local C=run("Config")
+local X=run("Expansao")
+-- O fluxo comum não depende do sorteio de depósitos especiais, exercitados à parte.
+X.Deposits.Special.chance,X.Deposits.Relic.chance=0,0
 -- ID fictício, só na memória do Lune. O mock não solicita compra nem acessa o Roblox.
 local market=d:GetService("MarketplaceService")
 local passOwners,selling={},true
@@ -151,11 +157,11 @@ r.implementMethod("TextService","FilterStringAsync",function(_,text,userId,conte
  end}
 end)
 local E=run("Economy")
-run("Names") run("Profiles") run("Shovel") run("Ring") run("Fight") run("Ladder")
+run("Jornada") run("Bots") run("Demo") run("Names") run("Profiles") run("Shovel") run("Ring") run("Fight") run("Ladder")
 studio=true
 run("GlobalBoard") run("Matchmaking")
 studio=false
-run("MineLayout") run("Challenge") run("Yard") run("Oficina") run("Estadio")
+run("MineLayout") run("Regioes") run("Mundo") run("Challenge") run("Yard") run("Oficina") run("Estadio")
 local world=run("World")
 local refs=world.build()
 for _,p in w.SteelWorld:GetDescendants() do if p:IsA("BasePart")then p.Position=p.CFrame.Position end end
@@ -216,7 +222,7 @@ end
 for _,node in refs.nodes do
  assert(node.Parent:IsA("Model") and node.Parent.PrimaryPart==node)
  local pr=node.ProximityPrompt
- assert(node:GetAttribute("Available") and pr.Enabled and pr.ActionText=="Cavar" and pr.ObjectText=="Sucata")
+ assert(node:GetAttribute("Available") and pr.Enabled and pr.ActionText=="Cavar" and pr.ObjectText==X.Deposits[node:GetAttribute("Kind")].name)
  assert(pr.Style==r.Enum.ProximityPromptStyle.Default and pr.KeyboardKeyCode==r.Enum.KeyCode.E)
  assert(pr.GamepadKeyCode==r.Enum.KeyCode.ButtonX and pr.ClickablePrompt and pr.HoldDuration==0)
  assert(pr.MaxActivationDistance==C.Mining.digReach and not pr.RequiresLineOfSight)
@@ -241,10 +247,10 @@ local shovel=p.Character:FindFirstChildOfClass('Tool')
 assert(shovel:GetAttribute("DigTime")==outputs[p.Name].question.period and shovel:GetAttribute("DigStart")==now)
 assert(shovel:GetAttribute("ServerAnim")==true)
 solve(p)
-assert(tweened>0 and C.count(d)>=C.Recipe.cost and C.count(d)<=7)
+assert(tweened>0 and C.load(d)>=C.Mining.first and C.load(d)<=7)
 assert(refs.nodes[1].Parent.Parent==services:GetService("ServerStorage") and not n:GetAttribute("Available"))
-print("escavação",C.count(d))
-local total=C.count(d)
+print("escavação",C.load(d))
+local total=C.load(d)
 advance(10)
 local idle=refs.nodes[2].CFrame.Position
 local nt=ore(p,2)
@@ -252,27 +258,27 @@ p.Character.HumanoidRootPart.Position=idle+r.Vector3.new(17,0,0)
 advance(.8)
 p.Character.HumanoidRootPart.Position=refs.nodes[2].Position
 advance(.9)
-assert(nt.ProximityPrompt.Enabled and nt:GetAttribute("Available") and C.count(d)==total and refs.nodes[2].CFrame.Position==idle)
+assert(nt.ProximityPrompt.Enabled and nt:GetAttribute("Available") and C.load(d)==total and refs.nodes[2].CFrame.Position==idle)
 advance(10)
 assert(n.ProximityPrompt.Enabled)
 assert((last-refs.nodes[1].CFrame.Position).Magnitude>=35.999 and n:GetAttribute("Available"))
 ore(p,5) solve(p)
-assert(C.count(d)>=total+5)
+assert(C.load(d)>=total+5)
 -- Antiteleporte: o depósito 20 fica do outro lado do pátio.
 -- Logo após a coleta é impossível; caminhando por alguns segundos é aceito.
-total=C.count(d)
+total=C.load(d)
 advance(.22)
 local farId=20
 for idx,node in refs.nodes do
  if (node.CFrame.Position-refs.nodes[5].CFrame.Position).Magnitude>55 and node:GetAttribute("Available") then farId=idx break end
 end
 local far=ore(p,farId,true)
-assert(far:GetAttribute("Available") and C.count(d)==total and outputs[p.Name].Notice:find("rápido"))
+assert(far:GetAttribute("Available") and C.load(d)==total and outputs[p.Name].Notice:find("rápido"))
 advance(10)
 ore(p,farId)
 assert(not far:GetAttribute("Available"))
 solve(p)
-assert(C.count(d)>total)
+assert(C.load(d)>total)
 -- Com o aviso do cliente, o servidor só marca o tempo e não gira o Grip.
 local before=tweened
 send(p,"ShovelAnim")
@@ -313,8 +319,10 @@ entry.Position=refs.bench.Position+r.Vector3.new(0,0,5)
 emit(refs.bench.ProximityPrompt,"Triggered",p)
 assert(outputs[p.Name].Open=="Shop")
 print("PASS | Entrada livre na oficina e abertura manual da montagem por proximidade")
+local wallet=d.credits -- subir de nível durante a coleta já paga créditos
+assert(wallet>=45 and C.count(d)>=C.Plans[2].cost and C.load(d)==0) -- a chegada guardou a mochila
 send(p,"Craft",1,2)
-assert(d.credits==45 and d.bag.Head[2]==0)
+assert(d.credits==wallet and d.bag.Head[2]==0)
 local beforeStation=entry.Position
 outputs[p.Name].Open=nil
 send(p,"Station",1)
@@ -323,7 +331,7 @@ entry.Position=refs.forge.Position+r.Vector3.new(0,0,4)
 emit(refs.forge.ProximityPrompt,"Triggered",p)
 assert(outputs[p.Name].Open=="Shop")
 send(p,"Craft",1,2)
-assert(d.credits==25 and d.bag.Head[2]==1)
+assert(d.credits==wallet-C.Plans[2].price and d.bag.Head[2]==1)
 send(p,"Equip",1,2)
 assert(d.parts.Head==1)
 send(p,"Rename","Sentinela",true)
@@ -460,7 +468,7 @@ emit(market,"PromptGamePassPurchaseFinished",a,C.Pass,true)
 assert(da.pass and not da.canBuyPass and C.tier(da)==2)
 assert(a.Character:FindFirstChildOfClass("Tool"):GetAttribute("Tier")==1)
 solve(a)
-assert(C.count(da)>=5 and C.count(db)==0 and da.credits==45)
+assert(C.load(da)>=5 and C.load(db)==0 and da.credits==45)
 assert(a.Character:FindFirstChildOfClass("Tool"):GetAttribute("Tier")==2)
 emit(players,"PlayerRemoving",a) a.Parent=nil
 assert(not bank.p301.data.pass and bank.p301.data.shovel==1)
@@ -478,26 +486,26 @@ E.digRoll=function(_,_,_,hit) assert(hit) return 5,6 end
 ore(mine,10)
 solve(mine)
 local lot=w.SteelWorld.Yard:FindFirstChild("Achado",true)
-assert(lot and not lot.ProximityPrompt.Enabled and C.count(dm)==0 and C.count(dr)==0)
+assert(lot and not lot.ProximityPrompt.Enabled and C.load(dm)==0 and C.load(dr)==0)
 assert(outputs[runner.Name].Notice:find("Lendário"))
 local trigger=lot.ProximityPrompt
 local callback=signals[trigger:GetDebugId().."Triggered"]
 lot.Position=lot.CFrame.Position
 callback(mine)
-assert(C.count(dm)==0)
+assert(C.load(dm)==0)
 advance(C.Mining.unlock+.05)
 assert(trigger.Enabled)
 callback(runner)
-assert(C.count(dr)==0) -- longe
+assert(C.load(dr)==0) -- longe
 walk(runner,lot.Position)
-dr.scrap[1]=31
+dr.carga[1]=31
 callback(runner)
-assert(dr.scrap[5]==0 and lot.Parent)
-dr.scrap[1]=0
+assert(dr.carga[5]==0 and lot.Parent)
+dr.carga[1]=0
 advance(.21)
 callback(runner)
 callback(mine)
-assert(dr.scrap[5]==6 and dm.scrap[5]==0 and not w.SteelWorld.Yard:FindFirstChild("Achado",true))
+assert(dr.carga[5]==6 and dm.carga[5]==0 and not w.SteelWorld.Yard:FindFirstChild("Achado",true))
 advance(10)
 ore(mine,8) solve(mine)
 assert(w.SteelWorld.Yard:FindFirstChild("Achado",true))
@@ -507,11 +515,11 @@ advance(C.Respawn+.55)
 assert(prize.Parent and prize.CFrame.Position==where and refs.nodes[8]:GetAttribute("Available"))
 assert((refs.nodes[8].CFrame.Position-where).Magnitude>35.99)
 advance(C.Mining.lifetime+.4)
-assert(not w.SteelWorld.Yard:FindFirstChild("Achado",true) and dm.scrap[5]==0)
+assert(not w.SteelWorld.Yard:FindFirstChild("Achado",true) and dm.carga[5]==0)
 E.digRoll=rawRoll
 ore(mine,7)
 advance(5.8)
-assert(C.count(dm)==1 and dm.scrap[1]==1)
+assert(C.load(dm)==1 and dm.carga[1]==1)
 print("PASS | Lote público, bloqueio inicial, distância, capacidade, coleta única, expiração e falha")
 
 for level=2,5 do
@@ -525,9 +533,91 @@ for level=2,5 do
  ore(u,level)
  assert(outputs[u.Name].question.rounds==({3,3,3,2,1})[level])
  solve(u)
- assert(C.count(rec)>=5 or w.SteelWorld.Yard:FindFirstChild("Achado",true))
+ assert(C.load(rec)>=5 or w.SteelWorld.Yard:FindFirstChild("Achado",true))
 end
 print("PASS | Escavações no servidor com as cinco pás")
+-- Expansão no servidor real: estações, viagem, depósitos da região, evento, chefe e demonstração.
+local function cmd(u,...) advance(1) send(u,...) advance(.1) end
+local function place(u,part) advance(.3) u.Character.HumanoidRootPart.Position=part.CFrame.Position+r.Vector3.new(0,0,3) end
+local function station(area,kind)
+ for _,part in w:GetDescendants() do
+  if part:IsA("BasePart") and part:GetAttribute("Estacao")==kind then
+   local root=part
+   while root.Parent and root.Name~=area and root.Name~="Regiao_"..area do root=root.Parent end
+   if root.Name==area or root.Name=="Regiao_"..area then return part end
+  end
+ end
+ error("Sem estação "..kind.." em "..area)
+end
+local t=player(1500)
+local td=profile[t.Name]
+advance(10)
+td.carga[1]=9
+t.Character.HumanoidRootPart.Position=r.Vector3.new(0,3,20)
+cmd(t,"SellBag")
+assert(td.carga[1]==9 and outputs[t.Name].Notice:find("sucateiro"),"Venda da mochila longe do sucateiro")
+place(t,station("Yard","Vendor"))
+local cash=td.credits
+cmd(t,"SellBag")
+assert(C.load(td)==0 and td.credits==cash+C.sale(td,1,9))
+td.carga[2]=4
+place(t,station("Yard","Depot"))
+cmd(t,"Deposit")
+assert(C.load(td)==0 and td.scrap[2]==4)
+t.Character.HumanoidRootPart.Position=r.Vector3.new(0,3,20)
+cmd(t,"Travel","Fabrica")
+assert(zone[t.Name]=="Yard","Viagem sem o terminal")
+place(t,station("Yard","Terminal"))
+cmd(t,"Travel","Fabrica")
+advance(.4)
+assert(zone[t.Name]=="Yard" and outputs[t.Name].Notice:find("26"),"Região sem requisito")
+-- Nível e cinturão chegam pelo perfil gravado, como numa sessão anterior.
+emit(players,"PlayerRemoving",t) t.Parent=nil
+local kept=bank.p1500.data
+assert(kept.scrap[2]==4 and kept.credits==td.credits)
+kept.xp,kept.levelPaid,kept.firsts[C.Circuit[1].last]=X.TotalXP[26],26,true
+t=player(1500,"Viajante")
+td=profile[t.Name]
+advance(10)
+place(t,station("Yard","Terminal"))
+cmd(t,"Travel","Fabrica")
+advance(.4)
+assert(zone[t.Name]=="Fabrica" and td.regions.Fabrica)
+local plant
+for _,folder in w:GetDescendants() do if folder.Name=="Depositos" and folder.Parent.Name~="Yard" then plant=folder break end end
+assert(plant,"Sem depósitos na Fábrica")
+advance(12)
+local dug
+for _,model in plant:GetChildren() do
+ local node=model.PrimaryPart
+ if node and node:GetAttribute("Available") then dug=node break end
+end
+local prompts=0
+for _,part in dug:GetChildren() do if part:IsA("ProximityPrompt") then prompts+=1 end end
+assert(prompts==1,"Avisos duplicados na pilha da região")
+dug.Position=dug.CFrame.Position
+walk(t,dug.Position)
+local hold=td.xp
+emit(dug.ProximityPrompt,"Triggered",t)
+assert(outputs[t.Name].question,"Escavação na Fábrica")
+solve(t)
+assert(C.load(td)>=C.Mining.first+X.Regions.Fabrica.qty and td.xp>hold and td.counts.dig==1)
+print("PASS | Venda e depósito só no posto, viagem por nível e campeão, coleta na Fábrica Abandonada")
+-- Comandos desconhecidos e abusivos não mudam o perfil.
+cash=td.credits
+local load=C.load(td)
+for _,args in {{"SellBag",-1},{"Travel",{}},{"Travel","Militar"},{"Claim","m9"},{"PetCapsule"},{"PetCraft","Titanico"},{"PetNode","1",1},{"Demo","Enter"},{"Demo","Resources"},{"Ascend",true},{"Upgrade",10},{"UpgradeStorage",8},{"Nada"}} do cmd(t,table.unpack(args)) end
+assert(td.credits==cash and C.load(td)==load and td.gen==1 and td.shovel==1 and td.storage==1 and next(td.pets)==nil and not td.demo and zone[t.Name]=="Fabrica")
+-- Demonstração: perfil temporário no Studio, real intocado e devolvido ao sair.
+studio=true
+cmd(t,"Demo","Enter")
+assert(td.demo and td.credits==45 and zone[t.Name]=="Yard","Perfil de demonstração separado")
+cmd(t,"Demo","Resources")
+assert(td.credits==45+20000)
+emit(players,"PlayerRemoving",t) t.Parent=nil
+studio=false
+assert(bank.p1500.data.credits==cash and C.load(bank.p1500.data)==load and not bank.p1500.data.demo and bank.p1500.lock==nil)
+print("PASS | Comandos abusivos recusados e demonstração que nunca grava no perfil real")
 signals.close()
 assert(bank.p123.lock==nil and bank.p234.lock==nil)
 print('PASS')

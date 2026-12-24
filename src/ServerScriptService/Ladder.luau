@@ -2,18 +2,20 @@
 local C=require(game.ReplicatedStorage.Steel.Config)
 local P=C.PvP
 local L={}
-function L.ticket(p,d,now)
+function L.ticket(p,d,now,mode)
  local gear=0
  for _,slot in ipairs(C.Slots) do
   gear+=d.parts[slot.key]
   if C.model(d,slot.key)~="Base" then gear+=C.PvP.modelWeight end
  end
- return {uid=p.UserId,elo=d.elo,gear=gear/#C.Slots,since=now}
+ return {uid=p.UserId,elo=d.elo,gear=gear/#C.Slots,since=now,mode=mode or "Ranked",demo=d.demo==true}
 end
 function L.distance(a,b,now)
- if a.uid==b.uid then return end
+ if a.uid==b.uid or (a.mode or "Ranked")~=(b.mode or "Ranked") or (a.demo==true)~=(b.demo==true) then return end
  local gap=math.abs(a.elo-b.elo)
  local gear=math.abs(a.gear-b.gear)
+ -- Casual: peças niveladas e sem pontos. O Elo só ordena os candidatos.
+ if a.mode=="Casual" then return gap end
  local wait=math.max(0,now-math.max(a.since,b.since))
  if gap>math.min(P.maxGap,P.gap+wait*P.widen) or gear>P.gearGap then return end
  return gap+gear*P.gap

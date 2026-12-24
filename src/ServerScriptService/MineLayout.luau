@@ -5,12 +5,20 @@ local V,F=Vector3.new,CFrame.new
 local function dist2(a,b)
 	return (a.X-b.X)^2+(a.Z-b.Z)^2
 end
-local function freeGround(yard,folder)
-	local ground=yard.F_Horizonte["Pátio"]
+-- opts (regiões): ground = piso, center = Vector3, spawn = CFrame ou Vector3 e
+-- avoid = {{x,z,meiaLargura,meiaProfundidade}} em coordenadas do mundo. Sem opts, vale o Ferro Velho.
+local function freeGround(yard,folder,opts)
+	opts=opts or {}
+	local ground=opts.ground or yard.F_Horizonte["Pátio"]
+	local center=opts.center or V(0,0,0)
+	local cx,cz=center.X,center.Z
+	local spawn=opts.spawn or V(0,0,76)
+	if typeof(spawn)=="CFrame" then spawn=spawn.Position end
 	local xMax=math.floor((ground.Size.X*.5-6)/2)
 	local zMax=math.floor((ground.Size.Z*.5-6)/2)
 	local taken,cells={},{}
 	local function block(x,z,w,d)
+		x-=cx z-=cz
 		for i=math.max(-xMax,math.ceil((x-w)/2)),math.min(xMax,math.floor((x+w)/2)) do
 			for j=math.max(-zMax,math.ceil((z-d)/2)),math.min(zMax,math.floor((z+d)/2)) do
 				taken[i*1000+j]=true
@@ -18,7 +26,8 @@ local function freeGround(yard,folder)
 		end
 	end
 	-- Evita o spawn, os portais, o interior do contêiner e volumes com ou sem colisão.
-	block(0,76,7,7)
+	block(spawn.X,spawn.Z,7,7)
+	for _,a in opts.avoid or {} do block(a[1],a[2],a[3],a[4]) end
 	for _,p in yard:GetDescendants() do
 		if not p:IsA("BasePart") or p:IsDescendantOf(folder) or p==ground then continue end
 		local x,y,z,xx,xy,xz,yx,yy,yz,zx,zy,zz=p.CFrame:GetComponents()
@@ -32,17 +41,18 @@ local function freeGround(yard,folder)
 	end
 	for i=-xMax,xMax do
 		for j=-zMax,zMax do
-			if not taken[i*1000+j] then table.insert(cells,V(i*2,.94,j*2)) end
+			if not taken[i*1000+j] then table.insert(cells,V(cx+i*2,.94,cz+j*2)) end
 		end
 	end
 	assert(#cells>0,"Pátio sem terreno para mineração")
 	return cells
 end
 
-function Layout.new(nodes,rng,storage)
+Layout.free=freeGround
+function Layout.new(nodes,rng,storage,opts)
 	local state={}
 	local folder=nodes[1].Parent.Parent
-	local cells=freeGround(folder.Parent,folder)
+	local cells=freeGround(folder.Parent,folder,opts)
 	local self={folder=folder}
 	for _,node in ipairs(nodes) do
 		local model=node.Parent
@@ -63,7 +73,7 @@ function Layout.new(nodes,rng,storage)
 		local o=state[node]
 		local occupied={}
 		for _,item in folder:GetChildren() do
-			if item.Name=="Achado" then table.insert(occupied,item.CFrame.Position) end
+			if item.Name=="Achado" or item.Name=="Carga" then table.insert(occupied,item.CFrame.Position) end
 		end
 		local function score(p)
 			if o.old and dist2(p,o.old)<36^2 then return 0 end

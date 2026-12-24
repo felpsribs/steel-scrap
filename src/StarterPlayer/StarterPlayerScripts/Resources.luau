@@ -10,12 +10,17 @@ local enough,deficit=W.green,hex("FF96A4")
 local function resource(d,t)
 	if t==credit then return d.credits,"Créditos",W.hot end
 	if t==any then return C.count(d),"Sucata total",W.ice end
+	-- 11 em diante são os materiais exclusivos das regiões.
+	if t>10 then
+		local m=C.Materials[t-10]
+		return d.materials and d.materials[t-10] or 0,m.name,m.color
+	end
 	local r=C.Rarities[t]
 	return d.scrap[t],r.item,r.color
 end
 
 local function icon(parent,t,x,y,s)
-	local art=W.icon(parent,20+t,x,y,s)
+	local art=W.icon(parent,t>10 and "Core" or 20+t,x,y,s)
 	art.Name="IconeRecurso"..t
 	return art
 end
@@ -63,7 +68,7 @@ function R.stock(parent,d,width,small,detail,heading)
 end
 
 -- Os mesmos valores alimentam cartão, ficha e aviso de falta.
-function R.requirements(d,price,mats,quality)
+function R.requirements(d,price,mats,quality,extra)
 	local rows={}
 	local function add(t,need)
 		if need<=0 then return end
@@ -71,12 +76,14 @@ function R.requirements(d,price,mats,quality)
 		table.insert(rows,{id=t,label=label,own=own,need=need,missing=math.max(0,need-own)})
 	end
 	for t,n in ipairs(mats) do add(quality and any or t,n) end
-	add(credit,price)
+	for t,n in ipairs(extra or {}) do add(10+t,n) end
+	add(credit,C.price(d,price))
 	return rows
 end
 
-function R.action(rows,has,ready,id)
+function R.action(rows,has,ready,id,lock)
 	if has then return "No inventário" end
+	if lock then return "Exige "..lock end
 	if ready then return id==0 and "Refinar" or "Fabricar" end
 	local lack={}
 	for _,v in ipairs(rows) do
@@ -87,6 +94,7 @@ function R.action(rows,has,ready,id)
 	local item=lack[1]
 	if item.id==credit then return (item.missing==1 and "Falta " or "Faltam ")..item.missing.." CR" end
 	if item.id==any then return "Falta sucata  •  "..item.missing.." SC" end
+	if item.id>10 then return "Falta "..item.missing.." × "..item.label end
 	local label=item.missing==1 and item.label:gsub("^%u",string.lower) or ({"chapas","engrenagens","ligas de cobalto","fibras de ítrio","cristais solares"})[item.id]
 	return (item.missing==1 and "Falta " or "Faltam ")..item.missing.." "..label
 end
@@ -101,11 +109,12 @@ function R.card(parent,rows,width,height)
 	local step=(width-22)/2
 	local top=height-110
 	F(parent,12,top,width-24,1,border)
+	local line=#rows>4 and 16 or 23
 	for i,item in ipairs(rows) do
 		local x=12+(i-1)%2*step
-		local y=top+3+math.floor((i-1)/2)*23+(#rows<=2 and 11 or 0)
-		icon(parent,item.id,x,y,22)
-		pair(parent,item,x+25,y,step-29,22,17)
+		local y=top+3+math.floor((i-1)/2)*line+(#rows<=2 and 11 or 0)
+		icon(parent,item.id,x,y,line-1)
+		pair(parent,item,x+25,y,step-29,line-1,17)
 	end
 end
 
@@ -115,7 +124,7 @@ function R.detail(parent,rows,width,height,use)
 	L(parent,"Em estoque / necessário",14,top,width-28,20,16,W.dim,W.bold)
 	for i,item in ipairs(rows) do
 		local x=14+(i-1)%2*step
-		local y=top+24+math.floor((i-1)/2)*49
+		local y=top+24+math.floor((i-1)/2)*(#rows>4 and 38 or 49)
 		local size=step>=140 and 26 or 20
 		icon(parent,item.id,x,y+(42-size)/2,size)
 		L(parent,item.label,x+size+5,y,step-size-10,19,16,W.paper)

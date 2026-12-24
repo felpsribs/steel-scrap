@@ -12,6 +12,7 @@ local remote, api
 local rng = Random.new()
 local rooms, playing, lastInput = {}, {}, {}
 local waiting,watching = {},{}
+local invites,inviteAt = {},{}
 local FOES, MOVES, RULES = C.Foes, C.Moves, C.Combat
 local function now()
 	return workspace:GetServerTimeNow()
@@ -23,18 +24,27 @@ local function send(player, packet)
 	end
 end
 
+-- Núcleo do lutador. grow soma por nível de maestria. O PvP chega aqui com nível fixo.
+local function core(info)
+	local id=info.core and C.Cores[info.core.id] and info.core.id or "Base"
+	return id,C.Cores[id],math.clamp(info.core and info.core.level or 1,1,10)-1
+end
 local function corner(player, info)
 	local root = player and player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+	local id,rule,extra=core(info)
 	return { player = player, root = root, anchored = root and root.Anchored,
+		coreId=id, core=rule, extra=extra, dealt=0,
 		info = info, s = info.stats, wins = 0, played = 0, hits=0 }
 end
 
 -- Os pacotes de atualização não repetem os modelos e não levam referências de servidor.
-local function snapshot(f)
+local function snapshot(f,time)
 	return { pos=f.pos, dir=f.dir, aim=f.aim, guarding=f.holding, hp = f.hp, energy = f.energy, wins = f.wins,
 		action=f.action, start=f.start, finish=f.finish, motion=f.motion, hand=f.hand,
 		guard=f.guard, meter=f.meter, recover=f.recover, chain=f.chain, burst=f.burst,
 		dashAt=f.dashAt, opening=f.opening, recovery=f.required and f.taps/f.required, rising=f.rising,
+		slow=time<f.slowUntil and f.slow or nil, slowUntil=time<f.slowUntil and f.slowUntil or nil,
+		burn=f.burn>0 and time<f.burnUntil or nil,
 		emote=f.emote, emoteAt=f.emote and f.emoteAt }
 end
 
@@ -42,7 +52,7 @@ local function sync(room, time, effects)
 	room.seq=(room.seq or 0)+1
 	local packet = { kind = "State", match=room.id, seq=room.seq, at=time, riseAt=room.riseAt, movie=room.movie, final=room.final, phase = room.phase, round = room.round,
 		untilTime = room.deadline, winner = room.winner, decision = room.decision,
-		a = snapshot(room[1]), b = snapshot(room[2]), effects = effects }
+		a = snapshot(room[1],time), b = snapshot(room[2],time), effects = effects }
 	send(room[1].player, packet)
 	send(room[2].player, packet)
 	for viewer in room.viewers do send(viewer,packet) end
@@ -71,25 +81,31 @@ local function resetRound(room, time)
 		f.nextDrive,f.inputUntil,f.retreatUntil=0,0,0
 		f.wind,f.holding,f.guardUntil,f.guardAt={},false,0,0
 		f.emote,f.emoteAt=nil,nil
+		f.slow,f.slowUntil,f.burn,f.burnUntil,f.burnRate,f.ember=1,0,0,0,0,0
 		f.pending,f.taps,f.required,f.rising=nil,nil,nil,nil
 		f.react, f.nextAI = nil, (intro and room.deadline or time) + 0.65
 	end
 	sync(room, time)
 end
 
-local function begin(p1, p2, level, bot)
-	local a = corner(p1, api.fighter(p1))
-	local b = corner(p2, p2 and api.fighter(p2) or bot)
+-- mode: Campaign, Boss, Ranked, Casual ou Invite. Só Ranked move pontos.
+local function begin(p1, p2, level, foe, mode)
+	local a = corner(p1, api.fighter(p1,mode))
+	local b = corner(p2, p2 and api.fighter(p2,mode) or C.foe(foe==C.Boss and foe or level))
+	if foe and mode=="Boss" then b.s=table.clone(b.s) b.s.hp=foe.hp b.info.stats=b.s end
 	local time = now()
 	nextMatch+=1
-	local room = { a, b, id=nextMatch, viewers={}, level = level, round = 0, tick = time }
+	local room = { a, b, id=nextMatch, viewers={}, level = level, round = 0, tick = time,
+		mode=mode, foe=foe, theme=mode=="Campaign" and C.Circuit[C.circuit(level)].region or nil }
+	a.room,b.room=room,room
 	rooms[room] = true
 	for i = 1, 2 do
 		local f = room[i]
 		if f.player then
 			playing[f.player] = room
 			if f.root then f.root.Anchored = true end
-			send(f.player, { kind = "Start", match=room.id, side = i, a = a.info, b = b.info, pvp = p2 ~= nil })
+			send(f.player, { kind = "Start", match=room.id, side = i, a = a.info, b = b.info, pvp = p2 ~= nil,
+				mode=mode, theme=room.theme, level=level })
 		end
 	end
 	resetRound(room, time)
@@ -100,11 +116,15 @@ local function decided(room)
 end
 
 local function finalWinner(room)
+	if room.slain~=nil then return room.slain and 1 or nil end
 	if room.onPoints or room.countOut then return room.winner end
 	local diff = room[1].wins - room[2].wins
 	return diff ~= 0 and (diff > 0 and 1 or 2) or nil
 end
 
+local function info(f)
+	return {hits=f.hits,dealt=f.dealt,core=f.coreId}
+end
 local function finish(room, winner, quitter)
 	if not rooms[room] then return end
 	rooms[room] = nil
@@ -126,10 +146,14 @@ local function finish(room, winner, quitter)
 	local messages
 	if pvp then
 		messages=api.ranked(room[1].player,room[2].player,winner,walkout,
-			room[1].hits>=C.PvP.minHits and room[2].hits>=C.PvP.minHits)
+			room[1].hits>=C.PvP.minHits and room[2].hits>=C.PvP.minHits,room.mode,{info(room[1]),info(room[2])}) or {}
 	else
 		local f=room[1]
-		messages={api.campaign(f.player,room.level,winner,walkout,f.played>=room.round)}
+		if room.mode=="Boss" then
+			messages={api.boss and api.boss(f.player,winner,walkout,f.hits>=C.PvP.minHits,f.dealt)}
+		else
+			messages={api.campaign(f.player,room.level,winner,walkout,f.played>=room.round,info(f))}
+		end
 	end
 	for i=1,2 do
 		local p=room[i].player
@@ -140,7 +164,7 @@ local function finish(room, winner, quitter)
 			if p.Parent==Players then api.notice(p,message) end
 		else
 			send(p,{kind="Result",won=winner==i,draw=winner==nil,wo=walkout,
-				message=message,chapter=not pvp and room.level or nil,
+				message=message,mode=room.mode,chapter=not pvp and room.level or nil,
 				score=tostring(room[i].wins).."  ×  "..tostring(room[3-i].wins)})
 		end
 	end
@@ -159,6 +183,7 @@ local function startMove(room, index, move, time)
 	if not rule or atk.energy<rule.cost then return false end
 	local axis=(def.pos-atk.pos).Unit
 	local seconds=C.duration(atk.s,rule)
+	if time<atk.slowUntil then seconds*=1+(1-atk.slow)*RULES.chill end
 	if move=="Dodge" then seconds=rule.time end
 	if move=="Special" then atk.meter=0 end
 	atk.emote=nil
@@ -171,9 +196,9 @@ local function startMove(room, index, move, time)
 		local dir=atk.dir
 		if dir.Magnitude<.15 or (atk.player and time>=atk.inputUntil) then dir=-axis end
 		atk.burst=dir.Unit*R.dashLength
-		atk.dashAt=time+R.dashCooldown
+		atk.dashAt=time+math.max(.24,R.dashCooldown-(atk.core.dash and atk.core.dash+atk.core.grow*atk.extra or 0))
 	elseif rule.contact then
-		atk.pulse,atk.scored=1,false
+		atk.pulse,atk.scored,atk.marked=1,false,false
 		atk.contact=time+seconds*rule.contact
 		atk.burst=axis*(jab and .66 or 1.12)
 		atk.riposte=time<atk.opening
@@ -186,8 +211,8 @@ local function startMove(room, index, move, time)
 			-- A partir de Quina, ataques iguais seguidos ficam mais previsíveis.
 			atk.repeats = atk.lastPunch == move and atk.repeats + 1 or 0
 			atk.lastPunch = move
-			local bonus = math.clamp(atk.repeats-1, 0, 3) * (room.level-1) * 0.03
-			if rng:NextNumber() < FOES[room.level].reflex + bonus then
+			local bonus = math.clamp(atk.repeats-1, 0, 3) * (math.min(room.level or 4,4)-1) * 0.03
+			if rng:NextNumber() < room.foe.reflex + bonus then
 				def.react = math.max(time + 0.14, atk.contact - 0.23)
 			end
 		end
@@ -198,7 +223,7 @@ end
 local function cpu(room, time)
 	local bot = room[2]
 	if bot.player or bot.finish > time then return false end
-	local foe = FOES[room.level]
+	local foe = room.foe
 	local move
 	if bot.react and time >= bot.react then
 		bot.react = nil
@@ -212,6 +237,9 @@ local function cpu(room, time)
 			move = "Special"
 		elseif roll < .22 then
 			move = foe.guard
+		elseif foe.arms and rng:NextNumber()<RULES.botSkill then
+			local side=rng:NextNumber()<.5 and "Left" or "Right"
+			move=C.model(bot.info.spec,side.."Arm")~="Base" and side.."Skill" or "Right"
 		elseif roll < foe.heavy*.76 then
 			move = "Right"
 		else
@@ -219,7 +247,7 @@ local function cpu(room, time)
 		end
 	end
 	if not move then return false end
-	if bot.energy < MOVES[move].cost then move = "Left" end
+	if bot.energy < C.move(bot.info.spec,move).cost then move = "Left" end
 	local ok = startMove(room, 2, move, time)
 	local follow=move=="Left" and bot.chain<RULES.chain and rng:NextNumber()<.68
 	bot.nextAI=math.max(time,bot.finish)+(follow and .015 or foe.pause*rng:NextNumber(.42,1.05))
@@ -259,7 +287,7 @@ local function advanceFloor(room,untilTime)
 			local f=room[i]
 			if f.player and t>=f.inputUntil then f.dir=Vector3.zero end
 			if f.dir.Magnitude>.001 or f.burst then
-				local v=f.dir*Ring.speed(f.s,f.action)*dt+Ring.burst(f,t,nextT)
+				local v=f.dir*Ring.speed(f.s,f.action,t<f.slowUntil and f.slow)*dt+Ring.burst(f,t,nextT)
 				f.pos=Ring.walk(f.pos,i==1 and pb or pa,v)
 			end
 		end
@@ -295,6 +323,14 @@ local function interrupt(f,action,t,duration)
 	f.comboUntil,f.chain=0,0
 end
 
+-- O chefe tem vida comum ao servidor. Ela pode acabar por outro piloto.
+local function boss(atk,lost)
+	atk.dealt+=lost
+	local room=atk.room
+	if lost<=0 or room.mode~="Boss" or not atk.player or not api.bossHit then return end
+	local left=api.bossHit(atk.player,lost)
+	if left and left<=0 then Fight.endBoss(true) end
+end
 local function damage(atk,def,amount,t,light,ultimate)
 	local lost=math.min(def.hp,math.round(amount))
 	if lost>0 and not atk.scored then atk.hits+=1 atk.scored=true end
@@ -305,7 +341,49 @@ local function damage(atk,def,amount,t,light,ultimate)
 	local fraction=lost/def.s.hp
 	if not ultimate then atk.meter=math.min(100,atk.meter+fraction*RULES.chargeGiven) end
 	def.meter=math.min(100,def.meter+fraction*RULES.chargeTaken)
+	boss(atk,lost)
 	return lost
+end
+
+local function ignite(def,fraction,t,seconds)
+	-- Brasas não se somam. A mais forte substitui a que restou.
+	def.burn=math.max(def.burn,def.s.hp*fraction)
+	def.burnUntil,def.burnRate=t+seconds,def.burn/seconds
+end
+-- Uma marca por golpe, inclusive nos que têm vários pulsos.
+local function mark(atk,def,t,light,e)
+	local rule=atk.core
+	local n=rule.grow and rule.grow*atk.extra or 0
+	if atk.action=="Left" then
+		if rule.drain then
+			def.energy=math.max(0,def.energy-rule.drain-n)
+			e.core=atk.coreId
+		end
+		return
+	end
+	if atk.marked then return end
+	if rule.burn then ignite(def,rule.burn+n,t,rule.burnTime)
+	elseif rule.slow then def.slow,def.slowUntil=rule.slow,t+rule.slowTime+n
+	elseif rule.pull then def.energy=math.max(0,def.energy-rule.crush-n*4)
+	else return end
+	atk.marked=true
+	e.core=atk.coreId
+end
+-- A queimadura nunca decide a queda: deixa ao menos um ponto de vida.
+local function embers(room,i,dt,time)
+	local f=room[i]
+	if f.burn<=0 then return end
+	local n=math.min(f.burn,f.burnRate*dt)
+	f.burn-=n
+	f.ember+=n
+	if time>=f.burnUntil then f.burn=0 end
+	local whole=math.min(math.floor(f.ember),math.ceil(f.hp)-1)
+	if whole>=1 then
+		f.hp-=whole
+		f.ember-=whole
+		f.healAt=time+RULES.healDelay
+		boss(room[3-i],whole)
+	end
 end
 
 local function connect(room,index,effects,trade)
@@ -347,6 +425,10 @@ local function connect(room,index,effects,trade)
 		def.active=true
 		local cost=if ultimate then RULES.guardUltimate elseif rule.pulses then RULES.guardPulse
 			elseif light then RULES.guardJab else RULES.guardHeavy
+		if atk.core.guard then
+			cost+=atk.core.guard+atk.core.grow*atk.extra
+			e.core=atk.coreId
+		end
 		def.guard=math.max(0,def.guard-cost)
 		def.guardHealAt=t+RULES.guardDelay
 		if def.guard>0 then
@@ -364,17 +446,24 @@ local function connect(room,index,effects,trade)
 	if counter then interrupt(def,"Stunned",t,.26) end
 	e.counter=counter or atk.riposte or false
 	if ultimate and not trade then
-		e.result="Ultimate"
+		e.result,e.core="Ultimate",atk.coreId
 		room.movie=index
 		return 0
 	end
 	e.result="Hit"
 	if e.counter then amount*=RULES.counter end
 	e.damage=damage(atk,def,amount,t,light,false)
+	mark(atk,def,t,light,e)
 	-- O último direto abre distância. Jabs não prendem o rival em atordoamento.
 	if rule.pulses then return 0 end
 	if light then return atk.chain>=RULES.chain and 2.05 or (e.counter and 1.05 or .57) end
-	return rule.push or (e.counter and 3.25 or 2.45)
+	local push=rule.push or (e.counter and 3.25 or 2.45)
+	if atk.core.pull then
+		-- Puxa até a distância mínima, sem atravessar o rival.
+		local gap=(def.pos-atk.pos).Magnitude
+		push=math.max(R.separation+.05-gap,push-atk.core.pull-atk.core.grow*atk.extra)
+	end
+	return push
 end
 
 local function endExchange(room,t,effects)
@@ -447,20 +536,49 @@ local function cinematic(room,time)
 	if time<room.deadline then return end
 	local i=room.movie
 	local atk,def=room[i],room[3-i]
-	local lost=damage(atk,def,def.s.hp*RULES.ultimateDamage,time,false,true)
-	def.pos=Ring.clamp(def.pos+(def.pos-atk.pos).Unit*5)
-	local effects={{target=3-i,result="Hit",at=time,damage=lost,heavy=true,hand="Right",finale=true}}
+	local rule=atk.core
+	-- Contra o chefe, a suprema é medida por uma vida comum e não pela dele.
+	local base=room.mode=="Boss" and i==1 and math.min(def.s.hp,RULES.bossUltimate) or def.s.hp
+	local lost=damage(atk,def,base*rule.damage*(atk.extra>=7 and 1.04 or 1),time,false,true)
+	local axis=(def.pos-atk.pos).Unit
+	if rule.ultBreak or rule.ultExhaust then
+		def.pos=Ring.clamp(atk.pos+axis*(R.separation+.4))
+	else def.pos=Ring.clamp(def.pos+axis*5) end
+	if (def.pos-atk.pos).Magnitude<R.separation then atk.pos=Ring.clamp(def.pos-axis*(R.separation+.1)) end
+	local effects={{target=3-i,result="Hit",at=time,damage=lost,heavy=true,hand="Right",finale=true,core=atk.coreId}}
 	room.movie=nil
 	room.deadline=time+room.remaining
 	if def.hp<=0 then endExchange(room,time,effects) return end
 	room.phase,room.floorTime="Fight",time
 	for k=1,2 do interrupt(room[k],"Idle",time,.24) end
+	if rule.ultDrain then def.energy=0 end
+	if rule.ultBurn then ignite(def,rule.ultBurn,time,rule.burnTime*1.5) end
+	if rule.ultStun then interrupt(def,"Stunned",time,rule.ultStun) end
+	if rule.ultBreak then def.guard=0 interrupt(def,"Broken",time,RULES.broken) end
+	if rule.ultExhaust then def.energy=math.min(def.energy,10) interrupt(def,"Exhausted",time,RULES.exhausted*1.6) end
+	if rule.ultRefund then atk.meter=math.min(100,atk.meter+rule.ultRefund) end
 	sync(room,time,effects)
 end
 
 local function step(room, time)
 	local dt = math.clamp(time - room.tick, 0, 0.25)
 	room.tick = time
+	if room.slain~=nil and not room.final then
+		room.final,room.phase,room.movie=true,"End",nil
+		room.winner=room.slain and 1 or nil
+		room.decision=room.slain and "CHEFE DERROTADO!" or "O CHEFE FUGIU"
+		room.riseAt,room.deadline=nil,time+RULES.finish
+		for i=1,2 do
+			local f=room[i]
+			f.dir,f.holding=Vector3.zero,false
+			f.required,f.taps,f.rising=nil,nil,nil
+			if i==2 and room.slain then f.hp=0 end
+			interrupt(f,f.hp<=0 and "KO" or "Idle",time,RULES.fallTime)
+			if f.active then f.played+=1 end
+		end
+		sync(room,time)
+		return
+	end
 	if room.phase == "Intro" then
 		if time >= room.deadline then
 			room.phase, room.deadline = "Count", time + C.Entrance.countdown
@@ -518,6 +636,7 @@ local function step(room, time)
 	advanceFloor(room,cutoff)
 	for i = 1, 2 do
 		local f = room[i]
+		if a.hp>0 and b.hp>0 then embers(room,i,dt,time) end
 		if f.holding and time>=f.guardUntil then dropGuard(f,time) end
 		if time>=f.finish and f.action~="Idle" then
 			if f.action=="Broken" then f.guard=RULES.guardLife*.5 end
@@ -562,8 +681,22 @@ function Fight.busy(player)
 	return waiting[player] ~= nil or playing[player] ~= nil or watching[player] ~= nil or api.locked(player)
 end
 
+-- Encerra todas as salas do chefe. won=false quando o tempo dele acaba.
+function Fight.endBoss(won)
+	for room in pairs(rooms) do
+		if room.mode=="Boss" and room.slain==nil then room.slain=won==true end
+	end
+end
+
+local function dropInvites(player)
+	invites[player]=nil
+	for _,list in invites do list[player]=nil end
+end
+
 function Fight.remove(player)
 	lastInput[player] = nil
+	dropInvites(player)
+	if player.Parent~=Players then inviteAt[player]=nil end
 	if watching[player] then
 		watching[player].viewers[player]=nil
 		watching[player]=nil
@@ -589,14 +722,16 @@ end
 function Fight.pair(a,b,ta,tb)
 	if a==b or not ta or not tb or waiting[a]~=ta or waiting[b]~=tb then return false end
 	if not api.available(a) or not api.available(b) then return false end
+	local mode=ta.mode or "Ranked"
+	if mode~=(tb.mode or "Ranked") then return false end
 	waiting[a],waiting[b]=nil,nil
-	begin(a,b,1)
+	begin(a,b,nil,nil,mode)
 	return true
 end
 function Fight.await(p,t)
 	if playing[p] or watching[p] or waiting[p] then return false end
 	waiting[p]=t
-	send(p,{kind="Queue",transfer=true})
+	send(p,{kind="Queue",transfer=true,mode=t.mode})
 	return true
 end
 function Fight.fail(p,t,reason)
@@ -630,7 +765,8 @@ function Fight.handle(player, action, param)
 		end
 		selected.viewers[player],watching[player]=true,selected
 		send(player,{kind="Start",match=selected.id,side=1,watching=true,
-			a=selected[1].info,b=selected[2].info,pvp=selected[2].player~=nil})
+			a=selected[1].info,b=selected[2].info,pvp=selected[2].player~=nil,
+			mode=selected.mode,theme=selected.theme,level=selected.level})
 		sync(selected,now())
 		return
 	end
@@ -724,22 +860,67 @@ function Fight.handle(player, action, param)
 		if startMove(room,index,param,time) then sync(room,time) end
 		return
 	end
-	if action~="Campaign" and action~="PvP" then return end
+	if action=="Decline" then
+		local other=type(param)=="number" and Players:GetPlayerByUserId(param)
+		local list=invites[player]
+		if other and list and list[other] then
+			list[other]=nil
+			api.notice(other,player.DisplayName.." recusou o desafio.")
+		end
+		return
+	end
+	if action~="Campaign" and action~="PvP" and action~="Boss" and action~="Invite" and action~="Accept" then return end
 	if Fight.busy(player) or not api.available(player) then
 		api.notice(player,"Termine a ação atual para buscar um duelo.")
 		return
 	end
 	if action=="Campaign" then
-		if not api.unlocked(player,param) then
-			api.notice(player,"Vença o capítulo anterior para liberar este rival.")
+		local ok,reason=api.unlocked(player,param)
+		if not ok then
+			api.notice(player,reason or "Vença o capítulo anterior para liberar este rival.")
 			return
 		end
-		begin(player,nil,param,C.foe(param))
+		if not FOES[param] then return end
+		begin(player,nil,param,FOES[param],"Campaign")
+	elseif action=="Boss" then
+		local foe,reason
+		if api.bossOpen then foe,reason=api.bossOpen(player) end
+		if not foe then api.notice(player,reason or "O chefe não está no ferro-velho agora.") return end
+		begin(player,nil,nil,foe,"Boss")
+	elseif action=="Invite" or action=="Accept" then
+		local other=type(param)=="number" and Players:GetPlayerByUserId(param)
+		if not other or other==player then api.notice(player,"Esse jogador saiu do servidor.") return end
+		local received=invites[player] and invites[player][other]
+		if received and time<received then
+			-- Convites cruzados valem como aceite dos dois lados.
+			if Fight.busy(other) or not api.available(other) or (api.compatible and not api.compatible(player,other)) then
+				api.notice(player,other.DisplayName.." está em outra atividade.")
+				return
+			end
+			dropInvites(player) dropInvites(other)
+			begin(other,player,nil,nil,"Invite")
+			return
+		end
+		local fits,why=true,nil
+		if api.compatible then fits,why=api.compatible(player,other) end
+		if not fits then api.notice(player,why or "Este duelo não está disponível.") return end
+		if action=="Accept" then api.notice(player,"Este convite já expirou.") return end
+		if time<(inviteAt[player] or 0) then api.notice(player,"Aguarde um instante para desafiar de novo.") return end
+		if Fight.busy(other) or not api.available(other) then
+			api.notice(player,other.DisplayName.." está em outra atividade.")
+			return
+		end
+		local list=invites[other] or {}
+		if list[player] and time<list[player] then api.notice(player,"Convite já enviado. Aguarde a resposta.") return end
+		invites[other],inviteAt[player]=list,time+3
+		list[player]=time+C.PvP.invite
+		send(other,{kind="Invite",from=player.UserId,name=player.DisplayName,untilAt=list[player]})
+		api.notice(player,"Desafio enviado para "..other.DisplayName..".")
 	else
-		local t={}
+		local t={mode=param=="Casual" and "Casual" or "Ranked"}
 		waiting[player]=t
-		send(player,{kind="Queue"})
-		api.enqueue(player,t)
+		send(player,{kind="Queue",mode=t.mode})
+		api.enqueue(player,t,t.mode)
 	end
 end
 

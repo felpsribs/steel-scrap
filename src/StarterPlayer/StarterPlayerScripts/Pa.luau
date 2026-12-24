@@ -123,26 +123,26 @@ local function preparar()
 	return efeitos
 end
 
--- Monte mais próximo do personagem (Node1..Node20 no Ferro Velho).
+-- Monte mais próximo do personagem. Cada área de coleta repete os nomes Node1, Node2...
 local function monte(char)
 	local raiz = char:FindFirstChild("HumanoidRootPart")
 	local mundo = workspace:FindFirstChild("SteelWorld")
-	local patio = mundo and mundo:FindFirstChild("Yard")
-	if not raiz or not patio then return nil end
+	if not raiz or not mundo then return nil end
 	local tool=char:FindFirstChildOfClass("Tool")
 	local name=tool and tool:GetAttribute("Deposit")
-	if name then
-		local node=patio:FindFirstChild(name,true)
-		if node then return node end
-	end
-	local melhor, dist = nil, 16
-	for _, obj in ipairs(patio:GetDescendants()) do
-		if obj:IsA("BasePart") and obj.Name:match("^Node%d+$") then
-			local d = (obj.Position - raiz.Position).Magnitude
-			if d < dist then melhor, dist = obj, d end
+	local melhor, dist, exato = nil, 16, nil
+	for _, area in ipairs(mundo:GetChildren()) do
+		local pasta = area:FindFirstChild("Depositos")
+		for _, pilha in ipairs(pasta and pasta:GetChildren() or {}) do
+			local obj = pilha:IsA("Model") and pilha.PrimaryPart
+			if obj then
+				local d = (obj.Position - raiz.Position).Magnitude
+				if d < dist then melhor, dist = obj, d end
+				if obj.Name == name and d < 52 then exato = obj end
+			end
 		end
 	end
-	return melhor
+	return exato or melhor
 end
 
 local function batida(pos,forte)

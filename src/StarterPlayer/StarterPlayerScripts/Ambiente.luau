@@ -3,10 +3,12 @@
 -- Tudo roda só no cliente: nada replica para o servidor nem para os outros jogadores.
 --
 -- API
---   Ambiente.apply(zona)    "Yard" (Ferro Velho), "Shop" (Oficina) ou "Arena" (Arena X1).
+--   Ambiente.apply(zona)    "Yard" (Ferro Velho), "Shop" (Oficina), "Arena" (Arena X1) ou uma
+--                           região ("Fabrica", "Mercado", "Militar", "Metropole").
 --                           Faz a transição em ~0,8 s e liga as animações daquela zona.
 --                           A primeira chamada inicia o animador. Zonas desconhecidas são ignoradas.
 --   Ambiente.luta(ativa)    Foco de câmera e contraste do ringue durante a luta (Battle chama).
+--   Ambiente.theme(regiao)  Tinge a arena com as cores da liga daquela região. nil ou "Yard" volta ao padrão.
 --   Ambiente.qualidade()    Nível gráfico estimado de 1 a 10 (Automático conta como 6).
 --   Ambiente.Presets        Tabelas de valores por zona, para ajuste fino.
 --
@@ -57,6 +59,58 @@ Ambiente.Presets = {
 		raios = { Intensity = 0, Spread = 0.5 },
 		foco = { FarIntensity = 0.16, NearIntensity = 0, FocusDistance = 30, InFocusRadius = 30 },
 	},
+	-- Regiões. nevoa é linear (barata no celular) e fecha o horizonte antes da borda do piso.
+	Fabrica = {
+		luz = { ClockTime = 17.3, Brightness = 1.7, Ambient = rgb(120,100,92), OutdoorAmbient = rgb(158,134,116),
+			ColorShift_Top = rgb(255,190,130), ColorShift_Bottom = rgb(84,66,58),
+			EnvironmentDiffuseScale = 0.4, EnvironmentSpecularScale = 0.45, ExposureCompensation = 0 },
+		ar = { Density = 0, Offset = 0, Color = rgb(206,160,124), Decay = rgb(110,76,60), Glare = 0, Haze = 0 },
+		bloom = { Intensity = 0.4, Size = 24, Threshold = 1.15 },
+		cor = { Contrast = 0.05, Saturation = -0.08, Brightness = 0, TintColor = rgb(255,241,226) },
+		raios = { Intensity = 0.04, Spread = 0.7 },
+		foco = { FarIntensity = 0.08, NearIntensity = 0, FocusDistance = 48, InFocusRadius = 80 },
+		nevoa = { rgb(176,130,98), 80, 330 },
+	},
+	Mercado = {
+		luz = { ClockTime = 21, Brightness = 0.7, Ambient = rgb(156,138,190), OutdoorAmbient = rgb(164,146,204),
+			ColorShift_Top = rgb(150,120,220), ColorShift_Bottom = rgb(60,40,90),
+			EnvironmentDiffuseScale = 0.3, EnvironmentSpecularScale = 0.7, ExposureCompensation = 0.5 },
+		ar = { Density = 0, Offset = 0, Color = rgb(90,70,130), Decay = rgb(40,30,60), Glare = 0, Haze = 0 },
+		bloom = { Intensity = 0.55, Size = 26, Threshold = 1.2 },
+		cor = { Contrast = 0.08, Saturation = 0.08, Brightness = 0, TintColor = rgb(246,236,255) },
+		raios = { Intensity = 0, Spread = 0.5 },
+		foco = { FarIntensity = 0.08, NearIntensity = 0, FocusDistance = 44, InFocusRadius = 70 },
+		nevoa = { rgb(52,38,80), 70, 300 },
+	},
+	Militar = {
+		luz = { ClockTime = 11.2, Brightness = 2.1, Ambient = rgb(122,122,104), OutdoorAmbient = rgb(166,166,142),
+			ColorShift_Top = rgb(250,240,204), ColorShift_Bottom = rgb(88,86,66),
+			EnvironmentDiffuseScale = 0.45, EnvironmentSpecularScale = 0.35, ExposureCompensation = -0.05 },
+		ar = { Density = 0, Offset = 0, Color = rgb(198,194,160), Decay = rgb(110,108,82), Glare = 0, Haze = 0 },
+		bloom = { Intensity = 0.25, Size = 20, Threshold = 1.3 },
+		cor = { Contrast = 0.06, Saturation = -0.16, Brightness = 0, TintColor = rgb(252,252,236) },
+		raios = { Intensity = 0.05, Spread = 0.7 },
+		foco = { FarIntensity = 0.1, NearIntensity = 0, FocusDistance = 52, InFocusRadius = 84 },
+		nevoa = { rgb(190,186,154), 90, 340 },
+	},
+	Metropole = {
+		luz = { ClockTime = 19.2, Brightness = 1.2, Ambient = rgb(156,170,200), OutdoorAmbient = rgb(172,190,222),
+			ColorShift_Top = rgb(180,214,255), ColorShift_Bottom = rgb(54,66,104),
+			EnvironmentDiffuseScale = 0.4, EnvironmentSpecularScale = 0.9, ExposureCompensation = 0.2 },
+		ar = { Density = 0, Offset = 0, Color = rgb(110,150,205), Decay = rgb(50,64,110), Glare = 0, Haze = 0 },
+		bloom = { Intensity = 0.5, Size = 26, Threshold = 1.2 },
+		cor = { Contrast = 0.06, Saturation = 0.05, Brightness = 0, TintColor = rgb(238,247,255) },
+		raios = { Intensity = 0, Spread = 0.5 },
+		foco = { FarIntensity = 0.08, NearIntensity = 0, FocusDistance = 50, InFocusRadius = 84 },
+		nevoa = { rgb(74,100,150), 90, 340 },
+	},
+}
+-- Cores da arena por liga: {tinta final, ambiente, luz de cima}. A leitura dos robôs não muda.
+Ambiente.Temas = {
+	Fabrica = { rgb(255,238,218), rgb(150,130,112), rgb(255,206,160) },
+	Mercado = { rgb(246,232,255), rgb(136,118,164), rgb(222,190,255) },
+	Militar = { rgb(246,252,230), rgb(132,140,114), rgb(230,244,196) },
+	Metropole = { rgb(228,248,255), rgb(112,142,168), rgb(180,236,255) },
 }
 -- Sobreposição durante a luta: foco nos lutadores (câmera a ~19 studs) e plateia desfocada.
 local LUTA = {
@@ -64,7 +118,7 @@ local LUTA = {
 	cor = { Contrast = 0.067 },
 }
 
-local atual, lutando, iniciado
+local atual, lutando, iniciado, tema
 local efeitos = {}
 
 function Ambiente.qualidade()
@@ -100,10 +154,14 @@ local function neblina()
 	-- A névoa linear mantém o recorte da usina nas qualidades sem dispersão.
 	local yard=atual=="Yard"
 	efeitos.ar.Parent=if yard then script else Lighting
+	local nevoa=atual and Ambiente.Presets[atual].nevoa
+	if nevoa then efeitos.ar.Parent=script end
 	if yard then
 		Lighting.FogColor=rgb(119,132,167)
 		Lighting.FogStart=64
 		Lighting.FogEnd=308
+	elseif nevoa then
+		Lighting.FogColor,Lighting.FogStart,Lighting.FogEnd=nevoa[1],nevoa[2],nevoa[3]
 	end
 end
 local function ajustarQualidade()
@@ -127,9 +185,10 @@ local function ajustarQualidade()
 end
 
 -- Animações locais. 15 Hz bastam para LEDs e não pesam no celular.
-local alvos = { Yard = {}, Shop = {}, Arena = {} }
-local function catalogar(mundo)
+local alvos = { Yard = {}, Shop = {}, Arena = {}, Fabrica = {}, Mercado = {}, Militar = {}, Metropole = {} }
+local function catalogar(mundo, unica)
 	for nome, lista in pairs(alvos) do
+		if unica and nome ~= unica then continue end
 		table.clear(lista)
 		local pasta = mundo:FindFirstChild(nome)
 		if pasta then
@@ -235,6 +294,32 @@ local function iniciar()
 	end)
 end
 
+-- As regiões chegam do servidor depois da partida. Lê a pasta na primeira visita, já replicada.
+local vistas = {}
+local function visitar(zona)
+	if vistas[zona] or not Ambiente.Presets[zona].nevoa then return end
+	vistas[zona] = true
+	task.spawn(function()
+		local mundo = workspace:WaitForChild("SteelWorld", 20)
+		local pasta = mundo and mundo:WaitForChild(zona, 20)
+		if not pasta then vistas[zona] = nil return end
+		pasta:WaitForChild("Depositos", 20)
+		task.wait(1)
+		catalogar(mundo, zona)
+		ajustarQualidade()
+	end)
+end
+
+-- Preset da arena com a tinta da liga, se houver.
+local function arena()
+	local base, cores = Ambiente.Presets.Arena, Ambiente.Temas[tema]
+	if not cores then return base end
+	local preset = table.clone(base)
+	preset.luz, preset.cor = table.clone(base.luz), table.clone(base.cor)
+	preset.cor.TintColor, preset.luz.Ambient, preset.luz.ColorShift_Top = cores[1], cores[2], cores[3]
+	return preset
+end
+
 local function aplicar(preset, foco)
 	neblina()
 	tween(Lighting, preset.luz)
@@ -250,18 +335,28 @@ function Ambiente.apply(zona)
 	if not preset then return end
 	iniciar()
 	atual = zona
+	visitar(zona)
+	if zona == "Arena" then preset = arena() end
 	aplicar(preset, lutando and zona == "Arena" and LUTA.foco or nil)
 	if lutando and zona == "Arena" then tween(efeitos.cor, LUTA.cor) end
+end
+
+function Ambiente.theme(regiao)
+	tema = Ambiente.Temas[regiao] and regiao or nil
+	if iniciado and atual == "Arena" then
+		aplicar(arena(), lutando and LUTA.foco or nil)
+		if lutando then tween(efeitos.cor, LUTA.cor) end
+	end
 end
 
 function Ambiente.luta(ativa)
 	lutando = ativa and true or false
 	iniciar()
-	local preset = Ambiente.Presets[atual or "Arena"]
+	local preset = (atual or "Arena") == "Arena" and arena() or Ambiente.Presets[atual]
 	if lutando then
 		-- A luta sempre acontece no ringue da Arena, mesmo que a zona ainda não tenha sido aplicada.
 		atual = "Arena"
-		aplicar(Ambiente.Presets.Arena, LUTA.foco)
+		aplicar(arena(), LUTA.foco)
 		tween(efeitos.cor, LUTA.cor)
 	else
 		aplicar(preset)

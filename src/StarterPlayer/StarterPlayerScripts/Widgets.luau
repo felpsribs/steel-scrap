@@ -168,7 +168,8 @@ local art={
 local newCells={Helmet=1,Piston=2,Forge=3,Core=4,Shovel=5,Belt=6,Crate=9,
 	[1]=1,[2]=7,[3]=2,[5]=8,[6]=8,[7]=4,[8]=5,[10]=5,[11]=5,[12]=5,[13]=5,[15]=4,[16]=7}
 local sheets={"rbxassetid://74990754226312","rbxassetid://111635952712520"}
-function W.icon(parent,id,x,y,s,tint)
+-- level troca só o número da ferramenta: a arte embutida tem cinco pás.
+function W.icon(parent,id,x,y,s,tint,number)
 	local f=W.frame(parent,x,y,s,s)
 	f.Name="Arte"..tostring(id)
 	local slot=assert(art[id],"Ícone inválido")
@@ -196,9 +197,12 @@ function W.icon(parent,id,x,y,s,tint)
 		local w,h=math.min(48,s*.44),math.min(30,s*.32)
 		local level=W.frame(f,s-w,s-h,w,h,W.deep,5)
 		W.line(level,tint or W.hot,2)
-		W.label(level,"N"..(id-8),0,0,w,h,18,W.paper,W.black,true)
+		W.label(level,"N"..(number or id-8),0,0,w,h,18,W.paper,W.black,true)
 	end
 	return f
+end
+function W.tool(parent,tier,x,y,s,tint)
+	return W.icon(parent,8+math.min(tier,5),x,y,s,tint,tier)
 end
 -- Filetes de luz nos painéis e nos estados ativos.
 function W.shade(frame,top,bottom,angle)

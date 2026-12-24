@@ -55,6 +55,8 @@ d=E.load({credits=6000})
 local stats=C.stats(d)
 local countRobots=0
 for _,id in C.RobotOrder do
+	-- A garagem aceita cinco robôs. Cada chassi é comprado em um perfil próprio.
+	d=E.load({credits=6000})
 	if id~="Rebite" then assert(E.act(d,"BuyRobot",id)) end
 	local fighter=C.fighter(E.load(d))
 	for key,value in stats do assert(fighter.stats[key]==value) end

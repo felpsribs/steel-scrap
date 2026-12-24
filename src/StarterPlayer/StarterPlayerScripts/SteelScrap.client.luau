@@ -11,6 +11,7 @@ local p=Players.LocalPlayer
 pcall(function() p:WaitForChild("PlayerGui").ScreenOrientation=Enum.ScreenOrientation.LandscapeSensor end)
 local steel=game.ReplicatedStorage:WaitForChild("Steel")
 local C=require(steel:WaitForChild("Config"))
+local X=require(steel:WaitForChild("Expansao"))
 local Robot=require(steel:WaitForChild("Robot"))
 local W=require(script.Parent:WaitForChild("Widgets"))
 local Entrega=require(script.Parent:WaitForChild("Entrega"))
@@ -22,6 +23,8 @@ local Garage=require(script.Parent:WaitForChild("Garage"))
 local Ranking=require(script.Parent:WaitForChild("Ranking"))
 local Duels=require(script.Parent:WaitForChild("Duels"))
 local Central=require(script.Parent:WaitForChild("Central"))
+local Painel=require(script.Parent:WaitForChild("Painel"))
+local Colecao=require(script.Parent:WaitForChild("Colecao"))
 local section,waypoint,marker
 local Battle=require(script.Parent:WaitForChild("Battle"))
 local remote=steel:WaitForChild("Channel")
@@ -278,7 +281,7 @@ local counters={credits={},scrap={}}
 local function counterText(key,v)
 	v=math.floor(v+.5)
 	if key=="credits" then return v.." CR" end
-	return v.." / "..C.Tools[C.tier(data)].cap
+	return v.." / "..C.capacity(data)
 end
 local function counter(key,label,target)
 	local c=counters[key]
@@ -332,9 +335,9 @@ local function guide(page)
 end
 local function route(parent,y,sw)
 	local world=workspace:FindFirstChild("SteelWorld")
-	local yard=zone=="Yard"
+	local yard=zone~="Shop"
 	local dest=yard and "Portal_Shop" or waypoint==1 and "BancadaFabricacao" or "Bancada"
-	local target=world and world:FindFirstChild(dest,true)
+	local target=world and (zone=="Yard" or zone=="Shop") and world:FindFirstChild(dest,true)
 	if not target then return end
 	local name=yard and "Oficina" or waypoint==1 and "Fabricação" or "Montagem"
 	local w=math.min(sw-28,222)
@@ -401,14 +404,23 @@ drawHUD=function()
 	chatLayout(size)
 	local sw,sh=size.X,size.Y
 	if sw<40 or sh<60 then return end
-	local cap=C.Tools[C.tier(data)].cap
-	local count=C.count(data)
+	local cap=C.capacity(data)
+	local count=C.load(data)
+	local level,done,need=X.level(data.xp or 0)
+	local mission=X.current(data)
+	local info={level=level,ratio=need and done/need or 1,text="Todas as missões principais concluídas"}
+	if mission then
+		local have,goal,ready=X.progress(data,mission)
+		info.ready=ready
+		info.text=ready and "Resgatar: "..mission.title or mission.title..(goal>1 and "   "..have.."/"..goal or "")
+	end
+	if data.demo then info.text="DEMO  •  "..info.text end
 	local full=count>=cap
-	local hx,hy,hw,bottom=HUD.draw(hud,rail,size,Input.TouchEnabled and jumpRect(size),count,cap,data.credits,counter,request,search)
+	local hx,hy,hw,bottom=HUD.draw(hud,rail,size,Input.TouchEnabled and jumpRect(size),count,cap,data.credits,counter,request,search,info)
 	if waypoint then route(hud,bottom+6,sw) end
 	toastY=bottom+(marker and 80 or 30)
-	if not marker and zone=="Yard" and (full or not data.dug) then
-		local msg=full and "Inventário cheio · Venda sucata" or "Chegue perto da sucata"
+	if not marker and X.isMine(zone) and (full or not data.dug) then
+		local msg=full and "Mochila cheia · Vá ao sucateiro" or "Chegue perto da sucata"
 		local hint=F(hud,hx,hy+5,hw,34,ink,5)
 		hint.Name="Dica"
 		W.plate(hint,full and hot or W.ice)
@@ -429,7 +441,11 @@ refresh=function()
 			Ranking.clear()
 			refresh()
 		end)
-	elseif menu=="Robots" or menu=="Missions" or menu=="More" then
+	elseif menu and Painel.has(menu) then
+		Painel.draw(ui,data,menu,section,{send=send,open=open,close=close,guide=guide,zone=zone,redraw=refresh,
+			say=function(msg) notice(msg,nil,true) end,
+			choose=function(i) if section~=i then section=i refresh() end end})
+	elseif menu=="Robots" then
 		Central.draw(ui,data,menu,section,function(i)
 			if section~=i then section=i refresh() end
 		end,open,guide,close)
@@ -446,6 +462,7 @@ close=function(keepChat)
 	if keepChat~=true then updateCoreUI() end
 	HUD.clear()
 	Central.clear()
+	Painel.clear()
 	Ranking.clear()
 	Duels.clear()
 	Garage.clear()
@@ -453,13 +470,14 @@ close=function(keepChat)
 	Prompts.Enabled=not starting and not fighting
 	if data then drawHUD() end
 end
-local pages={Settings=true,Duels=true,Tools=true,Ranking=true,Robots=true,Missions=true,More=true}
+local pages={Settings=true,Duels=true,Tools=true,Ranking=true,Robots=true}
 open=function(mode,page,won,chapter)
 	if starting or fighting or not data or digging then return end
 	if mode=="Store" then mode,page="Tools","Store" end
-	if not pages[mode] and not (mode=="Shop" and zone=="Shop") then return end
-	if menu then Entrega.clear() HUD.clear() Central.clear() Ranking.clear() Garage.clear() Duels.clear() end
-	menu,section=mode,1
+	if mode=="Leagues" then mode,page="Duels","Campaign" end
+	if not pages[mode] and not Painel.has(mode) and not (mode=="Shop" and zone=="Shop") then return end
+	if menu then Entrega.clear() HUD.clear() Central.clear() Painel.clear() Ranking.clear() Garage.clear() Duels.clear() end
+	menu,section=mode,Painel.has(mode) and type(page)=="number" and page or 1
 	if mode=="Shop" and waypoint==page then waypoint=nil end
 	if mode=="Shop" and display then display:Destroy() display=nil end
 	coverStation(page or 2)
@@ -647,6 +665,7 @@ remote.OnClientEvent:Connect(function(cmd,a,b,c)
 			task.delay(.12,look)
 		end
 		pedestal()
+		Colecao.update(data,zone)
 		refresh()
 		if last and not changed and not starting and not fighting then
 			local reward=Entrega.detect(last,data)
@@ -656,7 +675,7 @@ remote.OnClientEvent:Connect(function(cmd,a,b,c)
 				local stock=ui:FindFirstChild("Saldo0",true)
 				if stock then fx.weld(stock,UDim2.fromScale(.5,.5),hot,.95) fx.glint(stock,hot) end
 			elseif not menu and not digging then
-				local gain=C.count(data)-C.count(last)
+				local gain=C.load(data)-C.load(last)
 				local label=gain>0 and counters.scrap.label or (data.credits>last.credits and counters.credits.label)
 				if label then fx.deposit(ui,label,gain>0 and 26 or 20) end
 			end
@@ -665,6 +684,8 @@ remote.OnClientEvent:Connect(function(cmd,a,b,c)
 		saveBanner.Visible=a==true
 		if a==false then notice("Conexão restabelecida. Progresso salvo.") end
 	elseif cmd=="Notice" then notice(a,b,c)
+	elseif cmd=="Level" then
+		if hud.Visible then fx.weld(ui,UDim2.fromScale(.5,.16),hot,1.35) end
 	elseif cmd=="Open" then open(a,b)
 	elseif cmd=="DigHit" then challenge.feedback(a,b,true,c)
 	elseif cmd=="DigMiss" then challenge.feedback(a,nil,false)

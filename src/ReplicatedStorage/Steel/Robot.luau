@@ -607,6 +607,68 @@ local function mount(group,bone,tint)
 	return b
 end
 
+-- Peças da expansão: blocos simples sobre as malhas do chassi. Provisório até haver modelos próprios.
+local coreTint={Eletrico=RGB(255,228,92),Termico=RGB(255,106,43),Criogenico=RGB(159,232,255),
+	Magnetico=RGB(200,107,255),Gravitacional=RGB(106,61,255),Quantico=RGB(102,255,217)}
+local function extra(group,bone)
+	return function(size,cf,color,neon,round)
+		local p=part("Acessório",size,bone.CFrame*cf,color,neon and M.Neon or M.Metal)
+		if round then p.Shape=Enum.PartType.Cylinder end
+		weld(group,bone,p,cf)
+	end
+end
+local add={}
+function add.Escudo(b,s,tint,lamp)
+	b(V(.18,2.05,1.72),C(s*.78,-.86,-.12),tint)
+	b(V(.10,1.62,1.28),C(s*.90,-.86,-.12),iron)
+	b(V(.06,1.30,.10),C(s*.97,-.86,-.12),lamp,true)
+	b(V(.42,.26,.40),C(s*.55,-.86,0),dark)
+end
+function add.Propulsora(b,s,tint,lamp)
+	b(V(.66,.92,.42),C(0,-.62,.47),tint)
+	b(V(.34,.42,.42),C(0,-1.22,.50)*Z90,iron,false,true)
+	b(V(.07,.32,.32),C(0,-1.41,.50)*Z90,lamp,true,true)
+	b(V(.10,.62,.50),C(s*.40,-.52,.62),dark)
+end
+function add.Sentinela(b,_,tint,lamp)
+	b(V(1.04,.24,.98),C(0,.72,-.02),tint)
+	for _,s in {-1,1} do b(V(.16,.78,.74),C(s*.52,.16,-.10),tint) end
+	b(V(.52,.06,.05),C(0,.72,-.53),lamp,true)
+end
+function add.Predador(b,_,tint,lamp)
+	for _,s in {-1,1} do
+		b(V(.15,.72,.20),C(s*.44,.86,-.10)*A(-.42,0,-s*.36),tint)
+		b(V(.09,.30,.11),C(s*.60,1.24,-.24)*A(-.62,0,-s*.36),lamp,true)
+	end
+	b(V(.20,.20,.66),C(0,.74,-.18),dark)
+end
+function add.Radar(b,_,tint,lamp)
+	b(V(.09,.86,.09),C(.30,1.05,.12),steel)
+	b(V(.13,.13,.13),C(.30,1.50,.12),lamp,true)
+	b(V(.10,.62,.62),C(-.22,.98,.08)*A(0,.5,.3),tint,false,true)
+	b(V(.13,.20,.20),C(-.22,.98,.08)*A(0,.5,.3),lamp,true,true)
+end
+function add.Fortaleza(b,_,tint,lamp)
+	for _,s in {-1,1} do
+		b(V(.44,1.16,.24),C(s*.98,.52,-.80)*A(0,s*.16,0),tint)
+		b(V(.30,.08,.06),C(s*.98,.94,-.94)*A(0,s*.16,0),lamp,true)
+	end
+	b(V(1.90,.92,.26),C(0,.58,.86),iron)
+end
+function add.Carbono(b,_,_,lamp)
+	for _,s in {-1,1} do
+		b(V(.14,1.05,.10),C(s*1.02,.50,-.74)*A(0,0,s*.22),dark)
+		b(V(.05,.88,.05),C(s*.90,.48,-.79)*A(0,0,s*.22),lamp,true)
+	end
+end
+function add.Reator(b,_,tint,lamp)
+	for _,s in {-1,1} do
+		b(V(1.20,.50,.50),C(s*.46,.46,1.04)*Z90,tint,false,true)
+		b(V(.10,.53,.53),C(s*.46,.70,1.04)*Z90,lamp,true,true)
+		b(V(.10,.53,.53),C(s*.46,.24,1.04)*Z90,lamp,true,true)
+	end
+end
+
 local function hydraulic(group,a,b,d,x,y)
 	local function rod(bone,width,length,color)
 		local p=part("Haste",V(length,width,width),bone.CFrame,color)
@@ -682,6 +744,11 @@ local function geometry(r,spec,only,bones,groups)
 			table.insert(r.leds,rear.box(V(.115,.054,.045),C(j*.193,turbine and -.34 or .69,turbine and .89 or .94),"lamp","LED de estado"))
 		end
 	end
+	local function attach(key,group,bone,s)
+		local fn=add[spec.models and spec.models[key]]
+		if fn then fn(extra(group,bone),s,tint,light(key)) end
+	end
+	if not only or only=="Torso" then attach("Torso",body,chest) end
 	local socket=sockets[robot]
 	local heart=Instance.new("Attachment")
 	heart.Name,heart.Position,heart.Parent="Nucleo",socket.Position,chest
@@ -691,7 +758,7 @@ local function geometry(r,spec,only,bones,groups)
 		core(V(.16,.55*w,.55*w),Y90,iron,Enum.PartType.Cylinder)
 		core(V(.07,.45*w,.45*w),C(0,0,-.061)*Y90,tint,Enum.PartType.Cylinder)
 		core(V(.05,.32*w,.32*w),C(0,0,-.094)*Y90,dark,Enum.PartType.Cylinder)
-		r.glow=light("Core")
+		r.glow=coreTint[spec.models and spec.models.Core] or light("Core")
 		r.lens=mount(group,chest,r.glow).drum(.205*w,.04,socket*C(0,0,-.134)*Y90,"lamp","Lente")
 		r.lightBase=.25+.12*(spec.parts and spec.parts.Core or 1)
 		r.light=Instance.new("PointLight")
@@ -716,6 +783,7 @@ local function geometry(r,spec,only,bones,groups)
 			table.insert(r.eyes,eye)
 			r.neck[i]=hydraulic(group,chest,head,.135,.42,.42)
 		end
+		attach("Head",group,head)
 	end
 	for i,s in {-1,1} do
 		local prefix=i==1 and "Left" or "Right"
@@ -758,6 +826,7 @@ local function geometry(r,spec,only,bones,groups)
 				side.beacon=mount(arm,c,side.color).drum(.156,.043,C(s*.542*w,0,0),"lamp","Pulso")
 				tip.Position,tip.Parent=V(0,0,-reach[id]),rotor
 			else
+				attach(arm.Name,arm,b,s)
 				shell(arm,c,c.Name)(V(1.09,.91,1.24)*w,C(0,0,-.10))
 				tip.Position,tip.Parent=V(0,.06,-.76)*w,c
 			end
@@ -772,6 +841,7 @@ local function geometry(r,spec,only,bones,groups)
 			if id=="Leve" or id=="Blindada" or id=="Industrial" then
 				shell(leg,b,id)(V(.87*w,.94,.29),C(0,-.84,-.353))
 			end
+			attach(leg.Name,leg,b,s)
 			mount(leg,b,light(leg.Name)).box(V(.31,.041,.041),C(0,.125,-.53),"lamp","Qualidade")
 		end
 	end

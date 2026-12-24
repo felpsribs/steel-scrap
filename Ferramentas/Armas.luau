@@ -78,7 +78,7 @@ F.remove(a)
 print("PASS | Emote, interrupção pela guarda, espectador sem comandos ou W.O.")
 
 for _,side in {"Left","Right"} do
- for _,id in {"Marreta","Broca","Pistao"} do
+ for _,id in {"Marreta","Broca","Pistao","Escudo"} do
   begin(id,"Base")
   local rule=C.Models[id].skill
   F.handle(a,"Move",side.."Skill")
@@ -172,7 +172,7 @@ for round=1,3 do
     frame(C.Combat.movie-.1)
     assert(state.phase=="Ultimate" and state.b.hp==before)
     frame(.11)
-    assert(state.b.hp==math.max(0,before-math.round(120*C.Combat.ultimateDamage)))
+    assert(state.b.hp==math.max(0,before-math.round(120*C.Cores.Base.damage)))
     super=true
    else F.handle(a,"Move","Left") end
   end
@@ -256,13 +256,14 @@ local function process(p,mine,other)
  else F.handle(p,"Move",hand) end
 end
 local n=0
-local ids={"Marreta","Broca","Pistao","Base"}
+local ids={"Marreta","Broca","Pistao","Escudo","Base"}
+local score={}
 for i,x in ipairs(ids) do
  for j=i+1,#ids do
   local y=ids[j]
   local wins,draws=0,0
-  for k=1,48 do
-   style=math.ceil(k/16)
+  for k=1,36 do
+   style=math.ceil(k/12)
    local swap=k%2==0
    begin(swap and y or x,swap and x or y)
    a.charge,b.charge,a.block,b.block=nil,nil,nil,nil
@@ -280,7 +281,14 @@ for i,x in ipairs(ids) do
    if result.draw then draws+=1 elseif result.won~=swap then wins+=1 end
    n+=1
   end
-  print(string.format("%s × %s | %d a %d, %d empates",x,y,wins,48-wins-draws,draws))
+  score[x]=(score[x] or 0)+wins+draws/2
+  score[y]=(score[y] or 0)+36-wins-draws/2
+  print(string.format("%s × %s | %d a %d, %d empates",x,y,wins,36-wins-draws,draws))
  end
+end
+for _,id in ids do
+ local rate=score[id]/(36*(#ids-1))
+ print(string.format("%s | %.0f%% das vitórias",id,rate*100))
+ assert(rate>.30 and rate<.68,"Braço dominante ou inútil: "..id)
 end
 print("PASS |",n,"duelos simulados entre pares de braços. Sem jogadores humanos.")

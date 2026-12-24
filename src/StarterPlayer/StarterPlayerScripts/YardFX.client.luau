@@ -4,13 +4,14 @@ local input=game:GetService("UserInputService")
 local tween=game:GetService("TweenService")
 local player=Players.LocalPlayer
 local world=workspace:WaitForChild("SteelWorld")
+local X=require(game:GetService("ReplicatedStorage"):WaitForChild("Steel"):WaitForChild("Expansao"))
 local rng=Random.new()
 local V,F=Vector3.new,CFrame.new
 local hex=Color3.fromHex
 local amber,blue,gold=hex("FF972F"),hex("8BEFFF"),hex("FFE289")
 local catalog={}
 local radius={Stack=226,Crown=174,Live=62,Fault=52,Arc=50,Steam=61,Fire=104,Lamp=78,
-	Wire=46,Sheet=54,Drip=38,Ore=34,Prize=220,Portal=72,Shop=48}
+	Wire=46,Sheet=54,Drip=38,Ore=46,Prize=220,Portal=72,Shop=48}
 local function watch(p)
 	if not p:IsA("BasePart") or catalog[p] then return end
 	local kind=p:GetAttribute("YardFX")
@@ -123,6 +124,7 @@ local function setup(o,small)
 		o.anchor.WorldPosition=p.Position+V(0,1.64,0)
 		o.ore=emitter(o,"sparkles_main.dds",rate*1.7,1.4,1.35,.76,.24,gold)
 		o.ore.LightEmission=1
+		o.deposit=nil -- o emissor novo precisa receber a cor do depósito atual
 	elseif t=="Portal" then
 		for _,a in p:GetChildren() do
 			if a:IsA("Light") or a:IsA("ParticleEmitter") then a.Enabled=true end
@@ -143,6 +145,7 @@ local function stop(o)
 		local l=o.p:FindFirstChildOfClass("PointLight")
 		if l then l.Brightness=0 end
 	end
+	o.mark,o.top=nil,nil
 	for _,a in o.parts do a:Destroy() end
 	table.clear(o.parts)
 	o.active,o.next,o.untilTime=false,0,nil
@@ -152,13 +155,26 @@ local function tickFX(o,now,small)
 	local p,t=o.p,o.kind
 	if t=="Fire" then o.light.Brightness=rng:NextNumber(1.28,2.19)
 	elseif t=="Ore" then
-		local vein=p:GetAttribute("Vein")
-		o.ore.Enabled=p:GetAttribute("Available")==true
-		if vein~=o.vein then
-			o.vein=vein
-			o.ore.Color=ColorSequence.new(vein and blue or gold)
-			o.ore.Rate=(vein and 4.5 or 1.9)*(small and .5 or 1)
+		local open=p:GetAttribute("Available")==true
+		local id=p:GetAttribute("Kind") or (p:GetAttribute("Vein") and "Vein" or "Common")
+		o.ore.Enabled=open
+		if id~=o.deposit then
+			o.deposit=id
+			local info=X.Deposits[id]
+			local color=id=="Vein" and blue or info and info.color or gold
+			local rare=id=="Special" or id=="Relic"
+			o.ore.Color=ColorSequence.new(color)
+			o.ore.Rate=(rare and 7 or id=="Vein" and 4.5 or 1.9)*(small and .5 or 1)
+			-- Raros ganham uma coluna curta de luz, sem PointLight, para achar de longe no celular.
+			if o.mark then o.mark:Destroy() o.mark=nil end
+			if rare then
+				if not o.top then o.top=make(o,"Attachment") end
+				o.top.WorldPosition=p.Position+V(0,id=="Relic" and 24 or 14,0)
+				o.mark=link(o,o.anchor,o.top,id=="Relic" and 1.9 or 1.2,color)
+				o.mark.Transparency=NumberSequence.new(.35,1)
+			end
 		end
+		if o.mark then o.mark.Enabled=open end
 	elseif t=="Shop" or t=="Arc" then
 		local shop=t=="Shop"
 		if now>=o.next then
@@ -263,6 +279,9 @@ while world.Parent do
 		local pos=root and root.Position or V(0,-1000,0)
 		frameGate(root)
 		local here=pos.Magnitude<161
+		for _,r in X.Regions do
+			if r.center and (pos-r.center).Magnitude<130 then here=true end
+		end
 		air.Position=pos+V(0,4,0)
 		dust.Enabled,haze.Enabled,dust.Rate=here,here and not small,small and 3 or 7
 		local list={}

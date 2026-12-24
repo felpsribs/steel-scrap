@@ -2,9 +2,12 @@
 local fs,r,luau=require("@lune/fs"),require("@lune/roblox"),require("@lune/luau")
 local env=table.clone(r)
 local modules={}
+local common=table.clone(r)
+common.script={Parent={Config="Config"}}
+common.require=function(k) return assert(modules[k],k) end
 local function load(name,shared)
 	local path=(shared and "src/ReplicatedStorage/Steel/" or "src/StarterPlayer/StarterPlayerScripts/")..name..".luau"
-	modules[name]=luau.load(fs.readFile(path),{environment=shared and table.clone(r) or env,debugName=name})()
+	modules[name]=luau.load(fs.readFile(path),{environment=shared and common or env,debugName=name})()
 	return modules[name]
 end
 local function get(t,k) return t[k] or k end
@@ -42,6 +45,7 @@ for _,key in {"Activated","MouseEnter","MouseLeave","SelectionGained","Selection
 	end)
 end
 local C=load("Config",true)
+local X=load("Expansao",true)
 -- Atribuição de imagens e recortes com IDs fictícios, sem buscar rede.
 C.Casco,C.ArenaAtlas,C.ForjaAtlas=123,124,125
 load("Robot",true)
@@ -60,6 +64,7 @@ local garage=load("Garage")
 local hud=load("HUD")
 local duels=load("Duels")
 local central=load("Central")
+local painel=load("Painel")
 local function nop() end
 local function profile()
 	local d={parts={},bag={},forged={},models={},paint=1,style=1,decal=1,shovel=1,name=1,number=7}
@@ -69,6 +74,22 @@ local function profile()
 		d.forged[slot.key]={}
 	end
 	return d
+end
+-- Perfis reais do servidor: um recém-chegado e um avançado pela demonstração.
+local fresh,rich
+do
+	local mods,server={Config=C,Expansao=X},table.clone(env)
+	server.game={ReplicatedStorage={Steel={Config="Config",Expansao="Expansao"}},GetService=function() return {} end}
+	server.script={Parent={Economy="Economy",Jornada="Jornada",Bots="Bots"}}
+	server.require=function(k) return assert(mods[k],k) end
+	for _,name in {"Economy","Jornada","Bots","Demo"} do
+		mods[name]=luau.load(fs.readFile("src/ServerScriptService/"..name..".luau"),{environment=server,debugName=name})()
+	end
+	fresh,rich=mods.Demo.fresh(),mods.Demo.fresh()
+	fresh.demo=nil
+	for _,id in {"Resources","XP","Pets","Robots","Tools","Champion"} do assert(mods.Demo.act(rich,id)) end
+	rich.boss={hp=900,max=1200}
+	for _,rec in {fresh,rich} do rec.capacity,rec.load,rec.demoAllowed=C.capacity(rec),C.load(rec),true end
 end
 local d,new=profile(),profile()
 assert(not E.detect(nil,d) and not E.detect(d,new))
@@ -181,8 +202,8 @@ for _,size in {{800,360,30},{874,402,60},{1180,820,60},{1288,646,60},{1920,1080,
 	advance(1,60)
 	assert(ui:FindFirstChild("Peca",true))
 	garage.clear()
-	for _,group in {"Robots","Missions","More"} do
-		for i=1,group=="More" and 1 or 3 do
+	for _,group in {"Robots"} do
+		for i=1,3 do
 			central.draw(ui,d,group,i,nop,nop,nop,nop)
 			advance(.48,hz)
 			local shell=ui[group]
@@ -192,6 +213,36 @@ for _,size in {{800,360,30},{874,402,60},{1180,820,60},{1288,646,60},{1920,1080,
 		central.clear()
 		advance(.15,hz)
 		assert(not heartbeat)
+	end
+	-- Todas as páginas da expansão, com perfil novo e avançado: botões ao alcance do toque e texto legível.
+	for _,rec in {fresh,rich} do
+		for mode,tabs in {More=1,Vendor=2,Depot=1,Map=1,Missions=3,Bots=3,Cores=1,Gen=1,Boss=1,Demo=1} do
+			for i=1,tabs do
+				local ctx={zone="Yard",send=nop,choose=nop,open=nop,close=nop,guide=nop,say=nop,redraw=nop}
+				if mode=="Bots" and i==2 and rec==rich then
+					painel.draw(ui,rec,"Bots",1,ctx)
+					press(ui:FindFirstChild("Bot1",true)) -- escolhe o bot e abre a árvore
+				end
+				painel.draw(ui,rec,mode,i,ctx)
+				local shell=assert(ui:FindFirstChild("Painel"..mode),mode)
+				local box=shell:FindFirstChildWhichIsA("Frame")
+				local s=box.UIScale.Scale
+				assert(box.Size.X.Offset*s<=viewport.X and box.Size.Y.Offset*s<=viewport.Y,mode.." fora da tela")
+				for _,o in shell:GetDescendants() do
+					if o:IsA("TextButton") and o.Name~="" then
+						assert(o.Size.X.Offset*s>=43.5 and o.Size.Y.Offset*s>=43.5,string.format("%s %d: %s com %.0f×%.0f px",mode,i,o.Name,o.Size.X.Offset*s,o.Size.Y.Offset*s))
+					elseif o:IsA("TextLabel") and o.Text~="" then
+						local most=o:FindFirstChildOfClass("UITextSizeConstraint")
+						local px=math.min(most and most.MaxTextSize or o.TextSize,o.Size.Y.Offset>0 and o.Size.Y.Offset or 99)*s
+						assert(px>=11.5,string.format("%s %d: '%s' com %.1f px",mode,i,o.Text,px))
+					end
+				end
+				if mode=="Bots" and i==2 and rec==rich then for n=1,10 do assert(shell:FindFirstChild("No"..n,true)) end end
+			end
+			painel.clear()
+			advance(.15,hz)
+			assert(not heartbeat,mode.." deixou o relógio ativo")
+		end
 	end
 	duels.show(ui,d,nop,nop,"Home")
 	local solo=ui:FindFirstChild("Campaign",true)
