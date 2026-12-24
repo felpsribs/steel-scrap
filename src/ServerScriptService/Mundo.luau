@@ -269,6 +269,7 @@ function Mundo.boss(force)
 	task.delay(C.Boss.duration,function()
 		if boss~=current then return end
 		boss=nil
+		if ctx.bossExpired then ctx.bossExpired() end
 		drawBoss()
 		ctx.announce(C.Boss.name.." voltou a dormir. Ninguém recebeu o prêmio.")
 	end)

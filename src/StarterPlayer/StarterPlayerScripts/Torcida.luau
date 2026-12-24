@@ -86,7 +86,8 @@ local function display(force)
 	if phase=="Intro" then
 		title,status,time="DUELO","ENTRADA","VS"
 	elseif phase=="Ultimate" then
-		title,status,time="SUPREMA!",state.movie==me and left.name or right.name,"!"
+		local owner=state.movie==me and left or right
+		title,status,time=(Config.Cores[owner.core and owner.core.id] or Config.Cores.Base).ultimate,owner.name,"!"
 	elseif phase=="End" and state.riseAt and not state.final then
 		title,status="CONTAGEM","KNOCKDOWN"
 		time=Config.knockdownCount(state,me,match.watching,now)

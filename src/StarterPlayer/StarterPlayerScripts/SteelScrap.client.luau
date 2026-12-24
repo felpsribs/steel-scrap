@@ -276,6 +276,10 @@ local function pedestal()
 	if display then display:Destroy() display=nil end
 	if zone=="Shop" and menu~="Shop" then display=Robot.build(workspace,CFrame.new(600,1,-3)*CFrame.Angles(0,math.pi,0),C.fighter(data).spec) end
 end
+-- As vitrines devolvem a memória de malhas a menus e lutas, que montam outros robôs.
+local function shelf()
+	if data then Colecao.update(data,not fighting and not menu and zone or nil) end
+end
 -- Contadores que rolam até o valor novo. O rótulo pode ser recriado pelo HUD.
 local counters={credits={},scrap={}}
 local function counterText(key,v)
@@ -467,6 +471,7 @@ close=function(keepChat)
 	Duels.clear()
 	Garage.clear()
 	if restorePedestal then pedestal() end
+	shelf()
 	Prompts.Enabled=not starting and not fighting
 	if data then drawHUD() end
 end
@@ -480,6 +485,7 @@ open=function(mode,page,won,chapter)
 	menu,section=mode,Painel.has(mode) and type(page)=="number" and page or 1
 	if mode=="Shop" and waypoint==page then waypoint=nil end
 	if mode=="Shop" and display then display:Destroy() display=nil end
+	shelf()
 	coverStation(page or 2)
 	if mode=="Shop" then fx.shutter(screen,false) end
 	updateCoreUI()
@@ -495,6 +501,8 @@ end
 Battle.init(fightUI,remote,function(active,chapter)
 	fighting=active
 	close()
+	-- As vitrines devolvem a memória de malhas antes de os lutadores serem montados.
+	shelf()
 	ui.Enabled=not active
 	if not active and zone then Camera.follow() ambient(zone) end
 	if chapter then open("Duels","Campaign",chapter) end
@@ -665,7 +673,7 @@ remote.OnClientEvent:Connect(function(cmd,a,b,c)
 			task.delay(.12,look)
 		end
 		pedestal()
-		Colecao.update(data,zone)
+		shelf()
 		refresh()
 		if last and not changed and not starting and not fighting then
 			local reward=Entrega.detect(last,data)

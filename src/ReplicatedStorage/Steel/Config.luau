@@ -535,7 +535,7 @@ for i=11,#C.Foes do
  local kind=roster[i-4][7]
  local core=C.Cores[f.core]
  local last=i==l.last
- C.Story[i]={title=last and "Final da "..l.name or string.format("%s  %d/%d",l.name,i-l.first+1,l.last-l.first+1),
+ C.Story[i]={title=last and (l.name:match("^Camp") and "Final do " or "Final da ")..l.name or string.format("%s  %d/%d",l.name,i-l.first+1,l.last-l.first+1),
   style=arch[kind]..", núcleo "..core.name:lower(),
   text=(last and f.name.." defende o "..l.belt..". " or f.name.." é o próximo da chave. ")..tips[kind],
   after=last and (n<#C.Circuit and "O "..l.belt.." é seu. A próxima região está à espera." or "Campeão do mundo. Da sucata à glória.") or f.name.." cumprimenta você e abre caminho para o próximo."}

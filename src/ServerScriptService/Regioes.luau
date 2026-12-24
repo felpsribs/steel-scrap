@@ -319,7 +319,7 @@ themes.Fabrica={accent=rgb(255,142,60),floor=rgb(92,84,76),material=concrete,npc
 	k.sign(F(0,18,-D/2+.6)*A(0,180,0),58,7,"FÁBRICA ABANDONADA",amber)
  end}
 
-themes.Mercado={accent=rgb(200,120,255),floor=rgb(38,36,48),material=M.Asphalt,npc={shirt=rgb(66,44,96),hat=rgb(30,26,40)},boss={shirt=rgb(146,40,92)},
+themes.Mercado={accent=rgb(200,120,255),floor=rgb(92,84,112),material=M.Asphalt,npc={shirt=rgb(66,44,96),hat=rgb(30,26,40)},boss={shirt=rgb(146,40,92)},
  build=function(k)
 	local neons={rgb(255,79,216),rgb(79,216,255),rgb(255,200,72),rgb(150,255,120),rgb(190,110,255)}
 	local paint={rgb(126,48,56),rgb(38,84,104),rgb(94,64,116),rgb(62,84,66),rgb(140,92,44)}
@@ -649,7 +649,7 @@ function R.build(id)
 	stations.Promoter,speech.Promoter=R.npc(posts,place(11,59,140),boss)
 	stations.Depot=R.deposito(posts,place(-13,48,-125),theme.accent)
 	stations.Missions=R.quadro(posts,place(13,48,125),"Serviços",theme.accent)
-	stations.Terminal=R.terminal(posts,place(-15,71,-100),theme.accent)
+	stations.Terminal=R.terminal(posts,place(-19,58,-125),theme.accent)
 	local nodes=piles(folder,center,theme,k)
 	folder.Parent=workspace.SteelWorld
 	local spawn=F(center+V(0,3.5,72))

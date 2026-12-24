@@ -848,7 +848,7 @@ local function geometry(r,spec,only,bones,groups)
 end
 
 local function loadMeshes(model,spec,items,static)
-	if not game then return end
+	if not game or spec.leve then return end
 	local Cascos=require(script.Parent:WaitForChild("Cascos"))
 	Cascos.load(model,spec,function(entry)
 		for _,item in items do

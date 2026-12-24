@@ -1,5 +1,7 @@
 -- Vitrines da Oficina: os outros robôs da garagem ocupam as vagas livres.
--- Só existem enquanto o jogador está na Oficina. No celular, uma vaga, para poupar memória de malhas.
+-- Só existem enquanto o jogador está na Oficina. No celular, uma vaga.
+-- A memória de malhas do cliente comporta três robôs completos: o ativo, o das peças expostas e o
+-- primeiro da vitrine. Os demais aparecem na versão simplificada.
 local C=require(game.ReplicatedStorage:WaitForChild("Steel"):WaitForChild("Config"))
 local Robot=require(game.ReplicatedStorage.Steel:WaitForChild("Robot"))
 local Input=game:GetService("UserInputService")
@@ -32,7 +34,9 @@ function M.update(d,zone)
 	for i,id in ids do
 		local r,bay=d.garage[id],bays[i]
 		local info=C.fighter(r)
-		local model=Robot.build(folder,CFrame.new(600+bay[1],1,bay[2])*CFrame.Angles(0,math.rad(180+bay[3]),0),info.spec)
+		local spec=table.clone(info.spec)
+		spec.leve=i>1
+		local model=Robot.build(folder,CFrame.new(600+bay[1],1,bay[2])*CFrame.Angles(0,math.rad(180+bay[3]),0),spec)
 		local gui=Instance.new("BillboardGui")
 		gui.Size,gui.StudsOffset,gui.MaxDistance,gui.LightInfluence=UDim2.fromOffset(190,26),Vector3.new(0,1.6,0),60,0
 		local text=Instance.new("TextLabel")

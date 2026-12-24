@@ -517,6 +517,7 @@ end
 Mundo.start({
 	world=world,records=records,zones=zones,notice=notice,announce=announce,sync=sync,
 	prompt=prompt,
+	bossExpired=function() Fight.endBoss(false) end,
 	open=function(p,page,arg) remote:FireClient(p,"Open",page,arg) end,
 	grant=function(p,kind,payload)
 		local d=records[p]

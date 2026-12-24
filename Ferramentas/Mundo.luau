@@ -50,12 +50,14 @@ local M=load("src/ServerScriptService/","Mundo",server)
 
 -- Jogadores simulados e contexto mínimo do servidor.
 local prompts,opened,said,granted,announced={},{},{},{},{}
+local expired=0
 local records,zones={},{}
 local ctx={records=records,zones=zones,world={spawns={Yard=r.CFrame.new(0,3.5,76),Shop=r.CFrame.new(591,3.5,15)}},
 	prompt=function(part,title,caption,range,fn) prompts[part]={title=title,caption=caption,range=range,fn=fn} return part end,
 	open=function(p,page) table.insert(opened,{p,page}) end,
 	notice=function(p,msg) table.insert(said,{p,msg}) end,
 	announce=function(msg) table.insert(announced,msg) end,
+	bossExpired=function() expired+=1 end,
 	grant=function(p,kind,payload) if p.full then return false end table.insert(granted,{p=p,kind=kind,data=payload}) end}
 local function player(name,zone,pos)
 	local char=r.Instance.new("Model")
@@ -289,6 +291,7 @@ assert(not bossPart.Etiqueta.Barra.Visible)
 granted={}
 assert(M.boss()) M.bossHit(ana,10)
 advance(C.Boss.duration+1)
+assert(expired==1,"As lutas do chefe seguem abertas depois do prazo")
 assert(#granted==0 and M.bossHit(ana,10)~=0,"Chefe vencido pagou")
 print("PASS | Colosso: vida por jogadores, entradas inválidas, saída, prêmio único e expiração")
 

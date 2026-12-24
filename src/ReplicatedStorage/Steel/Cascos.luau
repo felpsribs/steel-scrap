@@ -5,6 +5,7 @@ local cache={}
 local pending={}
 local queue={}
 local running=false
+local ATTEMPTS,RETRY=5,.8
 local V=Vector3.new
 
 local function read(name)
@@ -110,15 +111,25 @@ local function process()
 			if not request.closed then spec=request.spec break end
 		end
 		if spec then
+			-- Malhas que ninguém usa saem antes de criar outras.
+			for _,idle in table.clone(cache) do if idle.users==0 then release(idle) end end
 			local entry={key=key,parts={},users=0}
 			local ok,err=pcall(forge,spec.robot,spec.color,entry)
 			if ok then
 				cache[key]=entry
 				for _,request in requests do attach(entry,request) end
-			else
-				warn("Carenagem simplificada para "..spec.robot..". "..tostring(err))
 			end
 			if entry.users==0 then release(entry) end
+			if not ok then
+				requests.tries=(requests.tries or 0)+1
+				if requests.tries<ATTEMPTS then
+					-- A memória do robô que saiu de cena demora um pouco para voltar.
+					table.insert(queue,key)
+					task.wait(RETRY)
+					continue
+				end
+				warn("Carenagem simplificada para "..spec.robot..". "..tostring(err))
+			end
 		end
 		pending[key]=nil
 	end

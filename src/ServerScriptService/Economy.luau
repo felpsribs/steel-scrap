@@ -166,7 +166,7 @@ function E.act(d,cmd,a,b,rng,c)
 		if d.credits+price>1e9 then return false,"Gaste alguns créditos antes de vender." end
 		d.credits+=price
 		d.carga={0,0,0,0,0}
-		return true,n.." unidades vendidas   +"..price.." CR",nil,n
+		return true,n..(n==1 and " unidade vendida   +" or " unidades vendidas   +")..price.." CR",nil,n
 	elseif cmd=="Deposit" then
 		local n=C.load(d)
 		if n==0 then return false,"Mochila vazia." end
@@ -175,7 +175,7 @@ function E.act(d,cmd,a,b,rng,c)
 			d.scrap[t]+=moved
 			d.carga[t]-=moved
 		end
-		return true,n.." unidades guardadas no estoque da Oficina.",nil,n
+		return true,n..(n==1 and " unidade guardada" or " unidades guardadas").." no estoque da Oficina.",nil,n
 	elseif cmd=="UpgradeStorage" then
 		local item=C.Storages[d.storage+1]
 		if not item or a~=d.storage+1 then return false,"Confira o nível do armazenamento." end
