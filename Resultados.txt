@@ -1,27 +1,64 @@
-49 scripts verificados após serialização. 16544 objetos.
+60 scripts verificados após serialização. 13408 objetos.
 
 ## Armas
 PASS | Emote, interrupção pela guarda, espectador sem comandos ou W.O.
 PASS | Habilidades dos dois lados, energia, pulsos sob atraso, recuo e esquiva no meio da perfuração
 PASS | Levantar com 12 e 20 toques, limites por tempo, partida e queda, derrota por contagem
 PASS | Jab alternado, contra-ataque, esquiva perfeita, quebra, exaustão, suprema e três quedas
-Marreta × Broca | 20 a 28, 0 empates
-Marreta × Pistao | 13 a 35, 0 empates
-Marreta × Base | 24 a 24, 0 empates
-Broca × Pistao | 15 a 33, 0 empates
-Broca × Base | 30 a 18, 0 empates
-Pistao × Base | 34 a 13, 1 empates
-PASS | 288 duelos simulados entre pares de braços. Sem jogadores humanos.
+Marreta × Broca | 11 a 25, 0 empates
+Marreta × Pistao | 12 a 24, 0 empates
+Marreta × Escudo | 17 a 19, 0 empates
+Marreta × Base | 13 a 23, 0 empates
+Broca × Pistao | 11 a 25, 0 empates
+Broca × Escudo | 23 a 13, 0 empates
+Broca × Base | 13 a 23, 0 empates
+Pistao × Escudo | 16 a 20, 0 empates
+Pistao × Base | 23 a 13, 0 empates
+Escudo × Base | 16 a 20, 0 empates
+Marreta | 37% das vitórias
+Broca | 50% das vitórias
+Pistao | 61% das vitórias
+Escudo | 47% das vitórias
+Base | 55% das vitórias
+PASS | 360 duelos simulados entre pares de braços. Sem jogadores humanos.
 
 ## Combate
-Caldeira | 25/25 vitórias | 49.0 CR/min em dinheiro, 71.8 com venda | mineração 117.2 CR/min
-Quina | 14/25 vitórias | 36.0 CR/min em dinheiro, 50.7 com venda | mineração 113.4 CR/min
-Lastro | 24/25 vitórias | 76.9 CR/min em dinheiro, 107.5 com venda | mineração 122.3 CR/min
-Eclipse | 19/25 vitórias | 87.5 CR/min em dinheiro, 117.6 com venda | mineração 145.6 CR/min
-PASS | 100 lutas. Simulação com 6 s entre atividades, vendas integrais e escavações perfeitas.
+Caldeira | 16/16 vitórias | 100.5 CR/min em dinheiro, 123.0 com venda | mineração 114.7 CR/min
+Quina | 16/16 vitórias | 144.4 CR/min em dinheiro, 181.1 com venda | mineração 113.3 CR/min
+Lastro | 16/16 vitórias | 135.9 CR/min em dinheiro, 171.3 com venda | mineração 121.2 CR/min
+Eclipse | 16/16 vitórias | 192.6 CR/min em dinheiro, 242.5 com venda | mineração 141.2 CR/min
+Titã Ferrugem | 10/10 vitórias | 217.3 CR/min em dinheiro, 266.3 com venda | mineração 179.0 CR/min
+Rebarba | 10/10 vitórias | 371.9 CR/min em dinheiro, 442.3 com venda | mineração 124.4 CR/min
+Prensa | 10/10 vitórias | 357.3 CR/min em dinheiro, 421.1 com venda | mineração 119.8 CR/min
+Faísca | 10/10 vitórias | 331.8 CR/min em dinheiro, 387.9 com venda | mineração 141.9 CR/min
+Bigorna | 10/10 vitórias | 362.8 CR/min em dinheiro, 421.0 com venda | mineração 142.1 CR/min
+Capataz | 10/10 vitórias | 378.9 CR/min em dinheiro, 436.8 com venda | mineração 142.9 CR/min
+Navalha | 10/10 vitórias | 397.6 CR/min em dinheiro, 467.1 com venda | mineração 174.7 CR/min
+Contrabando | 10/10 vitórias | 396.7 CR/min em dinheiro, 463.1 com venda | mineração 171.2 CR/min
+Neon | 9/10 vitórias | 365.1 CR/min em dinheiro, 423.5 com venda | mineração 180.6 CR/min
+Agiota | 10/10 vitórias | 405.9 CR/min em dinheiro, 468.3 com venda | mineração 225.9 CR/min
+Máscara | 10/10 vitórias | 349.4 CR/min em dinheiro, 401.1 com venda | mineração 207.6 CR/min
+Dona Sombra | 10/10 vitórias | 382.3 CR/min em dinheiro, 436.7 com venda | mineração 219.3 CR/min
+Recruta-7 | 10/10 vitórias | 490.4 CR/min em dinheiro, 571.8 com venda | mineração 275.9 CR/min
+Trincheira | 10/10 vitórias | 514.2 CR/min em dinheiro, 596.6 com venda | mineração 263.1 CR/min
+Ogiva | 10/10 vitórias | 471.9 CR/min em dinheiro, 544.8 com venda | mineração 266.4 CR/min
+Radar-X | 10/10 vitórias | 451.8 CR/min em dinheiro, 519.3 com venda | mineração 312.7 CR/min
+Geleira | 10/10 vitórias | 454.8 CR/min em dinheiro, 520.5 com venda | mineração 336.0 CR/min
+Major Cromo | 10/10 vitórias | 528.4 CR/min em dinheiro, 602.3 com venda | mineração 341.7 CR/min
+General Bastião | 10/10 vitórias | 479.8 CR/min em dinheiro, 545.0 com venda | mineração 345.9 CR/min
+Pixel | 10/10 vitórias | 484.7 CR/min em dinheiro, 562.2 com venda | mineração 401.0 CR/min
+Vetor | 10/10 vitórias | 532.3 CR/min em dinheiro, 614.9 com venda | mineração 411.2 CR/min
+Monólito | 10/10 vitórias | 559.3 CR/min em dinheiro, 643.5 com venda | mineração 421.2 CR/min
+Zero Kelvin | 9/10 vitórias | 414.1 CR/min em dinheiro, 474.5 com venda | mineração 405.8 CR/min
+Solaris | 10/10 vitórias | 528.4 CR/min em dinheiro, 603.6 com venda | mineração 578.1 CR/min
+Paradoxo | 7/10 vitórias | 298.6 CR/min em dinheiro, 339.6 com venda | mineração 609.3 CR/min
+Singularidade | 8/10 vitórias | 381.9 CR/min em dinheiro, 433.1 com venda | mineração 603.7 CR/min
+Ômega | 5/10 vitórias | 221.6 CR/min em dinheiro, 250.3 com venda | mineração 608.8 CR/min
+PASS | 334 lutas contra os 31 rivais. Simulação com 6 s entre atividades, vendas integrais e escavações perfeitas.
 
 ## Competitivo
 PASS | Migração v1, ordem livre antiga, bônus, limites do par, Elo, desistência, repetição e ranking
+PASS | Fila casual separada, modo gravado na sala reservada e oito patentes
 PASS | Dois lobbies, fila sem bot, mesma sala, reserva de uso único, intruso e expiração
 
 ## Duelo
@@ -35,6 +72,7 @@ PASS | 24 cordas visíveis, emotes, contagem pública de 1 a 10 e cronômetro pr
 PASS | Câmera e gesto do vencedor por pontos e contagem, empate sem comemoração
 PASS | Toque curto e longo para os dois braços sem botões de habilidade
 PASS | Battle, cancelamento, legendas, bloqueio de comandos, golpe e restauração da câmera
+PASS | Convite aceito, recusado e vencido; ligas, chefe, casual e desafio com toque de 44 px em 800 × 360
 
 ## Enquadramento
 PASS | Oficina real, 30 enquadramentos, cinco pontos visíveis por vista, câmera e personagem restaurados
@@ -54,10 +92,23 @@ PASS | Sólidos separados com tolerância de 0,025 stud
 PASS | Apoio dos dois robôs na cota 3, deslocamento lateral de 3,25
 PASS | Sem portal da arena ou terminal, circulação nos quatro lados 4174 pontos de grade
 
+## Expansao
+PASS | Catálogo: 5 ligas, 31 rivais, 10 ferramentas, 8 armazenamentos, 12 bots com 10 habilidades
+PASS | Perfil v1 migra sem perder inventário, robôs, nome, troféus ou Elo, e recarregar não altera nada
+PASS | Campos inválidos descartados; habilidades sem ponto ou requisito não carregam
+PASS | Mochila, venda, depósito e melhorias independentes com requisitos
+PASS | Níveis 1–200, prêmio de nível pago uma vez mesmo após recarregar
+PASS | Regiões e ligas abrem por nível e campeão
+PASS | Tutorial em sequência, resgate único, repetíveis sem prêmio dobrado e bot entregue
+PASS | Bots: posse, árvore, requisitos, reset, reciclagem, garantia, limites e nenhum efeito no combate
+PASS | Garagem com cinco robôs, builds separadas, nomes próprios e coleções antigas preservadas
+PASS | Maestria só por uso e ascensão que preserva a coleção
+PASS | Demonstração isolada, recusada em servidor público e incapaz de alterar o perfil real
+
 ## Fabricacao
 PASS | Quantidades previstas por material iguais ao débito nos quatro projetos de qualidade
-PASS | Vistas isoladas, sem outros encaixes, nos 19 conjuntos do catálogo
-PASS | Kit original, migração v1, 12 receitas por lado, rejeição de repetição e 64 montagens 3D em oito poses
+PASS | Vistas isoladas, sem outros encaixes, nos conjuntos do catálogo
+PASS | Kit original, migração v1, 28 receitas, rejeição de repetição e 100 montagens 3D em oito poses
 
 ## FerroVelho
 PASS | Malhas do Studio 8 instâncias 382 malhas locais 21 instâncias 546 triângulos locais únicos 69834
@@ -71,6 +122,11 @@ Pá de Aço 8070 1850 70 9 1
 Pá Reforçada 7740 2150 95 13 2
 Pá Hidráulica 7450 2410 120 17 3
 Pá Plasma 7180 2650 145 21 4
+Pá Elétrica 6900 2850 210 33 7
+Extrator Hidráulico 6500 3100 330 58 12
+Escavadeira Magnética 6000 3360 520 100 20
+Lâmina Iônica 5400 3600 810 155 35
+Extrator Gravitacional 4700 3800 1200 240 60
 PASS | 50.000 resultados, veios e inventário sem crédito antecipado
 
 ## Interface
@@ -96,6 +152,14 @@ PASS | Jogar único, campanha, PvP, tecla 3 e pose equipada por confirmação do
 PASS | Áreas úteis do simulador, catálogo compacto e restauração dos controles virtuais
 PASS | Giro: zona morta, pausa, ângulo mantido, perfil durante o arraste, setas ≥44 px e texto ≥12 px
 
+## Ligas
+PASS | 31 rivais únicos, cinco ligas contíguas, cinturões e região exigida pela liga seguinte
+PASS | Passivas: dreno, queimadura limitada, lentidão, puxão, desgaste da guarda e esquiva curta
+PASS | Sete supremas com nome, dano e efeito próprios
+PASS | Motivo do bloqueio, tema da liga, filas separadas por modo e informações ao encerrar
+PASS | Desafio: limite, duplicado, recusa, validade, ocupado, perfis incompatíveis e aceite cruzado
+PASS | Chefe: vida comum, fim simultâneo em duas salas, dano por piloto e fuga por tempo
+
 ## Metal
 PASS | Efeitos, montagem, venda/coleta, peça em 3D, melhoria, interrupção e movimento reduzido 800 360 30
 PASS | Efeitos, montagem, venda/coleta, peça em 3D, melhoria, interrupção e movimento reduzido 874 402 60
@@ -103,17 +167,33 @@ PASS | Efeitos, montagem, venda/coleta, peça em 3D, melhoria, interrupção e m
 PASS | Efeitos, montagem, venda/coleta, peça em 3D, melhoria, interrupção e movimento reduzido 1288 646 60
 PASS | Efeitos, montagem, venda/coleta, peça em 3D, melhoria, interrupção e movimento reduzido 1920 1080 144
 
+## Mundo
+PASS | Ferro Velho e Oficina: 5 NPCs, estações 58 31 peças; 1.200 pilhas sem sobreposição
+PASS | Prompts, páginas e proximidade no servidor
+PASS | Fábrica Abandonada 279 peças 79 malhas do Ferro Velho 4 luzes; 480 pilhas acessíveis
+PASS | Mercado Clandestino 345 peças 79 malhas do Ferro Velho 3 luzes; 480 pilhas acessíveis
+PASS | Complexo Militar 307 peças 63 malhas do Ferro Velho 3 luzes; 480 pilhas acessíveis
+PASS | Metrópole Tecnológica 327 peças 68 malhas do Ferro Velho 3 luzes; 480 pilhas acessíveis
+PASS | Carga Perdida: coleta única, bolsa cheia, prazo, fim antecipado e agenda
+PASS | Colosso: vida por jogadores, entradas inválidas, saída, prêmio único e expiração
+PASS | Dez ferramentas em cinco áreas de coleta
+[WARN]
+Ferramentas/Mundo:34: Torcida
+PASS | Iluminação de cinco áreas e arena tingida por liga
+
 ## Nomes
 PASS | Escolha gratuita, recusa, indisponibilidade, reentrada, persistência v1 e repetição do recibo
 PASS | Montagem atômica, posse por lado e qualidade, proteção do nome e do saldo
 
 ## Oficina
 PASS | Casco sem interseção com o resto do mapa. Folga até a serra 111.58953857421875
-Área 2336 peças 97 sólidos 28 luzes 1 com sombra
+Área 82 peças 31 sólidos 26 luzes 1 com sombra
 PASS | Sem penetrações de sólidos acima de 0,025 stud
 PASS | Apoio do robô 1.0000076293945313
 PASS | Chegada livre das estações e placas de navegação preservadas
-PASS | Chegada, alcance, 7 setores, retorno ao pátio e volta completa ao redor da célula 2640
+PASS | Chegada, alcance, 10 pontos, retorno ao pátio e volta completa ao redor da célula 1916
+PASS | Reservas 31 luzes no celular 15
+PASS | Assets publicados 24 modelos 97 malhas
 
 ## Perfis
 PASS | Perfil v1 reaberto com modelo, qualidade, recursos e campanha
@@ -124,16 +204,16 @@ PASS | Quatro faces do telão, dois clientes simulados, nomes, PV, duas contagen
 PASS | Amigos simulados, falha da lista, perfil repetido, falha de skin e troca local de um torcedor
 
 ## Progresso
-Caldeira: vitória 88 CR em valor (+150 na 1ª) × coleta com Pá de Aço 20.9 CR
-Quina: vitória 137 CR em valor (+260 na 1ª) × coleta com Pá Reforçada 21.7 CR
-Lastro: vitória 196 CR em valor (+410 na 1ª) × coleta com Pá Hidráulica 22.4 CR
-Eclipse: vitória 270 CR em valor (+620 na 1ª) × coleta com Pá Plasma 23.1 CR
+Caldeira: vitória 153 CR em valor (+150 na 1ª) × coleta com Pá de Aço 20.9 CR
+Quina: vitória 207 CR em valor (+260 na 1ª) × coleta com Pá Reforçada 21.7 CR
+Lastro: vitória 271 CR em valor (+410 na 1ª) × coleta com Pá Hidráulica 22.4 CR
+Eclipse: vitória 340 CR em valor (+620 na 1ª) × coleta com Pá Plasma 23.1 CR
 X1: vitória 206 CR em valor
 PASS | Economia, 1.000 trajetórias livres com venda total
 Coletas médias desde a compra anterior até Pá de Aço = 2.9
 Coletas médias desde a compra anterior até Pá Reforçada = 18.3
-Coletas médias desde a compra anterior até Pá Hidráulica = 45.2
-Coletas médias desde a compra anterior até Pá Plasma = 105.3
+Coletas médias desde a compra anterior até Pá Hidráulica = 45.1
+Coletas médias desde a compra anterior até Pá Plasma = 105.4
 
 ## Ranking
 PASS | Ranking local, desempate, ligas, atualização, saída, duas telas e fechamento
@@ -141,14 +221,15 @@ PASS | Rolagem mantida, linhas no lugar, cabeçalho compacto, toque fora e texto
 PASS | Estatísticas da campanha e PvP, zero partidas e ida e volta ao placar em celular e desktop
 
 ## Robos
-Rebite 15 malhas 9928 triângulos
-Ressaca 15 malhas 10210 triângulos
-Ônix 15 malhas 8814 triângulos
-Centurião 15 malhas 10024 triângulos
-Shogun 15 malhas 9930 triângulos
-Fornalha 15 malhas 11898 triângulos
-Bastião 15 malhas 10038 triângulos
-PASS | Chassis, perfis, pivôs, triângulos e atributos dos sete boxeadores
+PASS | Compra única, saldo, inventário por robô, troca, migração e recarga do perfil
+Rebite 23 malhas 14246 triângulos
+Ressaca 23 malhas 14348 triângulos
+Ônix 23 malhas 11904 triângulos
+Centurião 23 malhas 13430 triângulos
+Shogun 23 malhas 15172 triângulos
+Fornalha 23 malhas 17092 triângulos
+Bastião 23 malhas 13736 triângulos
+PASS | 161 malhas de corpo, engates, núcleos, braços e pernas validadas
 
 ## Testar
 [Steel Scrap] Servidor pronto • depósitos: 20
@@ -165,5 +246,7 @@ PASS | Morte e saída invalidam a busca
 PASS | Passe simulado, concorrência no monte e reentrada
 PASS | Lote público, bloqueio inicial, distância, capacidade, coleta única, expiração e falha
 PASS | Escavações no servidor com as cinco pás
+PASS | Venda e depósito só no posto, viagem por nível e campeão, coleta na Fábrica Abandonada
+PASS | Comandos abusivos recusados e demonstração que nunca grava no perfil real
 PASS
-Aprovação local em 19 suítes.
+Aprovação local em 22 suítes.

@@ -2,6 +2,10 @@
 
 Abra **Steel Scrap.rbxl** no Roblox Studio e inicie com **F5**. Esta revisão da Etapa 5 Polimento usa a oficina real e mantém o escopo anterior à etapa 6. O kit inicial mantém Gancho, Martelo, Impulso, Arranque, Mira, Couraça e Dínamo comuns, 45 CR e a pá original.
 
+## Expansão do MVP
+
+A branch `feat/expansao-mvp-demo` acrescenta níveis, bots, núcleos, cinco ligas, quatro regiões, evento, chefe e modo de demonstração. Consulte [Demonstracao.md](Demonstracao.md) para abrir o jogo, seguir o roteiro de apresentação e ver o que está pronto, provisório ou pendente.
+
 ## Robôs da oficina
 
 [Rebite no Studio](Arte/Robos/Entrada.jpg) · [Coleção no Blender](Arte/Robos/Colecao.png) · [Modelos editáveis](Arte/Robos/Boxeadores.blend)
@@ -163,7 +167,7 @@ No Studio, o salvamento continua desligado por padrão. Use uma experiência de 
 
 ## Validação
 
-Consulte Resultados.txt para a execução local das 19 suítes com Lune 0.11.2. Elas incluem o fluxo de dois jogadores simulados, 64 combinações de montagem e chassi, oito poses, 100 lutas da campanha e 288 duelos simulados. As verificações cobrem os 19 conjuntos isolados, as duas interfaces, o zoom, a validação da montagem completa e os nomes. Os testes usam simulações de filtro, controle e recibos. A expulsão de SameID é esperada no teste de perfil aberto em duplicidade.
+Consulte Resultados.txt para a execução local das 22 suítes com Lune 0.11.2. Elas incluem o fluxo de dois jogadores simulados, 64 combinações de montagem e chassi, oito poses, 100 lutas da campanha e 288 duelos simulados. As verificações cobrem os 19 conjuntos isolados, as duas interfaces, o zoom, a validação da montagem completa e os nomes. Os testes usam simulações de filtro, controle e recibos. A expulsão de SameID é esperada no teste de perfil aberto em duplicidade.
 
 A suíte Duelo cobre o enquadramento dos dois jogadores, a câmera sob o telão e os cortes da suprema em três proporções de tela. A suíte Armas testa guarda, esquiva, contra-ataque, recuperação entre quedas e suprema. Cada confronto entre pares de braços tem 48 partidas com três estratégias e lados alternados. Os resultados em Resultados.txt servem de referência para ajustar o equilíbrio em partidas reais.
 

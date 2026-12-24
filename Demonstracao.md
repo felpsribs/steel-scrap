@@ -79,3 +79,57 @@ Todos os números de `Expansao.luau` são provisórios. Em `Config.luau`, també
 - **Preços, chances das cápsulas, materiais e metas das missões.**
 
 As cápsulas são compradas só com CR ganho no jogo. Vendê-las por Robux exigiria exibir as chances e conferir as regras do país do jogador.
+
+## Testes
+
+### No Roblox Studio, com o jogo rodando
+
+Feitos em 24/12/2026 em uma cópia local do mapa, com um piloto automático nas lutas.
+
+| O que foi testado | Resultado |
+|---|---|
+| Jogador novo: duas coletas certas, venda, duas missões e nível 3 | Funcionou |
+| Viagem às quatro regiões e à Oficina | Funcionou |
+| Evento Carga Perdida, com caixa recolhida | Funcionou |
+| Luta contra o Colosso | Abriu, trocou golpes e registrou a saída. A derrota dele só foi testada em simulação |
+| Bastião com núcleo Térmico contra o Titã Ferrugem | Vitória por 3 × 1, prêmio e maestria entregues |
+| Fabricar e instalar o núcleo Elétrico | Funcionou |
+| Abrir cápsula, levar um bot e desbloquear uma habilidade | Funcionou |
+| Ascensão para GEN II | Funcionou |
+| Morte e renascimento | Voltou ao Ferro Velho com a câmera normal |
+| Entrar e sair do modo demo | O perfil real voltou com os mesmos créditos |
+| PvP com dois clientes: casual | Sem mudança de patente |
+| PvP com dois clientes: ranqueado | +16 e −16 pontos |
+| PvP com dois clientes: convite e abandono | Vitória por W.O. |
+| Celular Galaxy A06 no simulador, 800 × 360 | Menu, HUD, missões, ligas e luta legíveis |
+
+O teste real encontrou problemas que as suítes não mostravam, já corrigidos:
+
+- No Mercado e no Complexo Militar, a câmera chegava dentro da parede.
+- As vitrines da Oficina ocupavam a memória dos modelos, e o campeão aparecia em blocos lisos.
+- As lutas contra o Colosso continuavam abertas depois que o tempo dele acabava.
+
+### Em simulação
+
+As 22 suítes automáticas passaram. O registro está em [Resultados.txt](Resultados.txt). Elas cobrem migração de perfil, economia, bots, núcleos, ligas, regiões, demo e telas em cinco tamanhos.
+
+### Ainda sem teste
+
+- **Gravação do progresso em servidor publicado.** O arquivo local não tem DataStore. A migração dos perfis antigos passou apenas em simulação.
+- **Busca de PvP entre servidores** e transporte para a sala reservada.
+- **Celular físico e controle.**
+- **Desempenho** com muitos jogadores.
+
+## O que mudou
+
+- **Progressão:** níveis 1 a 200, mochila separada do estoque, venda em NPC, ferramentas 6 a 10 e mochilas até a Cápsula Quântica.
+- **Bots:** 12 modelos com árvore de habilidades. Eles ajudam na coleta e nunca alteram a força no combate.
+- **Robôs:** garagem com até 5, peças novas e seis núcleos com efeito e suprema próprios.
+- **Lutas:** 31 rivais em 5 ligas, PvP casual, ranqueado e por convite.
+- **Mundo:** Fábrica Abandonada, Mercado Clandestino, Complexo Militar e Metrópole Tecnológica.
+- **Eventos:** Carga Perdida e Colosso de Sucata.
+- **Preservados:** Ferro Velho, Oficina, arena, robôs, animações, assets publicados e perfis antigos.
+
+## Imagens
+
+[Coleta](Arte/Expansao/Coleta.jpg) · [Oficina](Arte/Expansao/Oficina.jpg) · [Árvore do bot](Arte/Expansao/Bots.jpg) · [Mercado](Arte/Expansao/Mercado.jpg) · [Complexo Militar](Arte/Expansao/Militar.jpg) · [Metrópole](Arte/Expansao/Metropole.jpg) · [Campeão](Arte/Expansao/Campeao.jpg) · [Vitória](Arte/Expansao/Vitoria.jpg) · [Colosso](Arte/Expansao/Colosso.jpg) · [Carga Perdida](Arte/Expansao/CargaPerdida.jpg) · [Celular](Arte/Expansao/Celular.jpg) · [Luta no celular](Arte/Expansao/CelularLuta.jpg)
